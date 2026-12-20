@@ -22,6 +22,7 @@ jobs:
           rsync -a \
             --exclude='.git' --exclude='.github' --exclude='dist' --exclude='docs' \
             --exclude='android' --exclude='www' --exclude='node_modules' \
+            --exclude='desktop' \
             --exclude='capacitor.config.json' --exclude='js/native-config.js' \
             ./ dist/betachat/
 
@@ -61,6 +62,7 @@ jobs:
           rsync -a \
             --exclude='.git' --exclude='.github' --exclude='www' --exclude='docs' \
             --exclude='android' --exclude='node_modules' --exclude='dist' \
+            --exclude='desktop' \
             ./ www/
           sed -i 's#<script src="js/config.js"></script>#<script src="js/native-config.js"></script>\n<script src="js/config.js"></script>#' www/index.html
           grep -n 'native-config.js' www/index.html
@@ -80,10 +82,48 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  desktop:
+    name: Windows desktop
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install desktop build tools
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+
+      - name: Build installer + portable exe
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          if ("$env:WIN_CSC_LINK") {
+            # Code-signing certificate is configured as repo secrets by the owner.
+            $env:CSC_LINK = $env:WIN_CSC_LINK
+            $env:CSC_KEY_PASSWORD = $env:WIN_CSC_KEY_PASSWORD
+          } else {
+            $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"
+          }
+          npm run dist
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: betachat-desktop
+          path: |
+            desktop/dist/BetaChat-Setup-*.exe
+            desktop/dist/BetaChat-Portable-*.exe
+          if-no-files-found: error
+
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [web, apk]
+    needs: [web, apk, desktop]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -97,6 +137,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             "artifacts/betachat-web/betachat-web.zip" \
             "artifacts/betachat-apk/app-debug.apk" \
+            artifacts/betachat-desktop/*.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "BetaChat $GITHUB_REF_NAME" \
             --generate-notes

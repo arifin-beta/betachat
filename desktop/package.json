@@ -1,0 +1,72 @@
+{
+  "name": "betachat-desktop",
+  "productName": "BetaChat",
+  "version": "133.0.0",
+  "private": true,
+  "description": "BetaChat desktop client — the live BetaChat app (https://betachat.pages.dev) in its own installable window",
+  "author": "AETHON Lab",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "node scripts/make-icon.mjs",
+    "pack": "npm run icon && electron-builder --win dir",
+    "dist": "npm run icon && electron-builder --win"
+  },
+  "build": {
+    "appId": "cv.aethonlab.betachat",
+    "productName": "BetaChat",
+    "copyright": "Copyright © 2026 AETHON Lab",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "BetaChat-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "BetaChat-Portable-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "BetaChat",
+      "uninstallDisplayName": "BetaChat",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "en_US"
+      ],
+      "language": "1033"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "png-to-ico": "^3.0.2"
+  }
+}
