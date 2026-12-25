@@ -271,11 +271,11 @@ html[data-theme]:not([data-skin="love"]) .chat-search-wrap input:focus-visible,
 html[data-theme]:not([data-skin="love"]) .composer .input:focus-visible { outline: 3px solid var(--t-text); outline-offset: 2px; box-shadow: none; }
 html[data-theme] .chat-search-clear { background: var(--t-surface-3); color: var(--t-text-2); }
 /* filter chips */
-html[data-theme] .chat-filters { display: flex; gap: 8px; padding: 4px 18px 10px; overflow-x: auto; scrollbar-width: none; }
+html[data-theme] .chat-filters { display: flex; gap: 6px; padding: 4px 12px 10px; overflow-x: auto; scrollbar-width: none; }
 html[data-theme] .chat-filters::-webkit-scrollbar { display: none; }
 html[data-theme] .chip {
-  flex: 0 0 auto; border: 1px solid var(--t-border); background: var(--t-surface-2); color: var(--t-text-2);
-  border-radius: 999px; padding: 7px 14px; font: 600 12.5px/1 'Inter', sans-serif; cursor: pointer;
+  flex: 1 0 auto; text-align: center; white-space: nowrap; border: 1px solid var(--t-border); background: var(--t-surface-2); color: var(--t-text-2);
+  border-radius: 999px; padding: 7px 9px; font: 600 12.5px/1 'Inter', sans-serif; cursor: pointer;
   transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease;
 }
 html[data-theme] .chip:hover { color: var(--t-text); border-color: var(--t-text-3); }
@@ -380,7 +380,7 @@ html[data-theme] .system-msg-row { background: var(--t-surface-2); color: var(--
 html[data-theme] .msg-row.theirs .msg-sender { color: var(--t-accent) !important; margin: 0 0 3px 6px; font-size: 12px; }
 html[data-theme] .chat-view.is-dm .msg-sender { display: none; }
 html[data-theme] .msg-bubble {
-  display: flow-root; position: relative; padding: 9px 12px 8px; border-radius: 20px;
+  display: flow-root; position: relative; padding: 9px 12px 3px; border-radius: 20px;
   font-size: 14.5px; line-height: 1.42; box-shadow: none; max-width: min(64vw, 520px);
 }
 html[data-theme] .msg-row.mine .msg-bubble, html[data-theme] .msg-bubble.mine { background: var(--t-bubble-mine); color: var(--t-bubble-mine-text); border-bottom-right-radius: 6px; border-top-right-radius: 20px; }
@@ -390,18 +390,20 @@ html[data-theme] .msg-row.grouped .msg-bubble.mine { border-top-right-radius: 8p
 html[data-theme] .msg-row.grouped .msg-bubble.theirs { border-top-left-radius: 8px; }
 html[data-theme] .msg-bubble.deleted { background: transparent; border: 1px dashed var(--t-border); color: var(--t-text-3); }
 /* timestamp lives inside the bubble (moved there by ui.js) — floats to the bottom-right like a real messenger */
-html[data-theme] .msg-bubble .msg-time-row { float: right; margin: 7px -2px -2px 12px; line-height: 1; gap: 4px; }
+html[data-theme] .msg-bubble .msg-time-row { float: right; margin: 8px -2px 0 12px; line-height: 1; gap: 4px; }
 html[data-theme] .msg-bubble .msg-time { font-size: 10.5px; color: var(--t-text-3); margin: 0; }
 html[data-theme] .msg-bubble.mine .msg-time { color: rgba(255,255,255,.72); }
-html[data-theme] .msg-bubble .read-ticks { font-size: 12px; line-height: 1; }
+html[data-theme] .msg-bubble .read-ticks { font-size: 12px; line-height: 1; letter-spacing: -.12em; padding-right: .12em; }
+html[data-theme] .msg-bubble .read-ticks.sending { display: inline-flex; align-items: center; letter-spacing: 0; padding-right: 0; }
 html[data-theme] .msg-bubble.mine .read-ticks { color: rgba(255,255,255,.62); }
+html[data-theme] .msg-bubble.mine .read-ticks.delivered { color: rgba(255,255,255,.9); }
 html[data-theme] .msg-bubble.mine .read-ticks.read { color: #a9f0ff; }
 html[data-theme] .msg-bubble .edited-tag, html[data-theme] .msg-bubble .forwarded-tag, html[data-theme] .msg-bubble .disappear-tag { font-size: 10px; color: inherit; opacity: .7; }
 html[data-theme] .msg-row > .msg-time-row .msg-time { color: var(--t-text-3); }
 html[data-theme] .msg-bubble.has-image { padding: 5px; }
 html[data-theme] .msg-bubble.has-image .msg-image { border-radius: 16px; }
 html[data-theme] .msg-bubble.has-image .msg-caption { padding: 8px 8px 4px; }
-html[data-theme] .msg-bubble.has-image:not(:has(.msg-caption)) .msg-time-row { position: absolute; right: 12px; bottom: 10px; margin: 0; padding: 3px 7px; border-radius: 999px; background: rgba(0,0,0,.45); backdrop-filter: blur(4px); }
+html[data-theme] .msg-bubble.has-image:not(:has(.msg-caption)) .msg-time-row { position: absolute; right: 12px; bottom: 10px; margin: 0; padding: 3px 7px; border-radius: 999px; background: rgba(0,0,0,.45); backdrop-filter: blur(4px); transform: none; }
 html[data-theme] .msg-bubble.has-image:not(:has(.msg-caption)) .msg-time,
 html[data-theme] .msg-bubble.has-image:not(:has(.msg-caption)) .read-ticks { color: #fff; }
 html[data-theme] .msg-quote { border-left-color: rgba(255,255,255,.55); background: rgba(0,0,0,.18); }
@@ -644,7 +646,7 @@ html[data-theme] .bottom-nav, html[data-theme] .fab { display: none; }
   html[data-theme] .chat-search-wrap { display: none; margin: 4px 16px 8px; }
   html[data-theme] .chat-search-wrap.open, html[data-theme] .chat-search-wrap:has(input:not(:placeholder-shown)) { display: flex; }
   html[data-theme] .chat-search-wrap input { font-size: 16px; }
-  html[data-theme] .chat-filters { padding: 6px 16px 10px; }
+  html[data-theme] .chat-filters { padding: 6px 12px 10px; }
   html[data-theme] .stories-bar { padding: 4px 16px 12px; }
   html[data-theme] .sidebar-new, html[data-theme] .chat-list-heading { display: none; }
   html[data-theme] .chat-list { padding: 6px 8px 24px; }
@@ -1151,14 +1153,16 @@ html[data-theme="dark"][data-skin="love"] .msg-bubble.theirs {
 }
 
 /* Read ticks: deep berry on the pink bubble so they stay readable. */
+html[data-skin="love"] .msg-bubble.mine .read-ticks { color: rgba(75,26,47,.56); }
+html[data-skin="love"] .msg-bubble.mine .read-ticks.delivered { color: rgba(75,26,47,.86); }
 html[data-skin="love"] .msg-bubble.mine .read-ticks.read { color: #8d2f52; }
 html[data-skin="love"] .msg-bubble.mine .msg-time { color: rgba(75,26,47,.72); }
 html[data-skin="love"] .msg-bubble.mine .edited-tag,
 html[data-skin="love"] .msg-bubble.mine .forwarded-tag,
 html[data-skin="love"] .msg-bubble.mine .disappear-tag { color: rgba(75,26,47,.72); }
 
-/* Grouped bubbles keep the same gradient, just a tighter corner. */
-html[data-skin="love"] .msg-row.grouped .msg-bubble.mine { background: var(--party-grad); }
+/* Grouped bubbles keep the same readable baby-pink gradient, just a tighter corner. */
+html[data-skin="love"] .msg-row.grouped .msg-bubble.mine { background: var(--party-bubble-grad, var(--party-grad)); }
 
 /* a slow heartbeat on the brand mark, so the app feels alive */
 html[data-skin="love"] .brand-lockup::after,
@@ -2495,4 +2499,11 @@ html[data-theme]:not([data-skin="love"]) .composer-attachment-menu.is-open .comp
   html[data-theme] .sidebar.hide-mobile .chat-list {
     padding-bottom: calc(60px + env(safe-area-inset-bottom));
   }
+}
+
+/* v138: the five conversation filters share one row even on the narrowest phones.
+   Below 350px the chip row tightens type and padding instead of hiding "Stories" off-screen. */
+@media (max-width: 349px) {
+  html[data-theme] .chat-filters { gap: 4px; padding-left: 8px; padding-right: 8px; }
+  html[data-theme] .chip { padding: 7px 7px; font-size: 11.5px; }
 }

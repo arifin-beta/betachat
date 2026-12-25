@@ -159,6 +159,8 @@ assert.match(app, /event\.key !== "Enter" && event\.key !== " "/, "chat rows han
       window.alertIfBlocked = () => false;
       window.prepareMessage = (_code, extra) => Object.assign({ sender: "test-user", clientId: "fixture-message" }, extra);
       window.outgoingMessage = false;
+      window.pendingOutgoingKeys = new Set();
+      window.requestMessageRepaint = () => {};
       window.outgoingQueue = [];
       window.failedOutgoing = [];
       window.queueOutgoing = (_code, entry) => window.outgoingQueue.push(entry);

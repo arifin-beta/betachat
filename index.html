@@ -144,7 +144,7 @@
 
       <!-- Shown once, right after a brand-new Google account signs in, so it can claim a username -->
       <div id="auth-pane-google-username" class="hidden">
-        <div class="subtitle" style="margin-top:0;">Pick a fresh username to finish setup. For an existing name with a missing mapping, ask an Admin for repair.</div>
+        <div class="subtitle" style="margin-top:0;">Pick a fresh username to finish setup. If this name already belongs to an interrupted signup, ask an admin to reconnect it.</div>
         <input id="google-username" class="input" aria-label="Username" placeholder="Username (2–24 characters; _, . and - allowed)" maxlength="24" autocomplete="username" aria-describedby="google-username-error" />
         <div id="google-username-error" class="error" role="alert" aria-live="polite"></div>
         <button id="google-username-btn" class="button full">Continue</button>
@@ -542,7 +542,7 @@
         <!-- 💗 Love is NOT a member choice: it is the owner's switch (or the surprise they send). Hidden unless the viewer holds global.themes, i.e. an owner. -->
         <button type="button" id="skin-pick-love" class="skin-pick-btn hidden" data-cap-show="global.themes" data-skin-pick="love" role="radio" aria-checked="false"><span class="skin-pick-emoji">💗</span><span>Love</span></button>
       </div>
-      <div class="bday-admin-hint">Six festivals to choose from — 🌙 Eid, 🌼 Pohela Falgun, 🕊️ Language Day (21 February), 🪅 Pohela Boishakh, 🎖️ Victory Day and ❄️ Winter. If the owner has switched one on for everyone, it'll say so here — and whether you're allowed to pick something else.</div>
+      <div class="bday-admin-hint">Pick a festival look — 🌙 Eid, 🐐 Eid-ul-Adha, 🌼 Pohela Falgun, 🕊️ Language Day (21 February), 🇧🇩 Independence Day, 🪅 Pohela Boishakh, 🎖️ Victory Day or ❄️ Winter — or go modern with ⚡ Neon, 🫧 Glass or 🌌 Midnight. If the owner has switched one on for everyone, it'll say so here — and whether you're allowed to pick something else.</div>
     </div>
   </div>
 
@@ -553,7 +553,7 @@
         <button type="button" class="accent-swatch default-swatch" role="radio" aria-checked="true" aria-label="Default"><span class="accent-swatch-check">✓</span></button>
       </div>
       <label class="accent-custom-row">Custom <input type="color" id="accent-custom-input" value="#2fa98c" /></label>
-      <div class="bday-admin-hint">Your accent colour is personal — it's remembered on this device only and nobody else sees it. A Birthday or festive skin (if switched on) uses its own colours instead.</div>
+      <div class="bday-admin-hint">Your accent colour is personal — it stays on this device and nobody else sees it. If a Birthday or festive skin is switched on, it uses its own colours instead.</div>
     </div>
   </div>
 
@@ -565,7 +565,7 @@
         <button type="button" class="skin-pick-btn style-pick-btn" data-style-pick="native" role="radio" aria-checked="true"><span class="skin-pick-emoji" aria-hidden="true">💬</span><span>Native</span></button>
         <button type="button" class="skin-pick-btn style-pick-btn" data-style-pick="professional" role="radio" aria-checked="false"><span class="skin-pick-emoji" aria-hidden="true">👔</span><span>Professional</span></button>
       </div>
-      <div class="bday-admin-hint">Style is remembered on this device. <b>Native</b> is the friendly green look; <b>Professional</b> is a clean corporate blue. Switch any time.</div>
+      <div class="bday-admin-hint">Style is remembered on this device. <b>Native</b> is the friendly green look; <b>Professional</b> is a clean corporate blue. You can switch any time.</div>
     </div>
   </div>
 
@@ -656,7 +656,7 @@
       <div id="profile-error" class="error" role="status" aria-live="polite"></div>
       <div class="profile-hint">Your username for signing in doesn't change — this is just the name and photo others see.</div>
       <div class="app-lock-row privacy-row">
-        <div><div class="app-lock-title">Last seen privacy</div><div class="app-lock-subtitle">Only friends and owners can see when you were last active</div></div>
+        <div><div class="app-lock-title">Last seen privacy</div><div class="app-lock-subtitle">Only friends and owners can see when you were last active.</div></div>
         <label class="switch"><input type="checkbox" id="last-seen-privacy-toggle" /><span class="switch-slider"></span></label>
       </div>
       <div id="app-lock-row" class="app-lock-row hidden">
@@ -694,6 +694,14 @@
       <div class="modal-title" id="install-modal-title">Install BetaChat</div>
       <div id="install-modal-body" class="install-modal-body"></div>
       <button id="install-modal-ok-btn" class="button full">Got it</button>
+    </div>
+  </div>
+
+  <!-- MESSAGE INFO MODAL (⋯ → Info: delivered / seen timestamps) -->
+  <div id="modal-msg-info-backdrop" class="modal-backdrop hidden">
+    <div class="modal msg-info-modal">
+      <div class="modal-header"><div class="modal-title">Message info</div><button id="msg-info-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
+      <div id="msg-info-body" class="msg-info-body"></div>
     </div>
   </div>
 
@@ -1114,7 +1122,7 @@
 
           <div id="scheduled-broadcasts-admin" class="bday-admin media-admin owner-card">
             <div class="audit-head"><span>🕒 Scheduled broadcasts</span><span id="scheduled-broadcasts-summary" class="bday-admin-summary">None scheduled</span></div>
-            <div class="bday-admin-hint">BetaChat checks every ~10 minutes and sends each one automatically once its time comes — you can cancel one any time before then.</div>
+            <div class="bday-admin-hint">BetaChat checks about every 10 minutes and sends each message automatically when its time comes. You can cancel it any time before then.</div>
             <div id="scheduled-broadcasts-list" class="scheduled-broadcasts-list"></div>
           </div>
 

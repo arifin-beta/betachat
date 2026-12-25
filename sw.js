@@ -219,8 +219,15 @@
 //       off-screen again.
 // v130: accessible form feedback, keyboard navigation, and visible focus states.
 // v131: auth flow locking, username Enter submission, and corrected-field feedback.
-// v132: restrained chat, story, header-action, and attachment-menu motion polish.
-const CACHE_NAME = "betachat-shell-v132";
+// v133: invalid invite-code guard and safer Bot help-notice delivery.
+// v134: overlay Escape-listener leaks closed, a failed reaction write reported,
+//       and a double-tap ❤️ shortcut with a burst animation plus reaction-pill bump.
+// v136: delivery receipts fixed — placeholder no longer hides the new message,
+//       seen waits for delivery, and group metadata updates stay within the rules.
+// v137: first-snapshot delivery lookups are queued (two at a time, after paint) so
+//       a user with many chats gets a faster start; story replies restore the chat
+//       list preview and forward writes through its key safely.
+const CACHE_NAME = "betachat-shell-v138";
 const SHELL_URLS = [
   "./",
   "./index.html",

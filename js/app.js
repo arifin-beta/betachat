@@ -117,7 +117,7 @@ function timeLabel(ts) {
   const daysAgo = dayNumber(now) - dayNumber(d);
   let label;
   if (daysAgo === 0) {
-    label = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    label = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   } else if (daysAgo === 1) {
     label = "Yesterday";
   } else if (daysAgo > 1 && daysAgo < 7) {
@@ -127,6 +127,20 @@ function timeLabel(ts) {
     if (d.getFullYear() !== now.getFullYear()) options.year = "numeric";
     label = d.toLocaleDateString([], options);
   }
+  if (timeLabelCache.size > 400) timeLabelCache.clear();     // bounded
+  timeLabelCache.set(key, label);
+  return label;
+}
+// v138: bubble timestamps always show the clock ("8:15 AM"), never the date —
+// the date divider above the day already says "Today" / "Yesterday" / "Dec 15",
+// so repeating a date inside every bubble was noise.
+function clockLabel(ts) {
+  const timestamp = validTimestampMs(ts);
+  if (timestamp === null) return "Date unavailable";
+  const key = "clock|" + Math.floor(timestamp / 60000);
+  const hit = timeLabelCache.get(key);
+  if (hit !== undefined) return hit;
+  const label = new Date(timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   if (timeLabelCache.size > 400) timeLabelCache.clear();     // bounded
   timeLabelCache.set(key, label);
   return label;
@@ -614,6 +628,10 @@ const muteChatStatus = el("mute-chat-status");
 const disappearingModalBackdrop = el("modal-disappearing-backdrop");
 const disappearingOptions = document.querySelectorAll(".disappearing-option");
 const disappearingCloseBtn = el("disappearing-close-btn");
+const msgInfoBackdrop = el("modal-msg-info-backdrop");
+const msgInfoCloseBtn = el("msg-info-close-btn");
+const msgInfoBody = el("msg-info-body");
+let msgInfoMsgId = null;
 const newChatBtn = el("new-chat-btn");
 const chatListEl = el("chat-list");
 const chatListCount = el("chat-list-count");
@@ -909,8 +927,8 @@ function setupAccount(user, name) {
 }
 function accountSetupMessage(err) {
   const code = err && err.code;
-  if (code === "betachat/taken") return "That username is already registered. Choose another, or ask an Admin to repair an interrupted old account.";
-  if (code === "betachat/already_mapped" || code === "betachat/account_needs_admin_repair") return "This account needs an Admin to check its identity mapping. No account records were overwritten.";
+  if (code === "betachat/taken") return "That username is already taken. Pick another one, or ask an admin to reconnect an interrupted old account.";
+  if (code === "betachat/already_mapped" || code === "betachat/account_needs_admin_repair") return "An admin needs to check this account before it can be used again. Nothing was changed or overwritten.";
   if (code === "betachat/account_blocked") return "This account is blocked. Contact an Admin.";
   if (code === "betachat/privileged_key_requires_owner" || code === "betachat/reserved") return "That username is reserved. Contact the Owner for help.";
   return "Couldn't finish account setup. Your Auth account may already exist; sign in again to retry. No completed account was deleted.";
@@ -1123,8 +1141,10 @@ function init() {
       // stayed in memory and on screen until the next sign-in happened to repaint it.
       outgoingQueue.length = 0;
       failedOutgoing.length = 0;
+      pendingOutgoingKeys.clear();
       activeChatCode = null;
       lastRenderedMsgs = [];
+      closeMessageInfo();
       activeEdit = null;
       try { sessionStorage.removeItem("betachat-open-chat"); } catch (_) {}
       try { messagesEl.innerHTML = ""; } catch (_) {}
@@ -1580,7 +1600,7 @@ function showGoogleUsernamePane() {
   screenLogin.classList.remove("hidden");
   screenApp.classList.add("hidden");
   if (suggestion) googleUsername.value = suggestion;
-  setAuthHeading("Choose your username", "Choose a fresh name to finish setup. An existing name without a UID mapping needs Admin repair.");
+  setAuthHeading("Choose your username", "Choose a fresh name to finish setup. If this name already belongs to an interrupted signup, an admin can reconnect it.");
   authTabSignin.classList.remove("active");
   authTabSignup.classList.remove("active");
   authPaneSignin.classList.add("hidden");
@@ -2043,7 +2063,11 @@ function maybeShowPartnerTagMoment() {
   try { if (window.BetaNotify && BetaNotify.soundOn()) BetaNotify.chime("receive"); } catch (_) {}
   if (typeof confettiBurst === "function") { try { confettiBurst(110); } catch (_) {} }
 
+  let dismissed = false;
   const dismiss = () => {
+    if (dismissed) return; // a second click or Escape during the fade must not restart it
+    dismissed = true;
+    document.removeEventListener("keydown", onEsc); // every close path unhooks Escape
     try { localStorage.setItem("betachat-partner-tag-seen-" + tagger, "1"); } catch (_) {}
     // A soft exit instead of a hard cut: the card fades up and the hearts drift off.
     backdrop.classList.add("partner-moment-closing");
@@ -2060,11 +2084,11 @@ function maybeShowPartnerTagMoment() {
     dismiss();
   });
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) dismiss(); });
-  document.addEventListener("keydown", function onEsc(e) {
+  function onEsc(e) {
     if (e.key !== "Escape") return;
-    document.removeEventListener("keydown", onEsc);
-    dismiss();
-  });
+    dismiss(); // dismiss() itself removes this listener
+  }
+  document.addEventListener("keydown", onEsc);
 }
 
 // ---------- manage users panel (owner only) ----------
@@ -3096,7 +3120,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v132 (" + (d.swNamespace || "betachat-shell-v132") + ")");
+    diagSet("owner-diag-version", "v138 (" + (d.swNamespace || "betachat-shell-v138") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -3271,7 +3295,7 @@ function loadScheduledBroadcasts() {
 // v102: "3:30 PM" forces timezone math; "in about 2 h" is what the owner needs.
 function schedRelTime(sendAt, now) {
   const ms = (Number(sendAt) || 0) - now;
-  if (ms <= 0) return "due — it goes out on the next check (every ~10 min while you're signed in)";
+  if (ms <= 0) return "due — it goes out on the next check (about every 10 minutes while you're signed in)";
   const min = Math.round(ms / 60000);
   if (min < 60) return "in about " + min + " min";
   const h = Math.floor(min / 60), m = min % 60;
@@ -3672,6 +3696,10 @@ window.addEventListener("beforeunload", () => {
 
 // ---------- connectivity, session & graceful recovery ----------
 let outgoingMessage = false;
+// Keys of outgoing messages whose write is still in flight for the open chat. While a key is
+// here the bubble shows a small clock instead of ticks; the ack (set resolves) turns it into
+// one tick. Keyed "<chatCode>\u0001<msgKey>" so the same push id in another chat never counts.
+const pendingOutgoingKeys = new Set();
 // Messages written while offline — or while another send was still in flight — wait here,
 // each with the chat it belongs to. The slot this replaces held the message body alone, so
 // the retry posted it into whatever chat happened to be open when the signal came back, and
@@ -5547,17 +5575,42 @@ function listenToMyChats() {
             const newData = gsnap.val();
             const prev = currentGroupsCache[code];
             currentGroupsCache[code] = Object.assign({ code }, newData);
-            const isNewActivity = prev && (newData.lastActivity || 0) > (prev.lastActivity || 0);
-            const fromSomeoneElse = newData.lastSender && newData.lastSender !== username;
+            const isNewActivity = !!(prev && (newData.lastActivity || 0) > (prev.lastActivity || 0));
+            // First snapshot for a chat is not "new activity", but any incoming last message
+            // on it still reached this device now, so it deserves a delivery receipt too.
+            const isFirstSnapshot = !prev;
+            const lastSenderIsMe = !!(newData.lastSender && keyFor(newData.lastSender) === myKey());
+            const fromSomeoneElse = !!(newData.lastSender && !lastSenderIsMe);
             const notCurrentlyViewing = document.hidden || activeChatCode !== code;
             if (isNewActivity && fromSomeoneElse && notCurrentlyViewing) {
               notifyNewMessage(currentGroupsCache[code]);
+            }
+            // Delivery receipt (2 ticks) is written by the recipient's device as soon as the
+            // app hears about someone else's new message — chat open or not. "Seen" stays
+            // separate: it is only written when that chat is actually open and visible.
+            if ((isNewActivity || isFirstSnapshot) && fromSomeoneElse) {
+              if (isNewActivity) {
+                const deliveryCode = code;
+                // Do NOT ask for limitToLast(1): every chat carries the fixed "placeholder"
+                // marker and "placeholder" sorts AFTER Firebase push keys ("-..."), so the
+                // single last key is always "placeholder", never the new message. Ask for
+                // a few rows and pick the newest real incoming message instead.
+                db.ref("messages/" + deliveryCode).orderByKey().limitToLast(3).once("value").then((msnap) => {
+                  const msgId = latestIncomingMessageId(msnap.val() || {}, myKey());
+                  if (msgId) recordDelivery(deliveryCode, msgId);
+                }).catch(() => {});
+              } else {
+                // First snapshot = returning to a chat that changed while we were away.
+                // Queue it so a user with many chats doesn't fire every lookup at once
+                // during login; see queueFirstSnapshotDelivery.
+                queueFirstSnapshotDelivery(code);
+              }
             }
             // My own message just landed: one quiet "sent" tick, no vibration and
             // no notification — a muted chat stays silent for *other people's*
             // messages, not for my own send. (BetaNotify.messageEvent decides;
             // guarded so a cached older shell without js/notify.js still runs.)
-            if (isNewActivity && newData.lastSender === username && window.BetaNotify && BetaNotify.soundOn()) {
+            if (isNewActivity && lastSenderIsMe && window.BetaNotify && BetaNotify.soundOn()) {
               BetaNotify.chime("send");
             }
             updateJoinRequestListenerFor(code, currentGroupsCache[code]);
@@ -5901,6 +5954,10 @@ joinBtn.addEventListener("click", () => {
   const code = joinCodeInput.value.trim().toUpperCase();
   clearFormFieldError(joinError, joinCodeInput);
   if (!code) { showFormFieldError(joinError, joinCodeInput, "Enter an invite code."); return; }
+  if (!/^[A-Z0-9_-]{1,12}$/.test(code)) {
+    showFormFieldError(joinError, joinCodeInput, "Use a valid invite code with letters, numbers, underscores, or hyphens.");
+    return;
+  }
   joinBtn.disabled = true;
   db.ref("groups/" + code).once("value").then((snap) => {
     if (!snap.exists()) { joinError.textContent = "No chat found with that code."; joinBtn.disabled = false; return; }
@@ -6674,9 +6731,9 @@ function fileAdminHelpRequest(userText, kind) {
   notifyAllAdminsOfHelpRequest(userText, kind);
 }
 
-// Proactively notify every current Admin *and* Owner (not just the two
-// hardcoded owner accounts) in their own bot DM, so nobody has to keep the
-// Bot requests panel open just to find out someone needs help.
+// Proactively send every current Admin *and* Owner a push alert (not just the
+// two hardcoded owner accounts), while the appointment panel holds the request
+// and full transcript. Do not write a cross-account Bot message from the client.
 function notifyAllAdminsOfHelpRequest(userText, kind) {
   db.ref("usernames").once("value").then((snap) => {
     const allNames = snap.val() || {};
@@ -6689,14 +6746,13 @@ function notifyAllAdminsOfHelpRequest(userText, kind) {
       const notice = `${label} — ${username}:\n"${userText}"\n\nOpen the 🤖 Bot requests panel to see the full chat and reply.`;
       const finishNotify = () => {
         db.ref("usergroups/" + adminKey + "/" + adminCode).set(true).catch(() => {});
-        db.ref("messages/" + adminCode).push({ sender: BOT_NAME, ts: Date.now(), text: notice }).catch(() => {});
-        db.ref("groups/" + adminCode + "/lastActivity").set(Date.now()).catch(() => {});
-        db.ref("groups/" + adminCode + "/lastSender").set(BOT_NAME).catch(() => {});
+        // Cross-account Bot messages are denied by RTDB rules. The appointment
+        // is the source of truth; the Admin requests panel shows the full chat.
         triggerPushNotification(adminCode, BOT_NAME, notice);
       };
       // The admin's bot chat isn't readable by other users (it's their private
-      // chat), so don't read it first: try to create it, and if that fails
-      // because it already exists just deliver the notice.
+      // chat), so don't read it first: ensure the notification destination
+      // exists if the rules allow it, then send the push alert either way.
       db.ref("groups/" + adminCode).set({
         name: BOT_NAME, isDirect: true, isBotChat: true,
         members: { [BOT_KEY]: BOT_NAME, [adminKey]: adminRawName },
@@ -7542,8 +7598,9 @@ storyReplyBtn.addEventListener("click", () => {
   const reply = "↩ Story reply: " + text.trim();
   const dmCode = "dm_" + [myKey(), storyViewerKey].sort().join("_");
   openOrCreateDm(storyViewerKey, authorName).then(() => {
-    db.ref("messages/" + dmCode).push({ sender: myKey(), ts: Date.now(), text: reply });
-    db.ref("groups/" + dmCode).update({lastActivity:Date.now(),lastSender:username});
+    const storyRef = db.ref("messages/" + dmCode).push();
+    storyRef.set({ sender: myKey(), ts: Date.now(), text: reply });
+    db.ref("groups/" + dmCode).update({lastActivity:Date.now(),lastSender:username,lastMessage:reply.slice(0,100)});
     triggerPushNotification(dmCode, username, reply);
   });
   });
@@ -7691,12 +7748,14 @@ profileviewCloseBtn.addEventListener("click", () => modalProfileViewBackdrop.cla
 let typingListenerOff = null;
 let presenceListenerOff = null;
 let readsListenerOff = null;
+let deliveriesListenerOff = null;
 let reactionsListenerOff = null;
 let reactionsCache = {}; // msgId -> { emoji: { userKey: true } }
 let pollVotesListenerOff = null;
 let pollVotesCache = {}; // msgId -> { optionIndex: { userKey: true } }
 let typingTimeout = null;
 let otherReads = {}; // key -> last read ts, for the currently open chat
+let otherDeliveries = {}; // key -> { msgId: deliveredTs }, for the currently open chat
 
 function otherMemberKeys(g) {
   return g && g.members ? Object.keys(g.members).filter((k) => k !== myKey()) : [];
@@ -8047,6 +8106,7 @@ function closeActiveChat() {
   clearTyping(activeChatCode);
   activeChatCode = null;
   hideDeletionBanner();
+  closeMessageInfo();
   try { sessionStorage.removeItem("betachat-open-chat"); } catch (_) {}
   chatView.classList.add("hidden");
   emptyState.classList.remove("hidden");
@@ -8073,15 +8133,108 @@ function cleanupChatListeners() {
   if (typingListenerOff) { typingListenerOff(); typingListenerOff = null; }
   if (presenceListenerOff) { presenceListenerOff(); presenceListenerOff = null; }
   if (readsListenerOff) { readsListenerOff(); readsListenerOff = null; }
+  if (deliveriesListenerOff) { deliveriesListenerOff(); deliveriesListenerOff = null; }
   if (reactionsListenerOff) { reactionsListenerOff(); reactionsListenerOff = null; }
   if (pollVotesListenerOff) { pollVotesListenerOff(); pollVotesListenerOff = null; }
   if (disappearingSweepTimer) { clearTimeout(disappearingSweepTimer); disappearingSweepTimer = null; }
   reactionsCache = {};
   pollVotesCache = {};
+  otherReads = {};
+  otherDeliveries = {};
 }
 
 function markRead(code) {
-  db.ref("reads/" + code + "/" + myKey()).set(firebase.database.ServerValue.TIMESTAMP);
+  if (!code) return;
+  // "Seen" means someone actually looked at the chat: a background tab or a locked phone
+  // showing the last open chat must not report messages as read.
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+  db.ref("reads/" + code + "/" + myKey()).set(firebase.database.ServerValue.TIMESTAMP).catch(() => {});
+}
+// Delivery writes must settle before seen is written, so the sender can observe
+// 1 tick -> 2 ticks -> 3 ticks instead of both receipts racing each other. A short
+// safety timeout keeps seen from being blocked forever if a transaction stalls.
+function markReadAfterDeliveries(code, pending) {
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (activeChatCode === code) markRead(code);
+  };
+  Promise.all(pending || []).then(finish);
+  setTimeout(finish, 1500);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && activeChatCode) markRead(activeChatCode);
+});
+
+// Delivery receipt: written once by the receiving account, first time its device hears about
+// the message. A transaction means an existing (earlier) delivery time is never overwritten,
+// even after a reload. Permission errors are remembered for the session so an un-deployed
+// rules update doesn't produce a retry storm.
+const deliveredLogged = new Set();
+// Pick the newest real incoming message from a messages map. The fixed "placeholder"
+// marker sorts AFTER Firebase push IDs, so taking the last key blindly returns
+// "placeholder" instead of the new message and no delivery receipt is ever written.
+function latestIncomingMessageId(val, me) {
+  if (!val || typeof val !== "object") return "";
+  const ids = Object.keys(val).filter((k) => {
+    if (k === "placeholder") return false;
+    const m = val[k];
+    return !!(m && typeof m === "object" && !m.deleted && !m.system);
+  }).sort();
+  for (let i = ids.length - 1; i >= 0; i--) {
+    const sender = messageSenderKey(val[ids[i]]);
+    if (sender && sender !== me) return ids[i];
+  }
+  return "";
+}
+function recordDelivery(code, msgId) {
+  if (!code || !msgId) return Promise.resolve(false);
+  if (currentGroupsCache[code] && currentGroupsCache[code].isBotChat) return Promise.resolve(false); // Bot doesn't report receipts
+  const me = myKey();
+  if (!me) return Promise.resolve(false);
+  const logKey = me + "\u0001" + code + "\u0001" + msgId;
+  if (deliveredLogged.has(logKey)) return Promise.resolve(false);
+  deliveredLogged.add(logKey);
+  return db.ref("deliveries/" + code + "/" + me + "/" + msgId).transaction((current) => (current === null ? Date.now() : undefined))
+    .then(() => true)
+    .catch((err) => {
+      const permanent = !!(err && (err.code === "PERMISSION_DENIED" || /permission[ _-]?denied/i.test(err.message || "")));
+      if (!permanent) deliveredLogged.delete(logKey);
+      return false;
+    });
+}
+// A returning user can have dozens of chats. Looking up the newest message for
+// every one of them the instant login finishes made the first screen feel slow on
+// a phone connection, so first-snapshot checks wait for the chat list to paint and
+// run at most two at a time. Chats already read (and Bot chats) need no delivery
+// write, so they are skipped.
+const firstSnapshotDeliveryQueue = [];
+const firstSnapshotDeliverySeen = new Set();
+let firstSnapshotDeliveryRunning = 0;
+const FIRST_SNAPSHOT_DELIVERY_LIMIT = 2;
+function queueFirstSnapshotDelivery(code) {
+  if (!code || firstSnapshotDeliverySeen.has(code)) return;
+  firstSnapshotDeliverySeen.add(code);
+  firstSnapshotDeliveryQueue.push(code);
+  setTimeout(pumpFirstSnapshotDelivery, 700);
+}
+function pumpFirstSnapshotDelivery() {
+  while (firstSnapshotDeliveryRunning < FIRST_SNAPSHOT_DELIVERY_LIMIT && firstSnapshotDeliveryQueue.length) {
+    const code = firstSnapshotDeliveryQueue.shift();
+    const g = currentGroupsCache[code];
+    if (!g || g.isBotChat) continue;
+    const lastRead = Number(myReadsCache[code] || 0);
+    if (lastRead && lastRead >= Number(g.lastActivity || 0)) continue;
+    firstSnapshotDeliveryRunning++;
+    db.ref("messages/" + code).orderByKey().limitToLast(3).once("value").then((msnap) => {
+      const msgId = latestIncomingMessageId(msnap.val() || {}, myKey());
+      return msgId ? recordDelivery(code, msgId) : false;
+    }).catch(() => {}).then(() => {
+      firstSnapshotDeliveryRunning--;
+      pumpFirstSnapshotDelivery();
+    });
+  }
 }
 
 function refreshComposerBlockedState() {
@@ -8900,6 +9053,28 @@ function listenToMessages(code) {
   });
   readsListenerOff = () => rref.off("value", rcb);
 
+  // per-message delivery receipts for messages I sent (other people's delivery times).
+  // Same shape as reads: only other people's entries matter to the ticks, so my own key
+  // (which my device writes as messages arrive) never causes a repaint.
+  const dref = db.ref("deliveries/" + code);
+  const dcb = dref.on("value", (dsnap) => {
+    if (activeChatCode !== code) return; // stale listener from a chat we've since left
+    const all = dsnap.val() || {};
+    const next = {};
+    Object.keys(all).forEach((k) => {
+      if (k === myKey()) return;
+      const src = all[k];
+      if (!src || typeof src !== "object") return;
+      const out = {};
+      Object.keys(src).forEach((msgId) => { if (typeof src[msgId] === "number" && src[msgId] > 0) out[msgId] = src[msgId]; });
+      if (Object.keys(out).length) next[k] = out;
+    });
+    if (sameJson(next, otherDeliveries)) return;
+    otherDeliveries = next;
+    requestMessageRepaint();
+  });
+  deliveriesListenerOff = () => dref.off("value", dcb);
+
   // reactions
   const xref = db.ref("reactions/" + code);
   const xcb = xref.on("value", (xsnap) => {
@@ -8948,8 +9123,18 @@ function listenToMessages(code) {
     const arrivingMessageIds = messageIdsArriving(lastRenderedMsgs, msgs, firstBatch);
     receivedMessages = true;
     lastRenderedMsgs = msgs;
+    // Anything from someone else that just reached this device is now "delivered" (2 ticks
+    // on the sender's side). Seen (3 ticks) is still only written by markRead below, and
+    // only after those delivery writes settle - otherwise both receipts raced each other
+    // and the sender went straight from one tick to three without ever showing two.
+    const pendingDeliveries = [];
+    msgs.forEach((m) => {
+      if (m.deleted || m.system || m.id === "placeholder") return;
+      const sender = messageSenderKey(m);
+      if (sender && sender !== myKey()) pendingDeliveries.push(recordDelivery(code, m.id));
+    });
     renderMessages(msgs, arrivingMessageIds);
-    if (activeChatCode === code) markRead(code);
+    markReadAfterDeliveries(code, pendingDeliveries);
     scheduleDisappearingSweep(code, msgs);
     // Self-heal the chat-list preview if any message in view is deleted: a stale
     // cached lastMessage (e.g. one left by a delete that happened before this
@@ -8987,12 +9172,18 @@ function loadOlderMessages() {
     const arrivingMessageIds = messageIdsArriving(lastRenderedMsgs, msgs, loadingOlder);
     lastRenderedMsgs = msgs;
     loadingOlder = false;
+    const pendingOlderDeliveries = [];
+    msgs.forEach((m) => {
+      if (m.deleted || m.system || m.id === "placeholder") return;
+      const sender = messageSenderKey(m);
+      if (sender && sender !== myKey()) pendingOlderDeliveries.push(recordDelivery(code, m.id));
+    });
     suppressBottomScroll = true; // keep the reader where they are, not at the bottom
     renderMessages(msgs, arrivingMessageIds);
     // Loading an older page REPLACES the live listener, so this callback has to do everything
     // the live one does. It used to stop at rendering, which silently froze the read receipt
     // and the disappearing-message timers for the rest of the session.
-    if (activeChatCode === code) markRead(code);
+    markReadAfterDeliveries(code, pendingOlderDeliveries);
     scheduleDisappearingSweep(code, msgs);
     if (msgs.some((m) => m.deleted)) refreshChatListPreview(code);
     // keep the reader at the same message instead of jumping to the bottom
@@ -9215,7 +9406,11 @@ let messageRepaintQueued = false;
 function requestMessageRepaint() {
   if (messageRepaintQueued) return;
   messageRepaintQueued = true;
-  setTimeout(() => { messageRepaintQueued = false; renderMessages(lastRenderedMsgs); }, 0);
+  setTimeout(() => {
+    messageRepaintQueued = false;
+    renderMessages(lastRenderedMsgs);
+    if (msgInfoMsgId) renderMessageInfo();   // keep the open Message info sheet live
+  }, 0);
 }
 
 function renderMessages(rawMsgs, arrivingMessageIds) {
@@ -9380,8 +9575,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
 
     let ticksHtml = "";
     if (mine && !m.deleted) {
-      const readByAll = others.length > 0 && others.every((k) => (otherReads[k] || 0) >= m.ts);
-      ticksHtml = `<span class="read-ticks ${readByAll ? "read" : ""}">${readByAll ? "✓✓" : "✓"}</span>`;
+      ticksHtml = messageTicksHtml(messageReceiptState(m, others));
     }
 
     let senderLabel = m.sender;
@@ -9475,6 +9669,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
         <button class="msg-action-btn msg-reply-btn" aria-label="Reply" title="Reply"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></button>
         <button class="msg-action-btn msg-forward-btn" aria-label="Forward" title="Forward"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg></button>
         <button class="msg-action-btn msg-pin-btn${isPinned ? " is-pinned" : ""}" aria-label="${isPinned ? "Unpin" : "Pin"}" title="${isPinned ? "Unpin" : "Pin"}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
+        ${mine ? `<button class="msg-action-btn msg-info-btn" aria-label="Message info" title="Message info"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></button>` : ""}
         ${mine ? `<button class="msg-action-btn msg-edit-btn" aria-label="Edit message" title="Edit message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>` : ""}
         ${(mine || isSiteAdmin()) ? `<button class="msg-action-btn msg-delete-btn" aria-label="Delete message" title="Delete message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>` : ""}
       `;
@@ -9486,7 +9681,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
       ${questionMessage && isBotVisualQuestion(botFeatureUid() || "", questionMessage.id) ? '<span class="bot-answer-note">Choose the file again to retry.</span>' : ""}
     ` : "";
 
-    const timeInner = '<span class="msg-time">' + timeLabel(m.ts) + '</span>' +
+    const timeInner = '<span class="msg-time">' + clockLabel(m.ts) + '</span>' +
       (m.edited && !m.deleted ? '<span class="edited-tag">edited</span>' : "") +
       (m.forwarded && !m.deleted ? '<span class="forwarded-tag">forwarded</span>' : "") +
       (m.expiresAt && !m.deleted ? '<span class="disappear-tag" title="Disappears automatically">⏱</span>' : "") +
@@ -9585,6 +9780,31 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
     const editRow = messagesEl.querySelector(`.msg-row[data-msg-id="${CSS.escape(activeEdit.msgId)}"]`);
     if (editRow && !editRow.querySelector(".msg-edit-input")) applyEditInput(activeEdit.msgId);
   }
+}
+
+// Receipt state for one of my own messages: sending (clock) → sent (1 tick) → delivered
+// (2 ticks, every other member's device has recorded the message) → seen (3 ticks, every
+// other member's read stamp is at or after the message time).
+function messageReceiptState(m, others) {
+  if (pendingOutgoingKeys.has(activeChatCode + "\u0001" + m.id)) return "sending";
+  if (!others || !others.length) return "sent";
+  const seenByAll = others.every((k) => (otherReads[k] || 0) >= m.ts);
+  if (seenByAll) return "read";
+  const deliveredToAll = others.every((k) => {
+    const receipts = otherDeliveries[k];
+    return !!(receipts && receipts[m.id] > 0) || (otherReads[k] || 0) >= m.ts;
+  });
+  return deliveredToAll ? "delivered" : "sent";
+}
+function messageTicksHtml(state) {
+  const labels = { sending: "Sending", sent: "Sent", delivered: "Delivered", read: "Seen" };
+  const label = labels[state] || "Sent";
+  if (state === "sending") {
+    return `<span class="read-ticks sending" role="img" aria-label="${label}" title="${label}"><svg class="tick-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>`;
+  }
+  const glyph = state === "read" ? "✓✓✓" : state === "delivered" ? "✓✓" : "✓";
+  const cls = state === "read" ? " read" : state === "delivered" ? " delivered" : "";
+  return `<span class="read-ticks${cls}" role="img" aria-label="${label}" title="${label}">${glyph}</span>`;
 }
 
 // ---------- incremental chat reconciliation helpers ----------
@@ -9729,7 +9949,14 @@ function patchMessageRow(row, spec) {
         else if (inner) row.insertBefore(reactionsRow, inner.nextSibling);
         else row.appendChild(reactionsRow);
       }
+      // Remember what each pill said before the rebuild so only the emoji
+      // counts that actually changed (or appeared) get the small bump.
+      const before = {};
+      if (prev.reactionPills) reactionsRow.querySelectorAll(".reaction-pill").forEach((p) => { before[p.dataset.emoji] = p.textContent; });
       reactionsRow.innerHTML = spec.reactionPills;
+      if (prev.reactionPills) reactionsRow.querySelectorAll(".reaction-pill").forEach((p) => {
+        if (before[p.dataset.emoji] !== p.textContent) p.classList.add("reaction-bump");
+      });
     }
   }
   if (prev.botActionsSig !== spec.botActionsSig) {
@@ -9817,7 +10044,29 @@ function toggleReaction(msgId, emoji) {
   ref.once("value").then((snap) => {
     if (snap.exists()) ref.remove();
     else ref.set(true);
-  });
+  }).catch(() => showToast("Couldn't update the reaction — check your connection and try again."));
+}
+// A quick double-tap on a message bubble is a shortcut for the ❤️ reaction.
+// `lastBubbleTap` remembers the previous tap so only the same bubble within the
+// window counts; a single tap only arms the shortcut and changes nothing.
+const HEART_TAP_WINDOW_MS = 350;
+let lastBubbleTap = null;
+function bubbleTapOpensHeart(msgId, now) {
+  const prev = lastBubbleTap;
+  const isDouble = !!(prev && prev.id === msgId && now - prev.at <= HEART_TAP_WINDOW_MS);
+  lastBubbleTap = isDouble ? null : { id: msgId, at: now };
+  return isDouble;
+}
+function showHeartBurst(x, y) {
+  if (reducedMotion()) return;
+  const heart = document.createElement("span");
+  heart.className = "heart-burst";
+  heart.textContent = "❤️";
+  heart.setAttribute("aria-hidden", "true");
+  heart.style.left = (Number(x) || 0) + "px";
+  heart.style.top = (Number(y) || 0) + "px";
+  document.body.appendChild(heart);
+  setTimeout(() => heart.remove(), 900);
 }
 
 let forwardMessageDraft = null;
@@ -9847,7 +10096,8 @@ forwardModalBackdrop.addEventListener("click",(e)=>{if(e.target===forwardModalBa
 function sendForwardTo(code) {
   const m=forwardMessageDraft;const target=currentGroupsCache[code];if(!m||!target)return;
   const copy={sender:myKey(),ts:Date.now(),text:m.text||"",forwarded:true};if(m.image)copy.image=m.image;if(m.video)copy.video=m.video;if(m.file)Object.assign(copy,{file:m.file,fileName:m.fileName,fileSize:m.fileSize});if(m.poll)copy.poll=m.poll;
-  db.ref("messages/"+target.code).push(copy).then(()=>showToast("Forwarded to "+(target.name||"chat"),"success")).catch(()=>showToast("Couldn't forward there"));
+  const fwdRef=db.ref("messages/"+target.code).push();
+  fwdRef.set(copy).then(()=>showToast("Forwarded to "+(target.name||"chat"),"success")).catch(()=>showToast("Couldn't forward there"));
   db.ref("groups/"+target.code).update({lastActivity:Date.now(),lastSender:username,lastMessage:(m.text||m.fileName||"").replace(/\s*\n\s*/g," ").slice(0,120)});
   closeForwardModal();
 }
@@ -10101,6 +10351,10 @@ messagesEl.addEventListener("click", (e) => {
   if (e.target.closest(".msg-actions") && !e.target.closest(".msg-actions-toggle")) closeMessageActions(row, false);
   const feedbackButton = e.target.closest("[data-bot-feedback]");
   if (feedbackButton) { saveBotFeedback(feedbackButton.dataset.botAnswer, feedbackButton.dataset.botFeedback); return; }
+  if (e.target.closest(".msg-info-btn")) {
+    openMessageInfo(msgId);
+    return;
+  }
   const regenerateButton = e.target.closest("[data-bot-regenerate]");
   if (regenerateButton) {
     const questionMessage = lastRenderedMsgs.find((item) => item.id === regenerateButton.dataset.botRegenerate);
@@ -10157,6 +10411,16 @@ messagesEl.addEventListener("click", (e) => {
     setMessageActionsOpen(row, toggle.getAttribute("aria-expanded") !== "true");
     return;
   }
+  // A quick double-tap on plain message content is the ❤️ shortcut. Interactive
+  // children (buttons, links, media, polls, quotes, mentions, the edit box)
+  // keep their own single-click behaviour.
+  const bubble = e.target.closest(".msg-bubble");
+  if (!bubble || bubble.classList.contains("deleted")) return;
+  if (e.target.closest('button,a,input,textarea,select,[contenteditable="true"],.msg-image,.msg-file,.msg-audio,.msg-video,.poll-option,.mention-token,.msg-quote,.msg-actions')) return;
+  if (bubbleTapOpensHeart(msgId, Date.now())) {
+    toggleReaction(msgId, "❤️");
+    showHeartBurst(e.clientX, e.clientY);
+  }
 });
 // Outside click and Escape close the single open action disclosure.
 document.addEventListener("click", (e) => {
@@ -10180,7 +10444,12 @@ function messageSwipeIntent(dx, dy, threshold) {
 }
 let replySwipe = null;
 function clearReplySwipe() {
-  if (replySwipe && replySwipe.row) replySwipe.row.classList.remove("swipe-reply-ready");
+  if (replySwipe && replySwipe.row) {
+    replySwipe.row.classList.remove("swipe-reply-ready");
+    replySwipe.row.classList.remove("swipe-dragging");
+    replySwipe.row.style.removeProperty("--swipe-x");
+    replySwipe.row.style.removeProperty("--swipe-progress");
+  }
   replySwipe = null;
 }
 messagesEl.addEventListener("pointerdown", (e) => {
@@ -10189,7 +10458,7 @@ messagesEl.addEventListener("pointerdown", (e) => {
   const row = bubble && bubble.closest(".msg-row");
   if (!row || e.target.closest('button,a,input,textarea,select,[contenteditable="true"],.msg-quote,.msg-file,.msg-audio,.msg-image,.poll-option')) return;
   clearReplySwipe();
-  replySwipe = { id: row.dataset.msgId, row, pointerId: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, canceled: false };
+  replySwipe = { id: row.dataset.msgId, row, pointerId: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, canceled: false, armed: false };
 });
 messagesEl.addEventListener("pointermove", (e) => {
   if (!replySwipe || e.pointerId !== replySwipe.pointerId) return;
@@ -10205,7 +10474,25 @@ messagesEl.addEventListener("pointermove", (e) => {
     clearReplySwipe();
     return;
   }
-  if (replySwipe.dx > 18) replySwipe.row.classList.add("swipe-reply-ready");
+  const row = replySwipe.row;
+  if (replySwipe.dx > 6) {
+    // The bubble follows the finger (capped so it never leaves the row), the reply arrow
+    // grows in behind it, and the "ready" snap lands exactly at the 64px reply threshold.
+    const travel = Math.min(replySwipe.dx, 88);
+    row.classList.add("swipe-dragging");
+    row.style.setProperty("--swipe-x", travel + "px");
+    row.style.setProperty("--swipe-progress", Math.min(1, travel / 64).toFixed(3));
+    const armed = replySwipe.dx >= 64;
+    row.classList.toggle("swipe-reply-ready", armed);
+    if (armed && !replySwipe.armed) {
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
+    }
+    replySwipe.armed = armed;
+  } else {
+    row.classList.remove("swipe-dragging", "swipe-reply-ready");
+    row.style.removeProperty("--swipe-x");
+    row.style.removeProperty("--swipe-progress");
+  }
 });
 messagesEl.addEventListener("pointerup", (e) => {
   if (!replySwipe || e.pointerId !== replySwipe.pointerId) return;
@@ -10227,10 +10514,15 @@ function openLightbox(src) {
   img.src = src;
   img.alt = "";
   backdrop.appendChild(img);
-  backdrop.addEventListener("click", () => backdrop.remove());
-  document.addEventListener("keydown", function onEsc(ev) {
-    if (ev.key === "Escape") { backdrop.remove(); document.removeEventListener("keydown", onEsc); }
-  });
+  // One close path for both the click and the Escape key: closing by click also
+  // unhooks the document listener instead of leaving it behind on every preview.
+  const close = () => {
+    backdrop.remove();
+    document.removeEventListener("keydown", onEsc);
+  };
+  function onEsc(ev) { if (ev.key === "Escape") close(); }
+  backdrop.addEventListener("click", close);
+  document.addEventListener("keydown", onEsc);
   document.body.appendChild(backdrop);
 }
 
@@ -10359,7 +10651,7 @@ function explainPermanentSendRefusal(code) {
       if (!uidNow) return null;
       return db.ref("uids/" + uidNow).once("value").then((us) => {
         if (!us.exists()) {
-          say("This account is missing its identity mapping — the owner can fix it in Manage Users (account repair), then you may post again.");
+          say("This account's username link is missing. The owner can fix it in Manage users, then you can post again.");
           return null;
         }
         if (!code) return null;
@@ -10477,6 +10769,68 @@ pinnedBannerUnpin.addEventListener("click", () => {
   if (activeChatCode) db.ref("groups/" + activeChatCode + "/pinnedMessageId").set(null);
 });
 
+// ---------- message info (⋯ → Info: sent / delivered / seen times) ----------
+function formatMessageInfoTime(ts) {
+  if (!ts) return "";
+  try {
+    return new Date(ts).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  } catch (_) {
+    return timeLabel(ts);
+  }
+}
+function messageInfoPreview(m) {
+  if (m.deleted) return "Message deleted";
+  if (m.poll) return "📊 " + ((m.poll && m.poll.question) || "Poll");
+  if (m.image) return "📷 Photo" + (m.text ? " — " + m.text : "");
+  if (m.video) return "🎬 Video" + (m.text ? " — " + m.text : "");
+  if (m.audio) return "🎤 Voice message" + (m.text ? " — " + m.text : "");
+  if (m.file) return "📄 " + (m.fileName || "File") + (m.text ? " — " + m.text : "");
+  return m.text || "Message";
+}
+function closeMessageInfo() {
+  if (msgInfoBackdrop) msgInfoBackdrop.classList.add("hidden");
+  msgInfoMsgId = null;
+}
+function renderMessageInfo() {
+  if (!msgInfoMsgId || !msgInfoBody) return;
+  const m = lastRenderedMsgs.find((item) => item.id === msgInfoMsgId);
+  if (!m) { closeMessageInfo(); return; }
+  const g = activeChatCode ? currentGroupsCache[activeChatCode] : null;
+  const others = g ? otherMemberKeys(g) : [];
+  const preview = messageInfoPreview(m).replace(/\s+/g, " ").trim().slice(0, 240);
+  let html = `<div class="msg-info-preview">${escapeHtml(preview)}</div>`;
+  html += `<div class="msg-info-sent">Sent · ${escapeHtml(formatMessageInfoTime(m.ts))}</div>`;
+  if (g && g.isBotChat) {
+    html += `<div class="msg-info-empty">BetaChat Bot doesn’t report delivery or read receipts.</div>`;
+  } else if (!others.length) {
+    html += `<div class="msg-info-empty">No one else is in this chat.</div>`;
+  } else {
+    html += others.map((key) => {
+      const memberName = (g.members && g.members[key]) || key;
+      const prof = profileFor(key, memberName) || {};
+      const name = prof.name || memberName;
+      const deliveryTs = ((otherDeliveries[key] || {})[m.id]) || 0;
+      const seenTs = (otherReads[key] || 0) >= m.ts ? otherReads[key] : 0;
+      const deliveredTs = deliveryTs || seenTs;   // an older client may have seen without a delivery entry
+      const deliveredTime = deliveredTs ? escapeHtml(formatMessageInfoTime(deliveredTs)) : "Not yet";
+      const seenTime = seenTs ? escapeHtml(formatMessageInfoTime(seenTs)) : "Not yet";
+      return `<div class="msg-info-person">
+        <div class="msg-info-name">${escapeHtml(name)}</div>
+        <div class="msg-info-status"><span class="msg-info-dot${deliveredTs ? " on" : ""}"></span><span class="msg-info-label">Delivered</span><span class="msg-info-time">${deliveredTime}</span></div>
+        <div class="msg-info-status"><span class="msg-info-dot${seenTs ? " on" : ""}"></span><span class="msg-info-label">Seen</span><span class="msg-info-time">${seenTime}</span></div>
+      </div>`;
+    }).join("");
+  }
+  msgInfoBody.innerHTML = html;
+}
+function openMessageInfo(msgId) {
+  msgInfoMsgId = msgId;
+  renderMessageInfo();
+  if (msgInfoBackdrop) msgInfoBackdrop.classList.remove("hidden");
+}
+if (msgInfoCloseBtn) msgInfoCloseBtn.addEventListener("click", closeMessageInfo);
+if (msgInfoBackdrop) msgInfoBackdrop.addEventListener("click", (e) => { if (e.target === msgInfoBackdrop) closeMessageInfo(); });
+
 // ---------- disappearing messages ----------
 disappearingBtn.addEventListener("click", () => {
   if (!activeChatCode) return;
@@ -10568,6 +10922,9 @@ function pushMessage(extra, targetCode, queued, draftSnapshotArg) {
     return Promise.resolve();
   }
   outgoingMessage = true;
+  const pendingId = code + "\u0001" + key;
+  pendingOutgoingKeys.add(pendingId);
+  if (code === activeChatCode) requestMessageRepaint();
   // Only the chat the person is looking at shows sending state: while the queue drains a
   // message written elsewhere, their own send button must stay usable (their tap queues,
   // it is not swallowed).
@@ -10580,6 +10937,8 @@ function pushMessage(extra, targetCode, queued, draftSnapshotArg) {
   // delivered, and tapping Retry sent it a second time.
   return db.ref("messages/" + code + "/" + key).set(msg)
     .then(() => {
+      pendingOutgoingKeys.delete(pendingId);
+      if (code === activeChatCode) requestMessageRepaint();   // clock -> 1 sent tick
       if (msg.text) clearSentDraft(code, draftSnapshot);
       if (code === activeChatCode) {
         setSendStatus("success", "Sent");
@@ -10614,6 +10973,8 @@ function pushMessage(extra, targetCode, queued, draftSnapshotArg) {
       }
     })
     .catch((err) => {
+      pendingOutgoingKeys.delete(pendingId);
+      if (code === activeChatCode) requestMessageRepaint();
       console.warn("[betachat] message write rejected for " + code + ":", err && err.message);
       // Two kinds of refusal, and they need opposite handling. A network drop is worth
       // retrying; PERMISSION_DENIED is final — the rules will refuse it just as firmly the
@@ -10642,6 +11003,7 @@ function pushMessage(extra, targetCode, queued, draftSnapshotArg) {
       }
     })
     .finally(() => {
+      pendingOutgoingKeys.delete(pendingId);
       outgoingMessage = false;
       sendBtn.disabled = false;
       drainOutgoingQueue();                    // the next waiting message goes now

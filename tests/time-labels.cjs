@@ -32,6 +32,13 @@ assert.equal(context.timeLabel(lastYear), new Date(lastYear).toLocaleDateString(
 assert.equal(context.timeLabel(undefined), "Date unavailable");
 assert.equal(context.timeLabel(true), "Date unavailable");
 assert.equal(context.timeLabel([yesterday]), "Date unavailable");
+const todayMorning = new Date(2026, 11, 16, 8, 15).getTime();
+const clockOpts = { hour: "numeric", minute: "2-digit" };
+assert.equal(context.timeLabel(todayMorning), new Date(todayMorning).toLocaleTimeString([], clockOpts), "today in the list shows a clock without a leading zero");
+assert.equal(context.clockLabel(todayMorning), new Date(todayMorning).toLocaleTimeString([], clockOpts), "bubble clock for today");
+assert.equal(context.clockLabel(yesterday), new Date(yesterday).toLocaleTimeString([], clockOpts), "bubble clock on older days stays a clock, not a date");
+assert.equal(context.clockLabel(lastYear), new Date(lastYear).toLocaleTimeString([], clockOpts), "bubble clock on last year's messages stays a clock");
+assert.equal(context.clockLabel(undefined), "Date unavailable");
 assert.equal(context.dateDividerLabel(NaN), "Date unavailable");
 assert.equal(context.dateDividerLabel(false), "Date unavailable");
 assert.equal(context.messageTimestampMs({ ts: "not-a-timestamp" }), 0);
@@ -39,6 +46,8 @@ assert.equal(context.messageTimestampMs({ ts: true }), 0);
 assert.equal(context.messageTimestampMs({ ts: [yesterday] }), 0);
 assert.equal(context.messageTimestampMs({}), 0);
 assert.equal(context.messageTimestampMs({ ts: 100 }), 100);
+assert.match(source, /const timeInner = '<span class="msg-time">' \+ clockLabel\(m\.ts\) \+ '<\/span>'/, "message bubbles use the clock helper instead of the list's date label");
+assert.doesNotMatch(source, /const timeInner = '<span class="msg-time">' \+ timeLabel\(m\.ts\)/, "message bubbles no longer repeat the date inside every bubble");
 
 console.log("PASS: message times distinguish yesterday, recent weekdays, and earlier years");
 console.log("PASS: missing or invalid timestamps get stable labels and deterministic oldest-first ordering");

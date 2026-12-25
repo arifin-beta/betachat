@@ -393,7 +393,10 @@ a.chat-settings-row, a.chat-settings-row:visited, a.chat-settings-row:hover { te
 }
 
 .msg-time-row { display: flex; align-items: center; gap: 4px; margin-top: 3px; }
-.read-ticks { font-size: 12px; color: var(--muted-dim); }
+.read-ticks { font-size: 12px; color: var(--muted-dim); line-height: 1; letter-spacing: -.12em; padding-right: .12em; }
+.read-ticks.sending { display: inline-flex; align-items: center; letter-spacing: 0; padding-right: 0; }
+.read-ticks .tick-clock { width: 11px; height: 11px; display: block; }
+.read-ticks.delivered { color: var(--muted); }
 .read-ticks.read { color: var(--blue); }
 
 .chat-row-unread-dot {
@@ -407,7 +410,7 @@ a.chat-settings-row, a.chat-settings-row:visited, a.chat-settings-row:hover { te
 }
 
 .messages {
-  flex: 1; overflow-y: auto; padding: 20px 24px;
+  flex: 1; overflow-y: auto; overflow-x: hidden; padding: 20px 24px;
   display: flex; flex-direction: column; gap: 10px;
 }
 .empty-messages { text-align: center; color: var(--muted-dim); font-size: 13px; margin-top: 40px; }
@@ -447,6 +450,7 @@ a.chat-settings-row, a.chat-settings-row:visited, a.chat-settings-row:hover { te
   transition: opacity 0.1s ease;
   background: var(--surface); border: 1px solid var(--border-solid);
   border-radius: 8px; padding: 2px; white-space: nowrap;
+  max-width: calc(100vw - 16px);
 }
 .msg-row.mine .msg-actions { right: 100%; margin-right: 6px; }
 .msg-row.theirs .msg-actions { left: 100%; margin-left: 6px; }
@@ -454,11 +458,35 @@ html:not([data-skin="love"]) .msg-actions[hidden],
 html[data-skin="love"] .msg-actions[hidden] { display: none !important; }
 html:not([data-skin="love"]) .msg-actions.force-show,
 html[data-skin="love"] .msg-actions.force-show { opacity: 1; pointer-events: auto; }
+/* Swipe-to-reply: the bubble follows the finger, a reply arrow fades in as it
+   travels, and the row snaps into the ready state at the 64px threshold. */
+.msg-row { --swipe-x: 0px; --swipe-progress: 0; }
+.msg-bubble { transition: transform .16s ease; }
+.msg-row.swipe-dragging .msg-bubble { transition: none; transform: translateX(var(--swipe-x)); }
+.msg-row::before {
+  content: ""; position: absolute; left: 4px; top: 50%; width: 30px; height: 30px;
+  transform: translateY(-50%) scale(.65); opacity: 0; pointer-events: none;
+  background: var(--t-accent, #2fa98c);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 14 4 9 9 4'/%3E%3Cpath d='M20 20v-7a4 4 0 0 0-4-4H4'/%3E%3C/svg%3E") center / 19px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 14 4 9 9 4'/%3E%3Cpath d='M20 20v-7a4 4 0 0 0-4-4H4'/%3E%3C/svg%3E") center / 19px no-repeat;
+  transition: opacity .12s ease, transform .12s ease;
+}
+.msg-row.swipe-dragging::before { opacity: calc(var(--swipe-progress) * .8); transform: translateY(-50%) scale(calc(.65 + var(--swipe-progress) * .25)); }
+.msg-row.swipe-reply-ready::before { opacity: 1; transform: translateY(-50%) scale(1.08); }
 html:not([data-skin="love"]) .msg-row.swipe-reply-ready .msg-bubble,
-html[data-skin="love"] .msg-row.swipe-reply-ready .msg-bubble { outline: 2px solid var(--t-accent, #2fa98c); outline-offset: 2px; transform: translateX(3px); }
+html[data-skin="love"] .msg-row.swipe-reply-ready .msg-bubble { outline: 2px solid var(--t-accent, #2fa98c); outline-offset: 2px; transform: translateX(var(--swipe-x)); }
+/* Own bubbles are flush to the right edge, so a full finger-follow drag would push them
+   past the screen and open sideways scrolling. They get a short in-place nudge instead;
+   the reply arrow, outline and vibration still give the full progress feedback. */
+.msg-row.mine.swipe-dragging .msg-bubble,
+.msg-row.mine.swipe-reply-ready .msg-bubble { transform: translateX(min(var(--swipe-x), 8px)); }
 @media (prefers-reduced-motion: reduce) {
   html:not([data-skin="love"]) .msg-row.swipe-reply-ready .msg-bubble,
   html[data-skin="love"] .msg-row.swipe-reply-ready .msg-bubble { transform: none; }
+  .msg-row.mine.swipe-reply-ready .msg-bubble { transform: none; }
+  .msg-row.swipe-dragging .msg-bubble,
+  .msg-row.mine.swipe-dragging .msg-bubble { transform: none; transition: none; }
+  .msg-row::before, .msg-bubble { transition: none; }
 }
 
 /* On narrow screens a wide bubble (e.g. a long broadcast message) can push
@@ -479,6 +507,12 @@ html[data-skin="love"] .msg-row.swipe-reply-ready .msg-bubble { outline: 2px sol
   }
   .msg-row.mine .msg-actions { right: 0; margin-right: 0; left: auto; }
   .msg-row.theirs .msg-actions { left: 0; margin-left: 0; right: auto; }
+}
+/* On 320px phones seven 40px actions (own message with Info) exceed the row
+   width; let the bar wrap instead of pushing the thread sideways. */
+@media (max-width: 340px) {
+  .msg-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .msg-row.theirs .msg-actions { justify-content: flex-start; }
 }
 .msg-action-btn {
   background: none; border: none; color: var(--muted-dim); cursor: pointer;
@@ -522,6 +556,25 @@ html[data-skin="love"] .msg-actions-toggle:focus-visible { outline: 2px solid va
 }
 .reaction-pill.mine { border-color: var(--green); background: rgba(47,169,140,0.15); }
 .reaction-pill:hover { background: var(--surface-hover); }
+/* Added to the pills that actually changed when reactions are re-rendered. */
+.reaction-pill.reaction-bump { animation: reaction-bump 0.34s cubic-bezier(0.22, 1.4, 0.36, 1); }
+@keyframes reaction-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28) translateY(-1px); }
+  65% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+/* Floating heart shown at the pointer when a message is double-tapped. */
+.heart-burst {
+  position: fixed; z-index: 120; pointer-events: none; user-select: none;
+  font-size: 26px; line-height: 1; transform: translate(-50%, -50%);
+  animation: heart-burst 0.8s cubic-bezier(0.17, 0.89, 0.32, 1.2) forwards;
+}
+@keyframes heart-burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); }
+  100% { opacity: 0; transform: translate(-50%, -130%) scale(1.9); }
+}
 
 .reaction-picker {
   position: fixed; display: flex; gap: 4px; background: var(--surface);
@@ -557,6 +610,25 @@ html[data-skin="love"] .msg-actions-toggle:focus-visible { outline: 2px solid va
 }
 .tab-btn.active { background: var(--thread-gradient); color: var(--ivory); }
 .modal-gap { height: 10px; }
+
+/* Message info (⋯ → Info): sent / delivered / seen times per recipient. */
+.modal.msg-info-modal { padding: 0; display: flex; flex-direction: column; max-height: min(82vh, 620px); overflow: hidden; }
+.modal.msg-info-modal .modal-header { padding: 18px 16px 8px 22px; }
+.msg-info-body { padding: 8px 22px 22px; overflow-y: auto; }
+.msg-info-preview { padding: 10px 12px; border-radius: 12px; background: var(--surface-hover); border: 1px solid var(--border-solid); font-size: 13px; line-height: 1.4; overflow-wrap: break-word; }
+.msg-info-sent { margin: 10px 0 14px; font-size: 12px; color: var(--muted); }
+.msg-info-person { padding: 11px 0; border-top: 1px solid var(--border-solid); }
+.msg-info-name { font-size: 13.5px; font-weight: 600; margin-bottom: 7px; overflow-wrap: break-word; }
+.msg-info-status { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 0; }
+.msg-info-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted-dim); opacity: .45; flex: none; }
+.msg-info-dot.on { opacity: 1; background: var(--thread-gradient, var(--green)); }
+.msg-info-label { color: var(--muted); min-width: 68px; }
+.msg-info-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--ivory); text-align: right; }
+.msg-info-status:not(:has(.msg-info-dot.on)) .msg-info-time { color: var(--muted-dim); }
+.msg-info-empty { font-size: 12.5px; color: var(--muted); padding: 8px 0; }
+@media (max-width: 720px) {
+  .msg-info-body { padding: 6px 18px max(22px, env(safe-area-inset-bottom)); }
+}
 
 @media (max-width: 720px) {
   .sidebar { width: 100%; min-width: 0; }

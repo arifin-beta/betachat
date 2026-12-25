@@ -37,6 +37,7 @@ const ALLOWED = new Set([
 
 const DEFAULT_UPSTREAM = "https://betachatvt.netlify.app";
 const MAX_BODY_BYTES = 1024 * 1024;
+const BOT_AI_MAX_BODY_BYTES = 4 * 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 55000;
 
 function json(status, data, extra) {
@@ -60,6 +61,37 @@ function withStaticSecurityHeaders(response) {
     statusText: response.statusText,
     headers
   });
+}
+
+async function readRequestBody(request, maxBytes) {
+  if (!request.body) return { body: new ArrayBuffer(0) };
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      totalBytes += result.value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return { tooLarge: true };
+      }
+      chunks.push(result.value);
+    }
+  } catch (_) {
+    await reader.cancel().catch(() => {});
+    return { error: true };
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { body: body.buffer };
 }
 
 function upstreamBase(env) {
@@ -99,16 +131,16 @@ async function proxyApi(request, env, url, name) {
     return json(500, { error: "Proxy misconfigured" });
   }
 
+  // Bot image/PDF data is base64-encoded in JSON, so a permitted 2 MiB file
+  // expands to roughly 2.67 MiB before question and metadata fields are added.
+  const maxBodyBytes = name === "bot-ai-reply" ? BOT_AI_MAX_BODY_BYTES : MAX_BODY_BYTES;
   const declared = Number(request.headers.get("content-length") || 0);
-  if (declared && declared > MAX_BODY_BYTES) return json(413, { error: "Payload too large" });
+  if (declared && declared > maxBodyBytes) return json(413, { error: "Payload too large" });
 
-  let body;
-  try {
-    body = await request.arrayBuffer();
-  } catch {
-    return json(400, { error: "Bad request" });
-  }
-  if (body.byteLength > MAX_BODY_BYTES) return json(413, { error: "Payload too large" });
+  const readResult = await readRequestBody(request, maxBodyBytes);
+  if (readResult.tooLarge) return json(413, { error: "Payload too large" });
+  if (readResult.error) return json(400, { error: "Bad request" });
+  const body = readResult.body;
 
   const headers = new Headers();
   headers.set("content-type", request.headers.get("content-type") || "application/json");
