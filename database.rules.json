@@ -471,6 +471,22 @@
           ".write": "root.child('usergroups').child(root.child('uids').child(auth.uid).val()).child($code).val() === true || root.child('groups').child($code).child('members').child(root.child('uids').child(auth.uid).val()).exists() || auth.token.owner === true || root.child('ownerUids').child(auth.uid).val() === true || root.child('admins').child(root.child('uids').child(auth.uid).val()).val() === true",
           ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0 && newData.val() <= 604800)"
         },
+        "supportActive": {
+          ".write": "auth != null && (auth.token.owner === true || root.child('ownerUids').child(auth.uid).val() === true || root.child('admins').child(root.child('uids').child(auth.uid).val()).val() === true)",
+          ".validate": "!newData.exists() || newData.isBoolean()"
+        },
+        "supportAt": {
+          ".write": "auth != null && (auth.token.owner === true || root.child('ownerUids').child(auth.uid).val() === true || root.child('admins').child(root.child('uids').child(auth.uid).val()).val() === true)",
+          ".validate": "!newData.exists() || newData.isNumber()"
+        },
+        "supportKey": {
+          ".write": "auth != null && (auth.token.owner === true || root.child('ownerUids').child(auth.uid).val() === true || root.child('admins').child(root.child('uids').child(auth.uid).val()).val() === true)",
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+        },
+        "supportEndedBy": {
+          ".write": "auth != null && (auth.token.owner === true || root.child('ownerUids').child(auth.uid).val() === true || root.child('admins').child(root.child('uids').child(auth.uid).val()).val() === true)",
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+        },
         "members": {
           "$key": {
             ".write": "(!data.exists() && (root.child('groups').child($code).child('admins').child(root.child('uids').child(auth.uid).val()).val() === true || (auth.token.owner === true || root.child('ownerUids').child(auth.uid).val() === true) || root.child('admins').child(root.child('uids').child(auth.uid).val()).val() === true || ($key === root.child('uids').child(auth.uid).val() && (root.child('usergroups').child(root.child('uids').child(auth.uid).val()).child($code).val() === true || ($code.beginsWith('dm_' + $key + '_') || $code.endsWith('_' + $key)))))) || (root.child('uids').child(auth.uid).val() === $key && !newData.exists()) || root.child('groups').child($code).child('admins').child(root.child('uids').child(auth.uid).val()).val() === true || (auth.token.owner === true || root.child('ownerUids').child(auth.uid).val() === true) || root.child('admins').child(root.child('uids').child(auth.uid).val()).val() === true",

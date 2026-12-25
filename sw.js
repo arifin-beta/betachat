@@ -227,7 +227,13 @@
 // v137: first-snapshot delivery lookups are queued (two at a time, after paint) so
 //       a user with many chats gets a faster start; story replies restore the chat
 //       list preview and forward writes through its key safely.
-const CACHE_NAME = "betachat-shell-v138";
+// v139: support-mode guard — when BetaChat Support (AETHON) or a human admin is
+//       handling a bot chat, the built-in AI stays quiet instead of double-answering.
+// v140: support mode becomes a flag — groups/<dm>/supportActive turns the built-in
+//       AI off the moment support replies, and back on the moment the user says it
+//       worked or an admin marks the request resolved. Old chats without the flag
+//       fall back to the v139 transcript check.
+const CACHE_NAME = "betachat-shell-v140";
 const SHELL_URLS = [
   "./",
   "./index.html",

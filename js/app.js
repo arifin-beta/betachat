@@ -3120,7 +3120,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v138 (" + (d.swNamespace || "betachat-shell-v138") + ")");
+    diagSet("owner-diag-version", "v140 (" + (d.swNamespace || "betachat-shell-v140") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -6566,14 +6566,77 @@ document.getElementById("bot-attachment-send").addEventListener("click", async (
     sendButton.disabled = false;
   }
 });
+// The built-in bot and AETHON's BetaChat Support desk both speak through the
+// Bot account. Support replies are signed "— BetaChat Support" and human
+// admins reply under their own account. Once one of them is handling this bot
+// chat, the built-in bot steps aside instead of posting a second, conflicting
+// AI answer (or a redundant "should I tell the Admins?" offer). AETHON follows
+// up on those messages server-side.
+const BOT_SUPPORT_TTL_MS = 14 * 24 * 3600_000;
+function botSupportHandled(msgs) {
+  const me = myKey();
+  const cutoff = Date.now() - BOT_SUPPORT_TTL_MS;
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    if (!m || (!m.text && !m.image && !m.file && !m.poll)) continue;
+    if (messageSenderKey(m) === me) continue; // the user's own message
+    const ts = Number(m.ts) || 0;
+    if (ts && ts < cutoff) continue; // long-quiet history — leave it to the bot
+    const sender = String(m.sender || "");
+    if (sender === BOT_NAME || sender === "BetaChat") {
+      if (/—\s*BetaChat Support\s*$/i.test(String(m.text || ""))) return true;
+      continue; // ordinary bot/AI message — keep looking for a recent support reply
+    }
+    return true; // a human admin replied in this bot chat recently
+  }
+  return false;
+}
+// Support mode is decided by one small flag on the bot DM group, so it flips the
+// moment an admin marks the request resolved (or AETHON closes it) instead of
+// waiting for the transcript to age out of the message window.
+const BOT_SUPPORT_FLAG_TTL_MS = 72 * 3600_000;
+function supportFlagActive(group) {
+  if (!group || typeof group !== "object") return false;
+  if (group.supportActive !== true) return false;
+  const at = Number(group.supportAt) || 0;
+  return !at || Date.now() - at < BOT_SUPPORT_FLAG_TTL_MS;
+}
+function botChatSupportActive(code) {
+  return db.ref("groups/" + code).once("value").then((snap) => {
+    const group = snap.val();
+    if (group && typeof group === "object" && Object.prototype.hasOwnProperty.call(group, "supportActive")) {
+      return supportFlagActive(group);
+    }
+    // Older chats written before the flag existed: fall back to the transcript.
+    return db.ref("messages/" + code).orderByKey().limitToLast(30).once("value").then((msgSnap) => {
+      const msgs = [];
+      msgSnap.forEach((child) => { const v = child.val(); if (v) msgs.push(v); });
+      return botSupportHandled(msgs);
+    });
+  }).catch(() => false);
+}
+
 function handleBotMessage(userText, messageId, replyToId, options) {
   const user = firebase.auth().currentUser;
   if (!user) return;
+  const code = botDmCodeFor(myKey());
+  botChatSupportActive(code).then((supportHandled) => {
+    if (firebase.auth().currentUser !== user) return;
+    if (supportHandled) {
+      pendingAdminHelpQuestion = null;
+      pendingAdminHelpUser = null;
+      return; // support/AETHON is handling this chat — don't talk over them
+    }
+    handleBotMessageDirect(userText, messageId, replyToId, options, user, code);
+  });
+}
+
+function handleBotMessageDirect(userText, messageId, replyToId, options, user, code) {
+  if (firebase.auth().currentUser !== user) return;
   if (pendingAdminHelpUser !== user) {
     pendingAdminHelpQuestion = null;
     pendingAdminHelpUser = null;
   }
-  const code = botDmCodeFor(myKey());
   db.ref("botConversations/" + myKey()).set({ name: username, lastTs: Date.now() });
   if (options && options.attachment) {
     pendingAdminHelpQuestion = null;
@@ -6867,6 +6930,12 @@ function renderBotRequestsList() {
             db.ref("appointments/" + a.id).update({
               status: "resolved", resolvedBy: myKey(), resolvedByName: username, resolvedAt: Date.now()
             });
+            // Solved by an admin → end support mode right away so the built-in
+            // AI answers this user's next normal message again (the server
+            // reconcile loop re-writes this flag as a safety net).
+            db.ref("groups/" + dmCode).update({
+              supportActive: false, supportAt: Date.now(), supportEndedBy: String(username || "").slice(0, 40)
+            }).catch(() => {});
             renderBotRequestsList();
           });
           actions.appendChild(resolveBtn);
@@ -10358,7 +10427,13 @@ messagesEl.addEventListener("click", (e) => {
   const regenerateButton = e.target.closest("[data-bot-regenerate]");
   if (regenerateButton) {
     const questionMessage = lastRenderedMsgs.find((item) => item.id === regenerateButton.dataset.botRegenerate);
-    if (questionMessage && currentGroupsCache[activeChatCode]?.isBotChat) askAiBotFallback(questionMessage.text || "", activeChatCode, false, questionMessage.id, regenerateButton.dataset.botQuote || "");
+    const chatCode = activeChatCode, regenUser = firebase.auth().currentUser;
+    if (questionMessage && currentGroupsCache[chatCode]?.isBotChat) {
+      botChatSupportActive(chatCode).then((supportHandled) => {
+        if (supportHandled || !regenUser || firebase.auth().currentUser !== regenUser) return;
+        askAiBotFallback(questionMessage.text || "", chatCode, false, questionMessage.id, regenerateButton.dataset.botQuote || "");
+      });
+    }
     return;
   }
   if (e.target.closest(".msg-react-btn")) {
