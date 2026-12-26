@@ -235,7 +235,10 @@
 //       fall back to the v139 transcript check.
 // v143: the blocked-account sign-in message now names the support email
 //       (betachat@agentmail.to) so a blocked person can actually reach an Admin.
-const CACHE_NAME = "betachat-shell-v143";
+// v144: story items are keyboard/screen-reader buttons, the duplicate Report-user
+//       button injection from the stories bar is gone, and ordinary accounts no
+//       longer call /api/owner-tools on sign-in.
+const CACHE_NAME = "betachat-shell-v144";
 const SHELL_URLS = [
   "./",
   "./index.html",

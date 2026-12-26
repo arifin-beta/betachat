@@ -1709,6 +1709,11 @@ function refreshOwnerClaim() {
 // After seeding, force a token refresh so the new claim is visible.
 function ensureOwnerIdentity() {
   if (!firebase.auth().currentUser) return Promise.resolve(false);
+  // Ordinary accounts are not owner-eligible. Skipping the owner-tools call here keeps
+  // a normal signed-in member from logging a 403 on every load. The owner is recognised
+  // by the refreshed custom claim or the server-written owner flag in their profile.
+  const eligible = ownerClaim === true || ownerKeysFromProfiles().indexOf(myKey()) !== -1;
+  if (!eligible) return Promise.resolve(false);
   return ownerTools("seedOwnerIdentity", {}).catch(() => null).then(() => refreshOwnerClaim());
 }
 const RESERVED_USERNAMES = ["admin", "bot", "betachat bot"];
@@ -3175,7 +3180,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v143 (" + (d.swNamespace || "betachat-shell-v143") + ")");
+    diagSet("owner-diag-version", "v144 (" + (d.swNamespace || "betachat-shell-v144") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -7467,6 +7472,9 @@ function renderStoriesBar() {
   const mine = activeStoriesFor(myKey());
   const myItem = document.createElement("div");
   myItem.className = "story-item";
+  myItem.setAttribute("role", "button");
+  myItem.tabIndex = 0;
+  myItem.setAttribute("aria-label", mine.length ? "Open your story" : "Add story");
   const myP = profileFor(myKey(), username);
   myItem.innerHTML = `
     <div class="story-ring ${mine.length ? "unseen" : ""}">
@@ -7477,9 +7485,15 @@ function renderStoriesBar() {
     </div>
     <div class="story-item-label">${mine.length ? "Your story" : "Add story"}</div>
   `;
-  myItem.addEventListener("click", () => {
+  const activateMine = () => {
     if (mine.length) openStoryViewer(myKey(), 0);
     else openAddStoryChoice();
+  };
+  myItem.addEventListener("click", activateMine);
+  myItem.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    activateMine();
   });
   storiesBar.appendChild(myItem);
 
@@ -7498,25 +7512,27 @@ function renderStoriesBar() {
     });
 
   otherKeys.forEach((key) => {
-    if (key !== myKey()) {
-    const reportBtn = document.createElement("button"); reportBtn.className = "link-btn profile-report-btn"; reportBtn.textContent = "Report user";
-    reportBtn.addEventListener("click", () => { reportUserLabel.textContent = "Reporting " + p.name; reportReasonInput.value=""; reportError.textContent=""; reportBackdrop.dataset.key=key; reportBackdrop.dataset.name=p.name; reportBackdrop.classList.remove("hidden"); reportReasonInput.focus(); });
-    profileviewActions.appendChild(reportBtn);
-  }
-
-  const stories = activeStoriesFor(key);
     const fallbackName = (friendsCache[key] && friendsCache[key].name) || key;
     const p = profileFor(key, fallbackName);
     const unseen = hasUnseenStories(key);
     const item = document.createElement("div");
     item.className = "story-item";
+    item.setAttribute("role", "button");
+    item.tabIndex = 0;
+    item.setAttribute("aria-label", "Open story: " + p.name);
     item.innerHTML = `
       <div class="story-ring ${unseen ? "unseen" : ""}">
         <div class="avatar" style="background:${p.avatar ? "transparent" : p.color}">${avatarInnerHtml(key, p.name)}</div>
       </div>
       <div class="story-item-label">${escapeHtml(p.name)}</div>
     `;
-    item.addEventListener("click", () => openStoryViewer(key, 0));
+    const activateStory = () => openStoryViewer(key, 0);
+    item.addEventListener("click", activateStory);
+    item.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      activateStory();
+    });
     storiesBar.appendChild(item);
   });
 }
