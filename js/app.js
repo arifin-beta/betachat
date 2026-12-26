@@ -1559,16 +1559,38 @@ function isGoogleUser(user) {
 
 googleSigninBtn.addEventListener("click", doGoogleSignIn);
 
+// v146: inside the Capacitor app the browser popup is blocked in the WebView, so
+// Google sign-in goes through the native FirebaseAuthentication plugin (Credential
+// Manager) and hands the ID token back to the Firebase JS SDK below.
+function nativeGoogleAuthPlugin() {
+  const cap = window.Capacitor;
+  if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return null;
+  const plugin = cap.Plugins && cap.Plugins.FirebaseAuthentication;
+  return plugin && typeof plugin.signInWithGoogle === "function" ? plugin : null;
+}
+
+function nativeGoogleSignIn(provider) {
+  return nativeGoogleAuthPlugin().signInWithGoogle({ skipNativeAuth: true }).then((result) => {
+    const idToken = result && result.credential && result.credential.idToken;
+    if (!idToken) throw { code: "auth/missing-id-token" };
+    return firebase.auth().signInWithCredential(provider.credential(idToken));
+  });
+}
+
 function doGoogleSignIn() {
   if (googleSigninBtn.disabled || signinBtn.disabled || authFlowInProgress || authRequestInProgress || authRestorationInProgress) return;
   signinError.textContent = "";
   signupError.textContent = "";
   beginAuthRequest();
   const provider = new firebase.auth.GoogleAuthProvider();
-  firebase.auth().signInWithPopup(provider)
+  const nativePlugin = nativeGoogleAuthPlugin();
+  const request = nativePlugin ? nativeGoogleSignIn(provider) : firebase.auth().signInWithPopup(provider);
+  request
     .catch((err) => {
       const code = err && err.code;
+      const detail = String((err && err.message) || "").toLowerCase();
       if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
+      if (nativePlugin && (code === "auth/cancelled" || code === "auth/canceled" || detail.includes("cancel") || detail.includes("abort"))) return;
       let msg;
       if (code === "auth/unauthorized-domain") {
         // Firebase only allows OAuth from domains listed in
@@ -1582,6 +1604,10 @@ function doGoogleSignIn() {
         msg = "Google sign-in isn't available right now. Please use your username or email and password.";
       } else if (code === "auth/network-request-failed") {
         msg = "We couldn't sign you in with Google right now. Check your connection and try again.";
+      } else if (nativePlugin && (code === "auth/missing-id-token" || detail.includes("no credentials") || detail.includes("no credential"))) {
+        msg = "No Google account was returned on this phone. Add a Google account in Android Settings → Accounts, or use your username and password.";
+      } else if (nativePlugin) {
+        msg = "We couldn't sign you in with Google on this device. Check your connection and try again, or use your username and password.";
       } else {
         msg = "We couldn't sign you in with those details.";
       }
@@ -3180,7 +3206,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v145 (" + (d.swNamespace || "betachat-shell-v145") + ")");
+    diagSet("owner-diag-version", "v146 (" + (d.swNamespace || "betachat-shell-v146") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -3452,11 +3478,15 @@ const LINK_PREVIEW_ENDPOINT = bcApiUrl("link-preview");
 function isNativeApp() {
   return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 }
-// Inside the Android/iOS app (Capacitor WebView) Google blocks its OAuth
-// pages ("disallowed_useragent") and the WebView can't open the sign-in
-// popup, so the "Continue with Google" row is hidden there via CSS
-// (html.native-app #auth-google-row). Username & password still work.
-if (isNativeApp()) document.documentElement.classList.add("native-app");
+// Inside the Android/iOS app (Capacitor WebView) Google blocks its OAuth popup
+// ("disallowed_useragent"). The row stays hidden there unless the native
+// FirebaseAuthentication plugin is registered (v146) — then "Continue with
+// Google" opens the native account picker and signs the JS SDK in with the
+// returned ID token (see doGoogleSignIn). Username & password always work.
+if (isNativeApp()) {
+  document.documentElement.classList.add("native-app");
+  if (nativeGoogleAuthPlugin()) document.documentElement.classList.add("native-google");
+}
 
 // ---------- chat wallpaper (works on web + native — purely local/device-side) ----------
 const WALLPAPER_THEME_IDS = ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6"];

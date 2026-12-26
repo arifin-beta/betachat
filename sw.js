@@ -241,7 +241,10 @@
 // v145: message bubbles use touch-action: pan-y pinch-zoom so swipe-to-reply
 //       reaches the pointer handler on touch screens instead of being cancelled
 //       by the browser's horizontal pan gesture.
-const CACHE_NAME = "betachat-shell-v145";
+// v146: inside the Capacitor app, "Continue with Google" uses the native
+//       FirebaseAuthentication plugin (account picker) and signs the Firebase
+//       JS SDK in with the returned ID token; web keeps the popup flow.
+const CACHE_NAME = "betachat-shell-v146";
 const SHELL_URLS = [
   "./",
   "./index.html",

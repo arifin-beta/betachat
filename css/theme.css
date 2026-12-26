@@ -690,8 +690,11 @@ html[data-theme="light"] .msg-bubble.mine .msg-time { color: rgba(255,255,255,.8
 html[data-theme="light"] .logo, html[data-theme="light"] #screen-login .logo { color: #fff; }
 html[data-theme="light"] .sidebar-topbar .title::before { color: #fff; }
 
-/* Native app (Capacitor): Google OAuth can't run inside a WebView, hide the row. */
+/* Native app (Capacitor): popup OAuth can't run inside a WebView, so the row
+   stays hidden unless js/app.js finds the native FirebaseAuthentication plugin
+   (html.native-google, v146) — then Google sign-in uses the native account picker. */
 html.native-app #auth-google-row { display: none !important; }
+html.native-app.native-google #auth-google-row:not(.hidden) { display: block !important; }
 
 /* "Load earlier messages" (message pagination) */
 .load-older-btn { display: block; margin: 8px auto 12px; padding: 6px 14px; font-size: 13px; border-radius: 999px; }
