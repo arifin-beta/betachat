@@ -238,7 +238,10 @@
 // v144: story items are keyboard/screen-reader buttons, the duplicate Report-user
 //       button injection from the stories bar is gone, and ordinary accounts no
 //       longer call /api/owner-tools on sign-in.
-const CACHE_NAME = "betachat-shell-v144";
+// v145: message bubbles use touch-action: pan-y pinch-zoom so swipe-to-reply
+//       reaches the pointer handler on touch screens instead of being cancelled
+//       by the browser's horizontal pan gesture.
+const CACHE_NAME = "betachat-shell-v145";
 const SHELL_URLS = [
   "./",
   "./index.html",

@@ -33,6 +33,11 @@ assert.match(app, /e\.target\.closest\("\.msg-actions-toggle"\)/, "the three-dot
 assert.match(style, /html:not\(\[data-skin="love"\]\) \.msg-actions\[hidden\][\s\S]*?html\[data-skin="love"\] \.msg-actions\[hidden\][\s\S]*?display:\s*none !important;/, "closed action row remains hidden for normal and Love skins");
 assert.match(style, /html:not\(\[data-skin="love"\]\) \.msg-actions\.force-show[\s\S]*?html\[data-skin="love"\] \.msg-actions\.force-show[\s\S]*?opacity:\s*1[\s\S]*?pointer-events:\s*auto;/, "open action row is visible and clickable for normal and Love skins");
 assert.match(style, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.msg-row\.swipe-reply-ready \.msg-bubble \{ transform: none;/, "swipe feedback removes movement under reduced motion");
+// v145: message bubbles must allow vertical pan + pinch-zoom only. With `touch-action: manipulation`
+// the browser cancelled the touch pointer at ~16px, so a horizontal swipe-to-reply never reached
+// pointerup and the reply preview never opened on a real touch screen.
+assert.match(style, /\.msg-row, \.msg-bubble, \.msg-text, \.msg-caption \{ touch-action: pan-y pinch-zoom; \}/, "message bubbles hand horizontal swipes to JS while keeping native vertical scroll");
+assert.doesNotMatch(style, /\.msg-row, \.msg-bubble, \.msg-text, \.msg-caption[^{]*\{[^}]*touch-action:\s*manipulation/, "message bubbles no longer use touch-action that cancels swipe-to-reply");
 
 console.log("PASS: swipe intent accepts only a rightward, mostly horizontal gesture at threshold");
 console.log("PASS: gesture cancellation, interactive-target exclusion, existing reply flow, and reduced-motion feedback are wired");

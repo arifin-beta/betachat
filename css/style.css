@@ -66,8 +66,12 @@ html[data-theme="dark"][data-style="professional"]:not([data-skin]) {
 button, .button, .icon-btn, .send-btn, a, .chat-row, .story-item, [role="button"] { touch-action: manipulation; }
 /* v58e · mobile feel — a downward drag should never trigger the browser's pull-to-refresh / rubber-band */
 html, body { overscroll-behavior-y: none; }
-/* a double-tap on a message (common while reading) shouldn't zoom the page */
-.msg-row, .msg-bubble, .msg-text, .msg-caption, .reply-preview-info, .pinned-banner { touch-action: manipulation; }
+/* a double-tap on a message (common while reading) shouldn't zoom the page.
+   Messages allow vertical pan + pinch-zoom only: a horizontal swipe-to-reply has
+   to reach the pointer handler instead of being cancelled by the browser's pan
+   gesture (touch-action: manipulation cancelled the touch pointer at ~16px). */
+.msg-row, .msg-bubble, .msg-text, .msg-caption { touch-action: pan-y pinch-zoom; }
+.reply-preview-info, .pinned-banner { touch-action: manipulation; }
 /* long-press copies a message as a whole — no native word-selection handles popping over the bubble */
 .msg-bubble { user-select: none; -webkit-user-select: none; }
 html, body {
