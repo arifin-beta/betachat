@@ -1727,6 +1727,7 @@ function ownerKeysFromProfiles() {
 let adminsCache = {};
 let verifiedCache = {};
 let blockedCache = {};
+let suspendedCache = {};
 let hiddenFromAdminsCache = {};
 let rolesListenerOff = null;
 
@@ -1735,14 +1736,17 @@ function startRolesListener() {
   const adminsRef = db.ref("admins");
   const verifiedRef = db.ref("verified");
   const blockedRef = isOwner() ? db.ref("blocked") : db.ref("blocked/" + myKey());
+  const suspendedRef = isOwner() ? db.ref("suspended") : db.ref("suspended/" + myKey());
   const hiddenRef = isOwner() ? db.ref("hiddenFromAdmins") : null;
   const onAdmins = (snap) => { adminsCache = snap.val() || {}; refreshRoleDependentUi(); };
   const onVerified = (snap) => { verifiedCache = snap.val() || {}; refreshRoleDependentUi(); };
   const onBlocked = (snap) => { blockedCache = isOwner() ? (snap.val() || {}) : (snap.exists() ? { [myKey()]: snap.val() } : {}); refreshRoleDependentUi(); };
+  const onSuspended = (snap) => { suspendedCache = isOwner() ? (snap.val() || {}) : (snap.exists() ? { [myKey()]: snap.val() } : {}); refreshRoleDependentUi(); };
   const onHidden = (snap) => { hiddenFromAdminsCache = snap.val() || {}; refreshRoleDependentUi(); };
   adminsRef.on("value", onAdmins);
   verifiedRef.on("value", onVerified);
   blockedRef.on("value", onBlocked);
+  suspendedRef.on("value", onSuspended);
   if (hiddenRef) hiddenRef.on("value", onHidden);
   // The owner can switch the Birthday theme on for everyone / selected users (birthdayTheme/ in the database).
   const bdayRef = db.ref("birthdayTheme");
@@ -1789,6 +1793,7 @@ function startRolesListener() {
     adminsRef.off("value", onAdmins);
     verifiedRef.off("value", onVerified);
     blockedRef.off("value", onBlocked);
+    suspendedRef.off("value", onSuspended);
     if (hiddenRef) hiddenRef.off("value", onHidden);
     bdayRef.off("value", onBday);
     festiveRef.off("value", onFestive);
@@ -1799,7 +1804,7 @@ function startRolesListener() {
 }
 function stopRolesListener() {
   if (rolesListenerOff) { rolesListenerOff(); rolesListenerOff = null; }
-  adminsCache = {}; verifiedCache = {}; blockedCache = {}; hiddenFromAdminsCache = {};
+  adminsCache = {}; verifiedCache = {}; blockedCache = {}; suspendedCache = {}; hiddenFromAdminsCache = {};
   birthdayPolicy = normalizeBirthdayPolicy(null);
   myLoveGift = null; loveGiftCache = {};
   festiveSkinPolicy = normalizeFestiveSkinPolicy(null);
@@ -1851,6 +1856,35 @@ function isHiddenFromAdmins(key) { return !isOwner(key) && !!hiddenFromAdminsCac
 function blockReasonFor(key) {
   const v = blockedCache[key];
   return (v && typeof v === "object" && v.reason) ? v.reason : "";
+}
+// Temporary suspension: suspendedCache[key] = { until, at, by, reason }.
+// Rules stop the account from sending until `until` passes; then it works
+// again automatically — no manual lift needed.
+function suspendedUntil(key) {
+  const v = suspendedCache[key];
+  return (v && typeof v === "object" && Number(v.until)) ? Number(v.until) : 0;
+}
+function isSuspended(key, now) {
+  if (isOwner(key)) return false;
+  return suspendedUntil(key) > (now == null ? Date.now() : now);
+}
+function suspendedReasonFor(key) {
+  const v = suspendedCache[key];
+  return (v && typeof v === "object" && v.reason) ? v.reason : "";
+}
+function setSuspended(key, until, reason) {
+  if (!canBlock(myKey(), key)) { window.alert("You can't suspend this account."); return; }
+  const untilMs = Number(until);
+  if (!(untilMs > Date.now())) return;
+  const patch = { until: untilMs, at: Date.now(), by: String(myKey() || "").slice(0, 60), reason: String(reason || "").trim().slice(0, 240) };
+  db.ref("suspended/" + key).set(patch)
+    .then(() => logAudit("User suspended", "", { category: "administration", meta: { User: key, Until: new Date(patch.until).toISOString(), Reason: patch.reason } }).then(loadAuditLog))
+    .catch((err) => window.alert("Couldn't suspend user: " + err.message));
+}
+function liftSuspension(key) {
+  db.ref("suspended/" + key).remove()
+    .then(() => logAudit("User suspension lifted", "", { category: "administration", meta: { User: key } }).then(loadAuditLog))
+    .catch((err) => window.alert("Couldn't lift suspension: " + err.message));
 }
 // Owner can block/unblock anyone (except other owners). Admins can only
 // block/unblock ordinary (non-admin, non-owner) users — this stops admins
@@ -2432,6 +2466,7 @@ function renderManageUsersList() {
           ${!owner && admin ? '<span class="manageusers-tag admin">Admin</span>' : ""}
           ${verified ? '<span class="manageusers-tag verified">Verified</span>' : ""}
           ${blocked ? `<span class="manageusers-tag blocked" title="${escapeHtml(reason)}">Blocked${reason ? ": " + escapeHtml(reason) : ""}</span>` : ""}
+          ${isSuspended(key) ? `<span class="manageusers-tag suspended" title="${escapeHtml(suspendedReasonFor(key))}">Suspended until ${escapeHtml(new Date(suspendedUntil(key)).toLocaleString())}</span>` : ""}
           ${hiddenFromAdmins ? '<span class="manageusers-tag hidden">Hidden from admins</span>' : ""}
           ${birthdayForcedFor(key) ? '<span class="manageusers-tag bday">🎂 Birthday theme</span>' : ""}
           ${loveGiftActive(loveGiftCache[key]) ? '<span class="manageusers-tag love">💗 Love surprise</span>' : ""}
@@ -2537,6 +2572,26 @@ function renderManageUsersList() {
           });
         });
         actions.appendChild(blockBtn);
+      }
+      // Temporary suspension: the account stops sending until `until`, then it
+      // resumes automatically. Owner and admins (rules allow non-owner targets).
+      if (canBlock(myKey(), key)) {
+        const activeSus = isSuspended(key);
+        const suspBtn = document.createElement("button");
+        suspBtn.textContent = activeSus ? "Lift suspension" : "Suspend…";
+        suspBtn.className = activeSus ? "" : "danger";
+        suspBtn.title = "Temporarily stop this user from sending messages. It resumes automatically after the time you set.";
+        suspBtn.addEventListener("click", () => {
+          if (activeSus) { liftSuspension(key); return; }
+          appPrompt(`Suspend ${name} temporarily?`, "Hours (1–720) | Reason (optional, shown to them):", { placeholder: "24 | Reason", okLabel: "Suspend" }).then((input) => {
+            if (input === null) return; // cancelled
+            const m = String(input || "").match(/^\s*(\d+)\s*\|?\s*(.*)$/);
+            const hours = Math.min(Math.max(parseInt(m && m[1] || "24", 10) || 24, 1), 720);
+            const reason = (m && m[2] || "").trim();
+            setSuspended(key, Date.now() + hours * 3600_000, reason);
+          });
+        });
+        actions.appendChild(suspBtn);
       }
     }
     manageUsersList.appendChild(row);
@@ -3120,7 +3175,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v141 (" + (d.swNamespace || "betachat-shell-v141") + ")");
+    diagSet("owner-diag-version", "v142 (" + (d.swNamespace || "betachat-shell-v142") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -4942,6 +4997,20 @@ function birthdayAutopilotTick() {
 function loveExpiryTick() {
   if (activeFestiveSkin() === "love" && !loveGiftForMe()) applyBirthdayPolicy();
 }
+// A temporary suspension ends by time alone (the rules stop gating once `until`
+// has passed), so a tab that stays open has to notice the expiry on its own —
+// otherwise the composer would stay disabled until the next reload or push.
+let suspensionTickState = null;
+function suspensionExpiryTick() {
+  const key = typeof myKey === "function" ? myKey() : "";
+  if (!key) return;
+  const active = isSuspended(key);
+  if (active === suspensionTickState) return;
+  suspensionTickState = active;
+  refreshComposerBlockedState();
+  if (typeof modalManageUsersBackdrop !== "undefined" && modalManageUsersBackdrop && !modalManageUsersBackdrop.classList.contains("hidden")) renderManageUsersList();
+}
+setInterval(suspensionExpiryTick, 10000);
 setInterval(() => { // day rollover while the app stays open (midnight, or the phone's date changing)
   loveExpiryTick();
   if (lastBirthdayDay === todayKey()) return;
@@ -6692,6 +6761,10 @@ function handleBotMessageDirect(userText, messageId, replyToId, options, user, c
 // is unreachable, answering "shall I tell an Admin?" would be nonsense, so it
 // gets a plain friendly line instead.
 const botAiQueues = Object.create(null);
+// The free models occasionally answer with a canned failure ("I could not
+// produce a reply for this turn. Please send your message again.") instead of
+// a real answer. Treat that as a failure, never as content to show the user.
+const BOT_AI_FAILURE_TEXT = /could not produce|produce a reply|send your message again|try again later|internal error|model (?:failed|unavailable)|all models unavailable/i;
 function askAiBotFallback(userText, code, soft, messageId, replyToId, options) {
   options = options || {};
   const softFallback = () => pushBotText(code, "হ্যালো! 😊 আমি BetaChat-এর সহায়ক — অ্যাপ নিয়ে কিছু জানতে চাইলে বা কোনো সমস্যা হলে বলুন।");
@@ -6711,26 +6784,34 @@ function askAiBotFallback(userText, code, soft, messageId, replyToId, options) {
       setBotWorking(code, true);
       let requestTimedOut = false;
       const timer = setTimeout(() => { requestTimedOut = true; controller.abort(); }, 12000);
-      try {
-        const ensureActiveRequest = () => { if (controller.signal.aborted) { const error = new Error("Request aborted"); error.name = "AbortError"; throw error; } };
+      const ensureActiveRequest = () => { if (controller.signal.aborted) { const error = new Error("Request aborted"); error.name = "AbortError"; throw error; } };
+      const doRequest = async () => {
         const idToken = await user.getIdToken();
-        if (!isCurrentSession()) return;
+        if (!isCurrentSession()) return null;
         ensureActiveRequest();
-        const requestBody = { idToken, question: userText, messageId: messageId || undefined, replyToId: replyToId || undefined };
-        if (options.attachment) requestBody.attachment = options.attachment;
+        const body = { idToken, question: userText, messageId: messageId || undefined, replyToId: replyToId || undefined };
+        if (options.attachment) body.attachment = options.attachment;
         const memoryResult = await loadBotMemory(uid);
-        if (!isCurrentSession()) return;
+        if (!isCurrentSession()) return null;
         ensureActiveRequest();
-        if (memoryResult.memory.enabled) requestBody.memory = memoryResult.memory;
-        const res = await fetch(BOT_AI_ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify(requestBody),
-        });
-        data = res.ok === false ? null : await res.json();
+        if (memoryResult.memory.enabled) body.memory = memoryResult.memory;
+        try {
+          const res = await fetch(BOT_AI_ENDPOINT, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify(body),
+          });
+          return res.ok === false ? null : await res.json();
+        } catch (_) {
+          // Network/provider failure is not a request for human escalation.
+          return null;
+        }
+      };
+      try {
+        data = await doRequest();
       } catch (_) {
-        // Network/provider failure is not a request for human escalation.
+        // aborted / session changed
       } finally {
         clearTimeout(timer);
         setBotWorking(code, false);
@@ -6742,10 +6823,30 @@ function askAiBotFallback(userText, code, soft, messageId, replyToId, options) {
         return;
       }
       if (!isCurrentSession()) return;
+      // The model sometimes returns a canned failure ("I could not produce a
+      // reply for this turn. Please send your message again.") as if it were a
+      // real answer. Never show that text to the user: retry once silently,
+      // then fall back to a friendly message.
       if (data && data.answer && !data.needsAdmin) {
-        return pushBotText(code, data.answer);
+        const ans = String(data.answer || "");
+        if (!BOT_AI_FAILURE_TEXT.test(ans)) return pushBotText(code, ans);
+        setBotWorking(code, true);
+        try {
+          const retry = await doRequest();
+          if (retry && retry.answer && !retry.needsAdmin) {
+            const ans2 = String(retry.answer || "");
+            if (!BOT_AI_FAILURE_TEXT.test(ans2)) return pushBotText(code, ans2);
+          }
+          if (retry && retry.needsAdmin) return offerAdminEscalation(userText, code, BOT_AI_FAILURE_TEXT.test(String(retry.answer || "")) ? undefined : retry.answer);
+        } catch (_) {
+          // aborted / session changed
+        } finally {
+          setBotWorking(code, false);
+        }
+        if (!isCurrentSession()) return;
+        return soft ? softFallback() : unavailableFallback();
       }
-      if (data && data.needsAdmin) return offerAdminEscalation(userText, code, data.answer);
+      if (data && data.needsAdmin) return offerAdminEscalation(userText, code, BOT_AI_FAILURE_TEXT.test(String(data.answer || "")) ? undefined : data.answer);
       if (options.attachment && data && data.error === "vision_unavailable") return pushBotText(code, "এই deployment-এ image/PDF পড়ার Gemini vision provider configured নেই। ফাইলটি পাঠানো হয়নি। চাইলে প্রশ্নের লেখাটি এখানে paste করে জিজ্ঞেস করুন।");
       if (options.attachment) return pushBotText(code, "দুঃখিত, এই মুহূর্তে ফাইলটি পড়া যাচ্ছে না। পরিষ্কার ছবি বা PDF বেছে নিন, অথবা প্রশ্নের লেখাটি এখানে paste করুন।");
       return soft ? softFallback() : unavailableFallback();
@@ -8308,12 +8409,21 @@ function pumpFirstSnapshotDelivery() {
 
 function refreshComposerBlockedState() {
   const blocked = isBlocked(myKey());
+  const suspended = isSuspended(myKey());
   const reason = blockReasonFor(myKey());
-  if (draftInput.disabled !== blocked) draftInput.disabled = blocked;
-  if (sendBtn.disabled !== blocked) sendBtn.disabled = blocked;
-  const placeholder = blocked
-    ? ("You've been blocked" + (reason ? ": " + reason : " from sending messages"))
-    : "Message";
+  const susReason = suspendedReasonFor(myKey());
+  const until = suspendedUntil(myKey());
+  const disabled = blocked || suspended;
+  if (draftInput.disabled !== disabled) draftInput.disabled = disabled;
+  if (sendBtn.disabled !== disabled) sendBtn.disabled = disabled;
+  let placeholder;
+  if (blocked) {
+    placeholder = "You've been blocked" + (reason ? ": " + reason : " from sending messages");
+  } else if (suspended) {
+    placeholder = "Suspended until " + (new Date(until).toLocaleString ? new Date(until).toLocaleString() : String(until)) + (susReason ? " (" + susReason + ")" : "");
+  } else {
+    placeholder = "Message";
+  }
   if (draftInput.placeholder !== placeholder) draftInput.placeholder = placeholder;
 }
 
@@ -10754,6 +10864,13 @@ function alertIfBlocked() {
   window.alert("You've been blocked from sending messages." + (reason ? "\nReason: " + reason : ""));
   return true;
 }
+function alertIfSuspended() {
+  if (!isSuspended(myKey())) return false;
+  const until = suspendedUntil(myKey());
+  const reason = suspendedReasonFor(myKey());
+  window.alert("Your account is temporarily suspended until " + new Date(until).toLocaleString() + "." + (reason ? "\nReason: " + reason : "") + "\nYou can send messages again after that.");
+  return true;
+}
 
 // ---------- reply-to-message ----------
 let replyingToMsg = null; // { id, senderLabel, preview }
@@ -10931,7 +11048,7 @@ disappearingOptions.forEach((btn) => {
 function sendMessage() {
   const text = draftInput.value.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   if (!text || !activeChatCode) return;
-  if (alertIfBlocked()) return;
+  if (alertIfBlocked() || alertIfSuspended()) return;
   const draftSnapshot = captureDraftSnapshot(activeChatCode);
   if (navigator.onLine) {
     draftInput.value = "";
@@ -10964,7 +11081,7 @@ function pushMessage(extra, targetCode, queued, draftSnapshotArg) {
   // to THAT chat, whatever is on screen now.
   const code = targetCode || activeChatCode;
   if (!code) { if (queued) outgoingQueue.unshift(queued); return Promise.resolve(); }
-  if (alertIfBlocked()) { if (queued) outgoingQueue.unshift(queued); return Promise.resolve(); }
+  if (alertIfBlocked() || alertIfSuspended()) { if (queued) outgoingQueue.unshift(queued); return Promise.resolve(); }
   let draftSnapshot = (queued && queued.draftSnapshot) || draftSnapshotArg || captureDraftSnapshot(code);
   const msg = queued ? queued.msg : prepareMessage(code, extra);
   // A queued message belongs to the account that wrote it. If the session changed while it

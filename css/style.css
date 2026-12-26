@@ -809,6 +809,7 @@ html[data-skin="love"] .msg-actions-toggle:focus-visible { outline: 2px solid va
 .manageusers-tag.admin { color: var(--green); border-color: var(--green); }
 .manageusers-tag.verified { color: #1da1f2; border-color: #1da1f2; }
 .manageusers-tag.blocked { color: #e0245e; border-color: #e0245e; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+.manageusers-tag.suspended { color: #f5a623; border-color: #f5a623; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
 .manageusers-tag.hidden { color: var(--muted); border-color: var(--muted-dim); }
 .manageusers-row-actions { flex: 1 1 100%; display: flex; gap: 4px; flex-wrap: wrap; }
 .manageusers-row-actions button { background: none; border: 1px solid var(--border-solid); color: var(--muted); font-size: 11px; padding: 3px 7px; border-radius: 8px; cursor: pointer; }
