@@ -157,6 +157,7 @@ assert.match(app, /event\.key !== "Enter" && event\.key !== " "/, "chat rows han
       window.sendBtn = { disabled: false };
       window.setSendStatus = () => {};
       window.alertIfBlocked = () => false;
+      window.alertIfSuspended = () => false;
       window.prepareMessage = (_code, extra) => Object.assign({ sender: "test-user", clientId: "fixture-message" }, extra);
       window.outgoingMessage = false;
       window.pendingOutgoingKeys = new Set();

@@ -56,6 +56,9 @@ const fixture = `
   function isSiteAdmin(key) { return key === "ALPHA"; }
   function isVerified(key) { return key === "ALPHA" || key === "owner"; }
   function isBlocked(key) { return key === "blocked"; }
+  function isSuspended(key) { return false; }
+  function suspendedReasonFor(key) { return ""; }
+  function suspendedUntil(key) { return 0; }
   function blockReasonFor(key) { return key === "blocked" ? "Repeated spam reports" : ""; }
   function isHiddenFromAdmins() { return false; }
   function birthdayForcedFor() { return false; }
