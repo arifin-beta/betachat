@@ -3120,7 +3120,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v140 (" + (d.swNamespace || "betachat-shell-v140") + ")");
+    diagSet("owner-diag-version", "v141 (" + (d.swNamespace || "betachat-shell-v141") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -6923,9 +6923,9 @@ function renderBotRequestsList() {
           openChat(dmCode);
         });
         actions.appendChild(openBtn);
-        if (a.status === "pending") {
+        if (a.status === "pending" || (a.status === "resolved" && a.resolvedBy === "aethon-ops")) {
           const resolveBtn = document.createElement("button");
-          resolveBtn.textContent = "Mark resolved";
+          resolveBtn.textContent = a.status === "pending" ? "Mark resolved" : "End support";
           resolveBtn.addEventListener("click", () => {
             db.ref("appointments/" + a.id).update({
               status: "resolved", resolvedBy: myKey(), resolvedByName: username, resolvedAt: Date.now()

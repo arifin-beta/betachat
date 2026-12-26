@@ -233,7 +233,7 @@
 //       AI off the moment support replies, and back on the moment the user says it
 //       worked or an admin marks the request resolved. Old chats without the flag
 //       fall back to the v139 transcript check.
-const CACHE_NAME = "betachat-shell-v140";
+const CACHE_NAME = "betachat-shell-v141";
 const SHELL_URLS = [
   "./",
   "./index.html",
