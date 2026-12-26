@@ -233,7 +233,9 @@
 //       AI off the moment support replies, and back on the moment the user says it
 //       worked or an admin marks the request resolved. Old chats without the flag
 //       fall back to the v139 transcript check.
-const CACHE_NAME = "betachat-shell-v142";
+// v143: the blocked-account sign-in message now names the support email
+//       (betachat@agentmail.to) so a blocked person can actually reach an Admin.
+const CACHE_NAME = "betachat-shell-v143";
 const SHELL_URLS = [
   "./",
   "./index.html",

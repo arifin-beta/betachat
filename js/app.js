@@ -929,7 +929,7 @@ function accountSetupMessage(err) {
   const code = err && err.code;
   if (code === "betachat/taken") return "That username is already taken. Pick another one, or ask an admin to reconnect an interrupted old account.";
   if (code === "betachat/already_mapped" || code === "betachat/account_needs_admin_repair") return "An admin needs to check this account before it can be used again. Nothing was changed or overwritten.";
-  if (code === "betachat/account_blocked") return "This account is blocked. Contact an Admin.";
+  if (code === "betachat/account_blocked") return "This account is blocked. Contact an Admin: betachat@agentmail.to";
   if (code === "betachat/privileged_key_requires_owner" || code === "betachat/reserved") return "That username is reserved. Contact the Owner for help.";
   return "Couldn't finish account setup. Your Auth account may already exist; sign in again to retry. No completed account was deleted.";
 }
@@ -3175,7 +3175,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v142 (" + (d.swNamespace || "betachat-shell-v142") + ")");
+    diagSet("owner-diag-version", "v143 (" + (d.swNamespace || "betachat-shell-v143") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -8418,7 +8418,7 @@ function refreshComposerBlockedState() {
   if (sendBtn.disabled !== disabled) sendBtn.disabled = disabled;
   let placeholder;
   if (blocked) {
-    placeholder = "You've been blocked" + (reason ? ": " + reason : " from sending messages");
+    placeholder = "You've been blocked" + (reason ? ": " + reason : " from sending messages") + " — contact Admin: betachat@agentmail.to";
   } else if (suspended) {
     placeholder = "Suspended until " + (new Date(until).toLocaleString ? new Date(until).toLocaleString() : String(until)) + (susReason ? " (" + susReason + ")" : "");
   } else {
@@ -10861,7 +10861,7 @@ function explainPermanentSendRefusal(code) {
 function alertIfBlocked() {
   if (!isBlocked(myKey())) return false;
   const reason = blockReasonFor(myKey());
-  window.alert("You've been blocked from sending messages." + (reason ? "\nReason: " + reason : ""));
+  window.alert("You've been blocked from sending messages." + (reason ? "\nReason: " + reason : "") + "\nTo appeal, contact Admin: betachat@agentmail.to");
   return true;
 }
 function alertIfSuspended() {
