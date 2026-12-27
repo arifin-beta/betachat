@@ -50,17 +50,27 @@ for (const icon of manifest.icons) assertVersionedRef(icon.src, "manifest.json")
 
 (async () => {
   const worker = (await import(pathToFileURL(path.join(root, "_worker.js")).href + `?v=${Date.now()}`)).default;
-  const makeEnv = (status = 200) => ({
+  const makeEnv = (status = 200, forceType = null) => ({
     ASSETS: {
-      fetch: async (request) => new Response(`asset:${new URL(request.url).pathname}`, {
-        status,
-        headers: {
-          "content-type": "text/plain",
-          "etag": '"asset-etag"',
-          "x-asset-header": "preserved",
-          "cache-control": "public, max-age=0, must-revalidate",
-        },
-      }),
+      fetch: async (request) => {
+        const pathname = new URL(request.url).pathname;
+        const ext = pathname.slice(pathname.lastIndexOf(".")).toLowerCase();
+        const type = forceType || ({
+          ".css": "text/css",
+          ".js": "application/javascript",
+          ".png": "image/png",
+          ".svg": "image/svg+xml",
+        }[ext] || "text/plain");
+        return new Response(`asset:${pathname}`, {
+          status,
+          headers: {
+            "content-type": type,
+            "etag": '"asset-etag"',
+            "x-asset-header": "preserved",
+            "cache-control": "public, max-age=0, must-revalidate",
+          },
+        });
+      },
     },
   });
   const request = async (pathAndQuery, method = "GET", status = 200, env = makeEnv(status)) => {
@@ -112,6 +122,11 @@ for (const icon of manifest.icons) assertVersionedRef(icon.src, "manifest.json")
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get("cache-control"), "no-store", "missing asset is not cached");
   assert.equal(missing.headers.get("x-frame-options"), "DENY", "errors keep security headers");
+
+  const htmlFallback = await request(`/js/not-a-real-file.js?v=${version}`, "GET", 200, makeEnv(200, "text/html; charset=utf-8"));
+  assert.equal(htmlFallback.status, 200, "SPA shell fallback status stays intact");
+  assert.equal(htmlFallback.headers.get("cache-control"), "no-cache, max-age=0, must-revalidate", "HTML fallback under a versioned asset path is never immutable");
+  assert.match(await htmlFallback.text(), /^asset:\/js\/not-a-real-file\.js$/);
 
   const api = await worker.fetch(new Request("https://betachat.pages.dev/api/owner-tools", { method: "GET" }), {});
   assert.equal(api.headers.get("cache-control"), "no-store", "API responses are never CDN-cached");

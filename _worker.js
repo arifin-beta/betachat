@@ -56,12 +56,15 @@ const IMMUTABLE_CACHE = "public, max-age=31536000, immutable, s-maxage=31536000"
 const REVALIDATE_CACHE = "public, max-age=0, must-revalidate";
 const NO_CACHE = "no-cache, max-age=0, must-revalidate";
 
-function staticCacheControl(pathname, searchParams, method, status) {
+function staticCacheControl(pathname, searchParams, method, status, contentType) {
   if (method !== "GET" && method !== "HEAD") return "no-store";
   if (status !== 200 && status !== 206) return "no-store";
   if (pathname === "/sw.js") return NO_CACHE;
   if (pathname === "/" || pathname.endsWith(".html")) return NO_CACHE;
   if (pathname === "/robots.txt") return NO_CACHE;
+  // Cloudflare Pages serves index.html for unknown paths. An HTML fallback under
+  // a versioned asset URL must never inherit that URL's immutable cache policy.
+  if (String(contentType || "").toLowerCase().startsWith("text/html")) return NO_CACHE;
   const versioned = (VERSIONED_ASSET_RE.test(pathname) || VERSIONED_ROOT_ASSET_RE.test(pathname)) &&
     searchParams.get("v") === ASSET_VERSION;
   return versioned ? IMMUTABLE_CACHE : REVALIDATE_CACHE;
@@ -75,7 +78,7 @@ function withStaticHeaders(response, request) {
     "content-security-policy-report-only",
     "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
   );
-  headers.set("cache-control", staticCacheControl(url.pathname, url.searchParams, request.method, response.status));
+  headers.set("cache-control", staticCacheControl(url.pathname, url.searchParams, request.method, response.status, response.headers.get("content-type")));
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
