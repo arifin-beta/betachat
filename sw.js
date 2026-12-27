@@ -243,32 +243,34 @@
 //       by the browser's horizontal pan gesture.
 // v146: inside the Capacitor app, "Continue with Google" uses the native
 //       FirebaseAuthentication plugin (account picker) and signs the Firebase
-//       JS SDK in with the returned ID token; web keeps the popup flow.
-const CACHE_NAME = "betachat-shell-v146";
+//       SDK in with the returned ID token; web keeps the popup flow.
+// v147: static CSS, JS and icons use versioned URLs (?v=147.0.0) so Cloudflare
+//       and browsers can cache them for a year; HTML, sw.js and API stay fresh.
+const CACHE_NAME = "betachat-shell-v147";
 const SHELL_URLS = [
   "./",
   "./index.html",
-  "./css/style.css",
-  "./css/theme.css",
-  "./css/owner-dashboard.css",
+  "./css/style.css?v=147.0.0",
+  "./css/theme.css?v=147.0.0",
+  "./css/owner-dashboard.css?v=147.0.0",
   "./js/config.js",
-  "./js/permissions.js",
-  "./js/audit-log.js",
-  "./js/notify.js",
-  "./js/sparkline.js",
-  "./js/birthdays.js",
-  "./js/anniversaries.js",
-  "./js/voicenotes.js",
-  "./js/qrcode-lib.js",
-  "./js/app.js",
-  "./js/ui.js",
-  "./js/owner-ui.js",
-  "./js/admin-ui.js",
+  "./js/permissions.js?v=147.0.0",
+  "./js/audit-log.js?v=147.0.0",
+  "./js/notify.js?v=147.0.0",
+  "./js/sparkline.js?v=147.0.0",
+  "./js/birthdays.js?v=147.0.0",
+  "./js/anniversaries.js?v=147.0.0",
+  "./js/voicenotes.js?v=147.0.0",
+  "./js/qrcode-lib.js?v=147.0.0",
+  "./js/app.js?v=147.0.0",
+  "./js/ui.js?v=147.0.0",
+  "./js/owner-ui.js?v=147.0.0",
+  "./js/admin-ui.js?v=147.0.0",
   "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-180.png",
-  "./icons/icon-maskable-512.png",
+  "./icons/icon-192.png?v=147.0.0",
+  "./icons/icon-512.png?v=147.0.0",
+  "./icons/icon-180.png?v=147.0.0",
+  "./icons/icon-maskable-512.png?v=147.0.0",
 ];
 
 self.addEventListener("install", (event) => {

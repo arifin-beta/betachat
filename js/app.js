@@ -1323,6 +1323,7 @@ function switchAuthTab(mode) {
   screenLogin.classList.toggle("signup-mode", mode === "signup");
   resetFormFieldGroup(signinError, [signinUsername, signinPassword]);
   resetFormFieldGroup(forgotError, [forgotUsername]);
+  forgotSuccess.classList.add("hidden");
   signupError.textContent = "";
   ["signup-username", "signup-email", "signup-password"].forEach((id) => {
     const field = el(id), fieldError = el(id + "-error");
@@ -1374,6 +1375,7 @@ function resetFormFieldGroup(error, fields) {
 signinUsername.addEventListener("input", () => clearFormFieldError(signinError, signinUsername, [signinUsername, signinPassword]));
 signinPassword.addEventListener("input", () => clearFormFieldError(signinError, signinPassword, [signinUsername, signinPassword]));
 forgotUsername.addEventListener("input", () => clearFormFieldError(forgotError, forgotUsername));
+forgotUsername.addEventListener("input", () => forgotSuccess.classList.add("hidden"));
 googleUsername.addEventListener("input", () => clearFormFieldError(googleUsernameError, googleUsername));
 
 // ---------- forgot password ----------
@@ -1385,6 +1387,7 @@ forgotPasswordLink.addEventListener("click", (e) => {
   setAuthHeading("Reset your password", "We’ll email you a secure reset link.");
   authPaneSignin.classList.add("hidden");
   authPaneForgot.classList.remove("hidden");
+  forgotUsername.focus();
 });
 backToSigninLink.addEventListener("click", (e) => {
   e.preventDefault();
@@ -1392,6 +1395,7 @@ backToSigninLink.addEventListener("click", (e) => {
   authPaneForgot.classList.add("hidden");
   setAuthHeading("Welcome back", "Sign in to pick up where you left off.");
   authPaneSignin.classList.remove("hidden");
+  signinUsername.focus();
 });
 forgotBtn.addEventListener("click", doForgotPassword);
 forgotUsername.addEventListener("keydown", (e) => { if (e.key === "Enter") doForgotPassword(); });
@@ -1473,9 +1477,10 @@ function doSignIn() {
 
 // ---------- sign up ----------
 authPaneSignup.addEventListener("submit", (event) => { event.preventDefault(); doSignUp(); });
-let signupErrorField = null;
+// Every invalid signup field gets its own message in one pass, then focus lands
+// on the first field to fix. Editing a field clears only that field's error once
+// it becomes valid, so the remaining invalid fields stay visibly flagged.
 function showSignupFieldError(field, message) {
-  signupErrorField = field;
   signupError.textContent = "";
   const fieldError = el(field.id + "-error");
   if (fieldError) fieldError.textContent = message;
@@ -1483,12 +1488,16 @@ function showSignupFieldError(field, message) {
   field.focus();
   return false;
 }
+function markSignupFieldError(field, message) {
+  const fieldError = el(field.id + "-error");
+  if (fieldError) fieldError.textContent = message;
+  field.setAttribute("aria-invalid", "true");
+}
 function clearSignupFieldError(field, isValid) {
-  if (signupErrorField !== field || !isValid) return;
+  if (!isValid) return;
   const fieldError = el(field.id + "-error");
   if (fieldError) fieldError.textContent = "";
   field.removeAttribute("aria-invalid");
-  signupErrorField = null;
 }
 signupUsername.addEventListener("input", () => clearSignupFieldError(signupUsername, /^[a-zA-Z0-9_. -]{2,24}$/.test(signupUsername.value.trim())));
 signupEmail.addEventListener("input", () => clearSignupFieldError(signupEmail, /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signupEmail.value.trim())));
@@ -1505,13 +1514,19 @@ function doSignUp() {
     const fieldError = el(field.id + "-error");
     if (fieldError) fieldError.textContent = "";
   });
-  signupErrorField = null;
-  if (!name) return showSignupFieldError(signupUsername, "Choose a username.");
-  if (!/^[a-zA-Z0-9_. -]{2,24}$/.test(name)) return showSignupFieldError(signupUsername, "Use 2–24 letters, numbers, spaces, _, . or - only.");
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showSignupFieldError(signupEmail, "Enter a valid email — it's needed to reset your password later.");
-  if (!password || password.length < 6) return showSignupFieldError(signupPassword, "Password must be at least 6 characters.");
-  const key = keyFor(name);
-  if (RESERVED_USERNAMES.includes(key) || PROTECTED_USERNAMES.includes(key)) return showSignupFieldError(signupUsername, "That username is reserved.");
+  const errors = [];
+  if (!name) errors.push([signupUsername, "Choose a username."]);
+  else if (!/^[a-zA-Z0-9_. -]{2,24}$/.test(name)) errors.push([signupUsername, "Use 2–24 letters, numbers, spaces, _, . or - only."]);
+  else if (RESERVED_USERNAMES.includes(keyFor(name)) || PROTECTED_USERNAMES.includes(keyFor(name))) errors.push([signupUsername, "That username is reserved."]);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push([signupEmail, "Enter a valid email — it's needed to reset your password later."]);
+  if (!password || password.length < 6) errors.push([signupPassword, "Password must be at least 6 characters."]);
+  if (errors.length) {
+    errors.forEach(([field, message], index) => {
+      if (index === 0) showSignupFieldError(field, message);
+      else markSignupFieldError(field, message);
+    });
+    return;
+  }
   const signupLabel = signupBtn.textContent;
   signupBtn.textContent = "Creating account…";
   authFlowInProgress = true;
@@ -1541,7 +1556,6 @@ function doSignUp() {
       const user = firebase.auth().currentUser;
       return (authCreated && user ? firebase.auth().signOut().catch(() => {}) : Promise.resolve()).then(() => {
         authFlowInProgress = false;
-        signupErrorField = null;
         signupError.textContent = message;
       });
     })
@@ -3206,7 +3220,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v146 (" + (d.swNamespace || "betachat-shell-v146") + ")");
+    diagSet("owner-diag-version", "v147 (" + (d.swNamespace || "betachat-shell-v147") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};

@@ -201,8 +201,8 @@ html, body {
 .auth-divider span { padding: 0 10px; }
 .error { color: var(--danger); font-size: 13px; margin-bottom: 10px; min-height: 0; }
 .success { color: #2fbf71; font-size: 13px; margin-bottom: 10px; }
-.forgot-password-link { text-align: center; margin-top: 10px; font-size: 13px; }
-.forgot-password-link a { color: var(--accent, #2fd9a8); text-decoration: none; cursor: pointer; }
+.forgot-password-link { text-align: center; margin-top: 4px; font-size: 13px; }
+.forgot-password-link a { display: inline-block; padding: 6px 8px; color: var(--accent, #2fd9a8); text-decoration: none; cursor: pointer; }
 .forgot-password-link a:hover { text-decoration: underline; }
 
 .page { height: 100vh; height: 100dvh; display: flex; overflow: hidden; }
@@ -1024,7 +1024,7 @@ html[data-skin="love"] .msg-actions-toggle:focus-visible { outline: 2px solid va
 .auth-welcome p { max-width: 430px; margin: 23px 0 0; color: #52736a; font-size: 16px; line-height: 1.65; }
 .auth-trust { display: flex; align-items: center; gap: 9px; color: #52736a; font-size: 13px; font-weight: 600; }
 .auth-trust-dot { width: 10px; height: 10px; border-radius: 50%; background: #2fa98c; box-shadow: 0 0 0 5px rgba(47,169,140,.14); }
-.auth-doodles { position: absolute; right: 4%; bottom: 23%; width: 150px; height: 130px; color: #12322d; }
+.auth-doodles { position: absolute; top: 0; right: 0; width: 150px; height: 130px; color: #12322d; }
 .doodle { position: absolute; display: grid; place-items: center; border: 2px solid #12322d; background: #fffdf8; box-shadow: 4px 4px 0 #12322d; font-weight: 700; }
 .doodle-heart { width: 55px; height: 55px; border-radius: 50%; color: #eb7169; font-size: 25px; transform: rotate(-12deg); top: 0; right: 9px; }
 .doodle-star { width: 47px; height: 47px; border-radius: 15px; color: #e5a93d; font-size: 24px; bottom: 5px; left: 7px; transform: rotate(11deg); }
@@ -1049,7 +1049,10 @@ html[data-skin="love"] .msg-actions-toggle:focus-visible { outline: 2px solid va
 #screen-login .forgot-password-link a { color: #208b72; font-weight: 600; }
 #screen-login .error { color: #cf5d59; }
 #screen-login .success { color: #208b72; }
-@media (max-width: 780px) {
+/* Keep the two-column hero until there is enough room for it: below 1024px the
+   login card switches to the centred single-column layout so the headline and
+   copy never get squeezed into a narrow strip beside the decorative doodles. */
+@media (max-width: 1023px) {
   #screen-login.screen.centered { align-items: flex-start; overflow-y: auto; padding: 25px 17px 40px; }
   #screen-login::before { mask-image: none; }
   .auth-layout { display: block; width: min(460px, 100%); margin: auto; }
@@ -1403,7 +1406,7 @@ html[data-skin="love"] .msg-actions-toggle:focus-visible { outline: 2px solid va
 [data-theme="dark"] .password-toggle { color:#8be4ca; }
 [data-theme="dark"] .password-toggle:hover { background:#263e3e; }
 #screen-login .auth-card-heading { min-height:91px; }
-@media (max-width:780px) { #screen-login .auth-card-heading { min-height:86px; } }
+@media (max-width: 1023px) { #screen-login .auth-card-heading { min-height:86px; } }
 .owner-dashboard { margin:0 0 14px; padding:13px; border:1px solid #d8eae4; border-radius:15px; background:linear-gradient(135deg,#e9faf3,#f0efff); }
 .owner-dashboard-head { display:flex; justify-content:space-between; align-items:center; color:#26584b; font-size:13px; font-weight:700; margin-bottom:10px; }
 .owner-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-bottom:10px; }.owner-stats div { padding:9px 6px; border-radius:10px; background:rgba(255,255,255,.8); text-align:center; }.owner-stats strong { display:block; color:#5f54bb; font-size:17px; }.owner-stats span { display:block; margin-top:3px; color:#678078; font-size:9px; line-height:1.2; }.broadcast-row { display:flex; gap:7px; align-items:start; }.broadcast-row .input{ margin:0; min-width:0; }.broadcast-row .button{ padding:11px 10px; font-size:12px; }

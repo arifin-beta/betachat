@@ -49,13 +49,33 @@ function json(status, data, extra) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
-function withStaticSecurityHeaders(response) {
+const ASSET_VERSION = "147.0.0";
+const VERSIONED_ASSET_RE = /^\/(?:css|js|icons)\/[A-Za-z0-9._\/-]+\.(?:css|js|png|svg|ico|webp|jpg|jpeg)$/i;
+const VERSIONED_ROOT_ASSET_RE = /^\/apple-touch-icon\.png$/i;
+const IMMUTABLE_CACHE = "public, max-age=31536000, immutable, s-maxage=31536000";
+const REVALIDATE_CACHE = "public, max-age=0, must-revalidate";
+const NO_CACHE = "no-cache, max-age=0, must-revalidate";
+
+function staticCacheControl(pathname, searchParams, method, status) {
+  if (method !== "GET" && method !== "HEAD") return "no-store";
+  if (status !== 200 && status !== 206) return "no-store";
+  if (pathname === "/sw.js") return NO_CACHE;
+  if (pathname === "/" || pathname.endsWith(".html")) return NO_CACHE;
+  if (pathname === "/robots.txt") return NO_CACHE;
+  const versioned = (VERSIONED_ASSET_RE.test(pathname) || VERSIONED_ROOT_ASSET_RE.test(pathname)) &&
+    searchParams.get("v") === ASSET_VERSION;
+  return versioned ? IMMUTABLE_CACHE : REVALIDATE_CACHE;
+}
+
+function withStaticHeaders(response, request) {
+  const url = new URL(request.url);
   const headers = new Headers(response.headers);
   headers.set("x-frame-options", "DENY");
   headers.set(
     "content-security-policy-report-only",
     "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
   );
+  headers.set("cache-control", staticCacheControl(url.pathname, url.searchParams, request.method, response.status));
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -194,6 +214,6 @@ export default {
     // Everything else is the existing static site — untouched.
     if (!env || !env.ASSETS) return new Response("Not found", { status: 404 });
     const assetResponse = await env.ASSETS.fetch(request);
-    return withStaticSecurityHeaders(assetResponse);
+    return withStaticHeaders(assetResponse, request);
   }
 };
