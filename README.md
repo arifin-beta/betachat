@@ -9,8 +9,8 @@ owner/admin dashboard. No build step: the folder is the app.
 |---|---|
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
-| **Download** | [Releases](../../releases) — `app-debug.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v148 · 29 December 2026 |
+| **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
+| **Source snapshot** | v149 · 29 December 2026 |
 | **Project page** | https://smarttv4996-dot.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=148.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=149.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -101,6 +101,20 @@ together so a new release never reuses an old immutable URL.
   `X-Frame-Options: DENY`.
 - **In-app diagnostics:** Settings → About → **Report a problem** copies version, device,
   screen and recent technical errors (no message text, usernames or chat codes).
+
+### App download & in-app updates (v149)
+
+- **Web download link:** the sign-in screen and Settings → About → **Download Android app**
+  point at the latest GitHub release asset
+  (`releases/latest/download/app-release.apk`), so one click starts the APK download. Both
+  links are hidden inside the Android app itself.
+- **In-app update check (Android app only):** on launch and when the app returns to the
+  foreground, it asks the GitHub Releases API for the latest release, compares that version
+  with the installed app (`App.getInfo().version`) and — only when the newer release carries
+  the `app-release.apk` asset — shows a dismissible update banner plus Settings → About →
+  **Check for updates**. Tapping either opens the APK link in the phone's browser. Results
+  are cached for 6 hours (failures for 15 minutes), and offline or failed checks never block
+  the app. The website never calls the GitHub API.
 
 ## Run it locally
 

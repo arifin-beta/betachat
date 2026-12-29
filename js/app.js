@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "148.0.0";
-const BETACHAT_RELEASE = "v148";
+const BETACHAT_VERSION = "149.0.0";
+const BETACHAT_RELEASE = "v149";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3343,7 +3343,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v148 (" + (d.swNamespace || "betachat-shell-v148") + ")");
+    diagSet("owner-diag-version", "v149 (" + (d.swNamespace || "betachat-shell-v149") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -3625,6 +3625,256 @@ if (isNativeApp()) {
   if (nativeGoogleAuthPlugin()) document.documentElement.classList.add("native-google");
 }
 
+// ---------- v149: in-app update check (native app only) ----------
+// The APK bundles its web assets, so the honest "update" is a newer APK. On launch
+// and when the app returns to the foreground, ask GitHub for the latest release,
+// compare its version with the installed app (App.getInfo().version), and only when
+// that release actually carries the app-release.apk asset show a dismissible banner
+// and enable Settings → About → Check for updates. Tapping either opens the APK URL
+// in the phone's browser (Capacitor's BridgeWebViewClient sends non-app URLs to
+// Android's ACTION_VIEW, so the app stays on its current page). The website never
+// calls the GitHub API, so the web CSP does not need to allow api.github.com.
+const UPDATE_RELEASE_API = "https://api.github.com/repos/smarttv4996-dot/betachat/releases/latest";
+const UPDATE_CACHE_KEY = "betachat-update-cache";
+const UPDATE_DISMISS_KEY = "betachat-update-dismissed";
+const UPDATE_APK_ASSET_NAME = "app-release.apk";
+const UPDATE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const UPDATE_FAILURE_TTL_MS = 15 * 60 * 1000;
+const UPDATE_FETCH_TIMEOUT_MS = 12000;
+
+function normalizeReleaseVersion(value) {
+  const m = String(value == null ? "" : value).trim().match(/^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-+].*)?$/i);
+  if (!m) return "";
+  return [m[1], m[2] || "0", m[3] || "0"].join(".");
+}
+function isNewerVersion(latest, current) {
+  const a = normalizeReleaseVersion(latest);
+  const b = normalizeReleaseVersion(current);
+  if (!a || !b) return false;
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] > pb[i];
+  }
+  return false;
+}
+function parseLatestRelease(payload) {
+  if (!payload || typeof payload !== "object") return null;
+  const version = normalizeReleaseVersion(payload.tag_name);
+  if (!version) return null;
+  const assets = Array.isArray(payload.assets) ? payload.assets : [];
+  const apk = assets.find((asset) => asset && asset.name === UPDATE_APK_ASSET_NAME && /^https:\/\//i.test(String(asset.browser_download_url || "")));
+  return {
+    tag: String(payload.tag_name || "").trim(),
+    version: version,
+    apkUrl: apk ? String(apk.browser_download_url) : "",
+    htmlUrl: /^https?:\/\//i.test(String(payload.html_url || "")) ? String(payload.html_url) : "",
+    publishedAt: String(payload.published_at || ""),
+  };
+}
+function readUpdateCache(nowMs) {
+  const now = typeof nowMs === "number" ? nowMs : Date.now();
+  let cached = null;
+  try { cached = JSON.parse(safeStorageGet(UPDATE_CACHE_KEY) || "null"); } catch (_) { cached = null; }
+  if (!cached || typeof cached !== "object") return null;
+  const age = now - Number(cached.fetchedAt || 0);
+  if (!Number.isFinite(age) || age < 0) return null;
+  if (cached.ok) {
+    if (age > UPDATE_CACHE_TTL_MS || !cached.latest || !normalizeReleaseVersion(cached.latest.version)) return null;
+    return cached;
+  }
+  return age <= UPDATE_FAILURE_TTL_MS ? cached : null;
+}
+function writeUpdateCache(entry) {
+  try { localStorage.setItem(UPDATE_CACHE_KEY, JSON.stringify(entry)); } catch (_) {}
+}
+
+let appUpdateState = { status: "idle", currentVersion: BETACHAT_VERSION, latest: null, error: "" };
+let appUpdateCheckPromise = null;
+let appUpdateReady = false;
+
+function renderUpdateRow() {
+  const row = el("check-update-btn");
+  const status = el("check-update-status");
+  if (!row) return;
+  if (!isNativeApp()) { row.classList.add("hidden"); return; }
+  row.classList.remove("hidden");
+  if (!status) return;
+  const st = appUpdateState;
+  let text = st.currentVersion ? "v" + st.currentVersion : "Tap to check";
+  if (st.status === "checking") text = "Checking…";
+  else if (st.status === "available" && st.latest) text = "v" + st.latest.version + " available";
+  else if (st.status === "current") text = "Up to date · v" + st.currentVersion;
+  else if (st.status === "error") text = "Couldn't check · tap to retry";
+  status.textContent = text;
+}
+function renderUpdateBanner() {
+  const banner = el("update-banner");
+  if (!banner) return;
+  const st = appUpdateState;
+  const latest = st.latest;
+  const dismissed = (safeStorageGet(UPDATE_DISMISS_KEY) || "") === (latest && latest.version);
+  const show = isNativeApp() && st.status === "available" && !!(latest && latest.apkUrl) && !dismissed;
+  if (!show) {
+    if (banner.__bcSig !== "hidden") {
+      banner.__bcSig = "hidden";
+      banner.innerHTML = "";
+      banner.classList.add("hidden");
+    }
+    return;
+  }
+  if (banner.__bcSig === latest.version) return;
+  banner.__bcSig = latest.version;
+  banner.innerHTML = "";
+  const row = document.createElement("div");
+  row.className = "install-banner-row";
+  const icon = document.createElement("span");
+  icon.className = "install-banner-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = "⬆️";
+  const text = document.createElement("span");
+  text.className = "install-banner-text";
+  text.textContent = "BetaChat " + (latest.tag || ("v" + latest.version)) + " is available.";
+  const cta = document.createElement("button");
+  cta.type = "button";
+  cta.className = "install-banner-cta";
+  cta.textContent = "Update";
+  cta.addEventListener("click", () => openAppUpdateDownload());
+  const dismiss = document.createElement("button");
+  dismiss.type = "button";
+  dismiss.className = "install-banner-dismiss";
+  dismiss.setAttribute("aria-label", "Dismiss update notice");
+  dismiss.textContent = "✕";
+  dismiss.addEventListener("click", () => {
+    try { localStorage.setItem(UPDATE_DISMISS_KEY, latest.version); } catch (_) {}
+    renderUpdateBanner();
+  });
+  row.appendChild(icon);
+  row.appendChild(text);
+  row.appendChild(cta);
+  row.appendChild(dismiss);
+  banner.appendChild(row);
+  banner.classList.remove("hidden");
+}
+function renderUpdateUi() {
+  renderUpdateRow();
+  renderUpdateBanner();
+}
+function openAppUpdateDownload() {
+  const latest = appUpdateState.latest;
+  const url = latest && /^https:\/\//i.test(String(latest.apkUrl || "")) ? latest.apkUrl : "";
+  if (!url) { showToast("No download link yet — try again shortly.", "error"); return; }
+  try { window.location.href = url; } catch (_) {}
+}
+function nativeAppVersionInfo() {
+  return new Promise((resolve) => {
+    try {
+      const appPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+      if (!appPlugin || typeof appPlugin.getInfo !== "function") { resolve({ version: BETACHAT_VERSION, build: "" }); return; }
+      Promise.resolve(appPlugin.getInfo()).then((info) => {
+        const version = normalizeReleaseVersion(info && info.version) || BETACHAT_VERSION;
+        resolve({ version: version, build: String((info && info.build) || "") });
+      }).catch(() => resolve({ version: BETACHAT_VERSION, build: "" }));
+    } catch (_) { resolve({ version: BETACHAT_VERSION, build: "" }); }
+  });
+}
+function fetchLatestAppRelease() {
+  return new Promise((resolve, reject) => {
+    if (typeof fetch !== "function") { reject(new Error("fetch unavailable")); return; }
+    let settled = false;
+    let controller = null;
+    try { if (typeof AbortController === "function") controller = new AbortController(); } catch (_) { controller = null; }
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(value);
+    };
+    const timer = setTimeout(() => {
+      try { if (controller) controller.abort(); } catch (_) {}
+      finish(reject, new Error("timeout"));
+    }, UPDATE_FETCH_TIMEOUT_MS);
+    const options = { method: "GET", headers: { Accept: "application/vnd.github+json" }, cache: "no-store" };
+    if (controller) options.signal = controller.signal;
+    Promise.resolve().then(() => fetch(UPDATE_RELEASE_API, options)).then((response) => {
+      if (!response || !response.ok) throw new Error("HTTP " + (response ? response.status : "?"));
+      return response.json();
+    }).then((payload) => {
+      const release = parseLatestRelease(payload);
+      if (!release) throw new Error("unreadable release");
+      finish(resolve, release);
+    }).catch((error) => finish(reject, error));
+  });
+}
+function applyUpdateRelease(release, currentVersion) {
+  const current = normalizeReleaseVersion(currentVersion) || BETACHAT_VERSION;
+  const available = !!(release && release.version && release.apkUrl && isNewerVersion(release.version, current));
+  appUpdateState = {
+    status: available ? "available" : "current",
+    currentVersion: current,
+    latest: release || null,
+    error: "",
+  };
+  renderUpdateUi();
+  return appUpdateState;
+}
+function checkForAppUpdate(options) {
+  const force = !!(options && options.force);
+  if (!isNativeApp()) return Promise.resolve(appUpdateState);
+  if (appUpdateCheckPromise) return appUpdateCheckPromise;
+  appUpdateCheckPromise = nativeAppVersionInfo().then((info) => {
+    const currentVersion = info.version || BETACHAT_VERSION;
+    const cached = force ? null : readUpdateCache();
+    if (cached) {
+      if (cached.ok && cached.latest) return applyUpdateRelease(cached.latest, currentVersion);
+      if (!cached.ok) throw new Error(cached.error || "network");
+    }
+    appUpdateState = { status: "checking", currentVersion: currentVersion, latest: appUpdateState.latest, error: "" };
+    renderUpdateUi();
+    return fetchLatestAppRelease().then((release) => {
+      writeUpdateCache({ ok: true, latest: release, fetchedAt: Date.now() });
+      return applyUpdateRelease(release, currentVersion);
+    }).catch((error) => {
+      writeUpdateCache({ ok: false, error: String((error && error.message) || "network"), fetchedAt: Date.now() });
+      throw error;
+    });
+  }).catch(() => {
+    appUpdateState = { status: "error", currentVersion: appUpdateState.currentVersion || BETACHAT_VERSION, latest: null, error: "unavailable" };
+    return appUpdateState;
+  }).then((state) => {
+    appUpdateCheckPromise = null;
+    renderUpdateUi();
+    return state;
+  });
+  return appUpdateCheckPromise;
+}
+function initAppUpdateCheck() {
+  if (appUpdateReady) return;
+  appUpdateReady = true;
+  if (!isNativeApp()) return;
+  const button = el("check-update-btn");
+  if (button) button.addEventListener("click", () => {
+    if (appUpdateState.status === "available" && appUpdateState.latest && appUpdateState.latest.apkUrl) {
+      openAppUpdateDownload();
+      return;
+    }
+    checkForAppUpdate({ force: true });
+  });
+  nativeAppVersionInfo().then((info) => {
+    appUpdateState.currentVersion = info.version || BETACHAT_VERSION;
+    const cached = readUpdateCache();
+    if (cached && cached.ok && cached.latest) applyUpdateRelease(cached.latest, appUpdateState.currentVersion);
+    else renderUpdateUi();
+    setTimeout(() => { checkForAppUpdate({}); }, 1200);
+  });
+}
+function refreshAppUpdateOnResume() {
+  if (!isNativeApp() || !appUpdateReady) return;
+  checkForAppUpdate({});
+}
+initAppUpdateCheck();
+// ---------- end v149: in-app update check ----------
+
 // ---------- chat wallpaper (works on web + native — purely local/device-side) ----------
 const WALLPAPER_THEME_IDS = ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6"];
 
@@ -3775,7 +4025,10 @@ if (isNativeApp() && window.Capacitor.Plugins.App) {
 // Re-lock whenever the app comes back from the background.
 if (isNativeApp() && window.Capacitor.Plugins.App) {
   window.Capacitor.Plugins.App.addListener("appStateChange", (state) => {
-    if (state.isActive) attemptAppUnlock();
+    if (state.isActive) {
+      attemptAppUnlock();
+      refreshAppUpdateOnResume();
+    }
   });
 }
 

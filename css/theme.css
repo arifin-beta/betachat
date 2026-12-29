@@ -202,6 +202,8 @@ html[data-theme] .google-g { width: 18px; height: 18px; flex: 0 0 auto; }
 html[data-theme] #screen-login .auth-divider { color: var(--t-text-3); }
 html[data-theme] #screen-login .auth-divider::before, html[data-theme] #screen-login .auth-divider::after { border-color: var(--t-border); }
 html[data-theme] #screen-login .forgot-password-link a, html[data-theme] .forgot-password-link a { color: var(--t-accent); font-weight: 600; }
+html[data-theme] #screen-login .download-app-link { color: var(--t-text); background: var(--t-surface-2); border-color: var(--t-border); }
+html[data-theme] #screen-login .download-app-link:hover { background: var(--t-surface-3); }
 html[data-theme] #screen-login .error, html[data-theme] .error { color: var(--t-danger); }
 html[data-theme] #screen-login .success, html[data-theme] .success { color: var(--t-accent); }
 html[data-theme] .auth-mobile-brand .logo { width: 44px; height: 44px; }
@@ -695,6 +697,11 @@ html[data-theme="light"] .sidebar-topbar .title::before { color: #fff; }
    (html.native-google, v146) — then Google sign-in uses the native account picker. */
 html.native-app #auth-google-row { display: none !important; }
 html.native-app.native-google #auth-google-row:not(.hidden) { display: block !important; }
+/* v149: APK download links are for the website; inside the app the update row replaces them. */
+html.native-app .download-app-link-row,
+html.native-app .about-download-link { display: none !important; }
+/* The in-app "Check for updates" row only exists in the Android app. */
+html:not(.native-app) .native-only { display: none !important; }
 
 /* "Load earlier messages" (message pagination) */
 .load-older-btn { display: block; margin: 8px auto 12px; padding: 6px 14px; font-size: 13px; border-radius: 999px; }

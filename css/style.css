@@ -204,6 +204,11 @@ html, body {
 .forgot-password-link { text-align: center; margin-top: 4px; font-size: 13px; }
 .forgot-password-link a { display: inline-block; padding: 6px 8px; color: var(--accent, #2fd9a8); text-decoration: none; cursor: pointer; }
 .forgot-password-link a:hover { text-decoration: underline; }
+/* v149: website-only entry that downloads the Android APK */
+.download-app-link-row { margin-top: 14px; }
+.download-app-link { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 14px; border: 1px solid var(--border-solid); border-radius: 12px; color: var(--ivory); background: transparent; font-size: 14px; font-weight: 600; text-decoration: none; transition: background .15s ease, transform .15s ease; }
+.download-app-link:hover { background: var(--surface); text-decoration: none; }
+.download-app-link:active { transform: translateY(1px); }
 
 .page { height: 100vh; height: 100dvh; display: flex; overflow: hidden; }
 
@@ -1061,6 +1066,8 @@ html[data-skin="love"] .msg-actions-toggle:focus-visible { outline: 2px solid va
 #screen-login .auth-divider { color: #91a7a0; margin: 21px 0 14px; }
 #screen-login .auth-divider::before, #screen-login .auth-divider::after { border-color: #e0ebe6; }
 #screen-login .forgot-password-link a { color: #208b72; font-weight: 600; }
+#screen-login .download-app-link { color: #187b66; background: #f4fbf8; border-color: #cfe5dc; }
+#screen-login .download-app-link:hover { background: #e8f6ef; }
 #screen-login .error { color: #cf5d59; }
 #screen-login .success { color: #208b72; }
 /* Keep the two-column hero until there is enough room for it: below 1024px the

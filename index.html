@@ -7,14 +7,14 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=148.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=148.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=149.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=149.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=148.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=148.0.0" />
+<link rel="stylesheet" href="css/style.css?v=149.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=149.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -150,6 +150,11 @@
         <button id="google-username-btn" class="button full">Continue</button>
         <div class="forgot-password-link"><a href="#" id="google-username-cancel-link">Use a different account</a></div>
       </div>
+
+      <!-- v149: web entry that downloads the Android APK (hidden inside the Android app itself) -->
+      <div class="download-app-link-row">
+        <a id="download-android-link" class="download-app-link" href="https://github.com/smarttv4996-dot/betachat/releases/latest/download/app-release.apk" target="_blank" rel="noopener noreferrer" title="Download the BetaChat Android app (APK)"><span aria-hidden="true">⬇️</span><span>Download Android app</span></a>
+      </div>
       </div>
     </div>
   </div>
@@ -188,6 +193,7 @@
       <div id="anniversary-banner" class="anniversary-banner hidden" aria-live="polite"></div>
       <div id="birthday-week" class="birthday-week hidden"></div>
       <div id="install-banner" class="install-banner hidden" aria-live="polite"></div>
+      <div id="update-banner" class="install-banner update-banner hidden" aria-live="polite"></div>
       <div class="chat-list-heading"><span>Recent chats</span><span id="chat-list-count"></span></div>
       <div id="chat-list" class="chat-list" role="tabpanel" aria-labelledby="chat-filter-all" tabindex="0"></div>
       <div id="chat-filter-empty" class="chat-filter-empty hidden"></div>
@@ -381,6 +387,17 @@
           <span class="chat-settings-row-label">Report a problem</span>
           <span class="chat-settings-row-sub">Copy diagnostics</span>
         </button>
+        <!-- v149: native-only update row; web users get the direct APK download link below -->
+        <button id="check-update-btn" class="chat-settings-row native-only" type="button" title="Check for an app update">
+          <span class="chat-settings-row-icon" aria-hidden="true">🔄</span>
+          <span class="chat-settings-row-label">Check for updates</span>
+          <span id="check-update-status" class="chat-settings-row-sub">Tap to check</span>
+        </button>
+        <a class="chat-settings-row about-download-link" href="https://github.com/smarttv4996-dot/betachat/releases/latest/download/app-release.apk" target="_blank" rel="noopener noreferrer" title="Download the BetaChat Android app (APK)">
+          <span class="chat-settings-row-icon" aria-hidden="true">⬇️</span>
+          <span class="chat-settings-row-label">Download Android app</span>
+          <span class="chat-settings-row-arrow" aria-hidden="true">↗</span>
+        </a>
         <a class="chat-settings-row about-github-link" href="https://github.com/smarttv4996-dot/betachat" target="_blank" rel="noopener noreferrer" title="BetaChat source on GitHub">
           <span class="chat-settings-row-icon" aria-hidden="true">☆</span>
           <span class="chat-settings-row-label">Source on GitHub</span>
@@ -1470,16 +1487,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=148.0.0"></script>
-  <script src="js/audit-log.js?v=148.0.0"></script>
-  <script src="js/notify.js?v=148.0.0"></script>
-  <script src="js/sparkline.js?v=148.0.0"></script>
-  <script src="js/birthdays.js?v=148.0.0"></script>
-  <script src="js/anniversaries.js?v=148.0.0"></script>
-  <script src="js/voicenotes.js?v=148.0.0"></script>
-  <script src="js/sanitize.js?v=148.0.0"></script>
-  <script src="js/app.js?v=148.0.0"></script>
-  <script src="js/ui.js?v=148.0.0"></script>
+  <script src="js/permissions.js?v=149.0.0"></script>
+  <script src="js/audit-log.js?v=149.0.0"></script>
+  <script src="js/notify.js?v=149.0.0"></script>
+  <script src="js/sparkline.js?v=149.0.0"></script>
+  <script src="js/birthdays.js?v=149.0.0"></script>
+  <script src="js/anniversaries.js?v=149.0.0"></script>
+  <script src="js/voicenotes.js?v=149.0.0"></script>
+  <script src="js/sanitize.js?v=149.0.0"></script>
+  <script src="js/app.js?v=149.0.0"></script>
+  <script src="js/ui.js?v=149.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>
