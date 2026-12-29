@@ -1155,7 +1155,7 @@ html[data-skin="love"] .msg-bubble.mine.deleted::after { content: none; }
 
 /* Their bubbles get a faint rose edge so the two sides feel related, not mixed. */
 html[data-skin="love"] .msg-bubble.theirs {
-  border-color: color-mix(in srgb, var(--t-accent) 18%, var(--t-border)) !important;
+  border-color: color-mix(in srgb, var(--t-accent) 30%, var(--t-border)) !important;
   box-shadow: 0 2px 10px rgba(140,42,84,.07);
 }
 html[data-theme="dark"][data-skin="love"] .msg-bubble.theirs {
@@ -1356,6 +1356,88 @@ html[data-skin="love"] #avatar-me { animation: love-avatar-breathe 6s ease-in-ou
   html[data-skin="love"] .msg-row.theirs.message-enter .msg-bubble,
   html[data-skin="love"] .chat-meta.typing,
   html[data-skin="love"] #avatar-me { animation: none; }
+}
+
+/* ---- 💗 Love skin polish (v151): the same romantic pass over the parts the original
+   Love skin left generic — sidebar search, filter chips, the empty-state suggestions,
+   sheets/modals and the login card. Everything stays scoped to [data-skin="love"],
+   so turning the skin off restores the app exactly. Colours come from the Love tokens
+   (--t-accent, --love-gold, --party-grad) so light and dark both work; nothing here
+   animates, so reduced motion is respected by construction. ---- */
+
+/* sidebar search: a rose ribbon that warms up while you type in it */
+html[data-theme][data-skin="love"] .chat-search-wrap {
+  background: color-mix(in srgb, var(--t-accent) 5%, var(--t-surface-2));
+  border-color: color-mix(in srgb, var(--love-gold) 26%, var(--t-border));
+  color: var(--t-text-3);
+}
+html[data-theme][data-skin="love"] .chat-search-wrap:focus-within {
+  border-color: var(--t-accent);
+  box-shadow: 0 0 0 3px var(--t-accent-soft);
+}
+html[data-skin="love"] .chat-search-wrap input { color: var(--t-text); }
+html[data-skin="love"] .chat-search-wrap input::placeholder { color: var(--t-text-3); }
+
+/* filter chips: a rose hairline when idle, the party gradient when active */
+html[data-theme][data-skin="love"] .chip {
+  border-color: color-mix(in srgb, var(--t-accent) 22%, var(--t-border));
+  color: var(--t-text-2);
+}
+html[data-theme][data-skin="love"] .chip:hover {
+  border-color: var(--t-accent);
+  color: var(--t-text);
+}
+
+/* empty state: rose suggestion pills and a gold divider line */
+html[data-skin="love"] .empty-suggestions {
+  border-top-color: color-mix(in srgb, var(--love-gold) 30%, var(--t-border));
+}
+html[data-skin="love"] .empty-suggestions button {
+  background: color-mix(in srgb, var(--t-accent) 6%, var(--t-surface));
+  border-color: color-mix(in srgb, var(--t-accent) 24%, var(--t-border));
+  color: var(--t-accent-strong);
+}
+html[data-theme][data-skin="love"] .empty-suggestions button:hover {
+  background: color-mix(in srgb, var(--t-accent) 12%, var(--t-surface));
+  border-color: var(--t-accent);
+}
+
+/* sheets and modals: a rose header wash with a gold hairline under it */
+html[data-theme][data-skin="love"] .modal-header,
+html[data-theme][data-skin="love"] .chat-settings-summary {
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--t-accent) 8%, var(--t-surface)),
+    var(--t-surface-2));
+  border-bottom: 1px solid color-mix(in srgb, var(--love-gold) 24%, var(--t-border));
+}
+html[data-skin="love"] .chat-settings-row:hover {
+  background: color-mix(in srgb, var(--t-accent) 7%, var(--t-surface-2));
+}
+html[data-skin="love"] .chat-settings-list .chat-settings-row .chat-settings-row-icon {
+  background: color-mix(in srgb, var(--t-accent) 10%, var(--t-surface-2));
+  color: var(--t-accent-strong);
+}
+
+/* login card: a locket — gold hairline, rose shadow, warm tab bar and inputs */
+html[data-theme][data-skin="love"] #screen-login .login-box {
+  border-color: color-mix(in srgb, var(--love-gold) 34%, var(--t-border));
+  box-shadow: 0 24px 65px rgba(140, 42, 84, .16);
+}
+html[data-theme][data-skin="love"] #screen-login .modal-tabs {
+  background: color-mix(in srgb, var(--t-accent) 8%, var(--t-surface-2));
+}
+html[data-theme][data-skin="love"] #screen-login .tab-btn.active {
+  background: var(--party-grad);
+  color: var(--t-accent-ink);
+  box-shadow: 0 4px 14px var(--t-accent-glow);
+}
+html[data-theme][data-skin="love"] #screen-login .input {
+  background: color-mix(in srgb, var(--t-accent) 4%, var(--t-surface));
+  border-color: color-mix(in srgb, var(--t-accent) 20%, var(--t-border));
+}
+html[data-theme][data-skin="love"] #screen-login .input:focus {
+  border-color: var(--t-accent);
+  box-shadow: 0 0 0 4px var(--t-accent-soft);
 }
 
 

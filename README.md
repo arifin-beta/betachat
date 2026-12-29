@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v150 · 29 December 2026 |
+| **Source snapshot** | v151 · 29 December 2026 |
 | **Project page** | https://smarttv4996-dot.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=150.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=151.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -126,6 +126,10 @@ together so a new release never reuses an old immutable URL.
   device". The call now uses the static method; `tests/native-google-signin.cjs`
   models the real SDK shape (instance has no `credential`) so the regression cannot
   hide behind a mock again. The website popup flow is unchanged.
+
+### Love skin polish (v151)
+
+- **Love skin polish:** the romantic pass now also covers the sidebar search ribbon, filter chips, empty-state suggestion pills, sheet/modal headers with a gold hairline, and the login card (gold hairline + rose shadow + warm tab bar). Still scoped to `[data-skin="love"]`; no new animations, so reduced motion is respected. Web 151.0.0 / cache `betachat-shell-v151`; Android 151.0.0 / versionCode 13.
 
 ## Run it locally
 

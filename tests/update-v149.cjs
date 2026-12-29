@@ -26,10 +26,10 @@ const APK_URL = "https://github.com/smarttv4996-dot/betachat/releases/latest/dow
 const API_URL = "https://api.github.com/repos/smarttv4996-dot/betachat/releases/latest";
 
 // ---------- 1. static wiring ----------
-assert.equal(pkg.version, "150.0.0", "package version is v150");
-assert.match(app, /const BETACHAT_VERSION = "150\.0\.0";\nconst BETACHAT_RELEASE = "v150";/, "app carries v150 version + release");
-assert.match(read("sw.js"), /const CACHE_NAME = "betachat-shell-v150";/, "service worker cache is v150");
-assert.match(worker, /const ASSET_VERSION = "150\.0\.0";/, "worker asset version is 150.0.0");
+assert.equal(pkg.version, "151.0.0", "package version is v151");
+assert.match(app, /const BETACHAT_VERSION = "151\.0\.0";\nconst BETACHAT_RELEASE = "v151";/, "app carries v150 version + release");
+assert.match(read("sw.js"), /const CACHE_NAME = "betachat-shell-v151";/, "service worker cache is v150");
+assert.match(worker, /const ASSET_VERSION = "151\.0\.0";/, "worker asset version is 150.0.0");
 
 const authStart = html.indexOf('<div id="screen-login"');
 const authEnd = html.indexOf('<div id="screen-app"');
@@ -72,13 +72,13 @@ assert.equal(/api\.github\.com/.test(worker), false, "the website CSP never need
 const nativeDir = path.join(root, "..", "betachat-app-native");
 if (fs.existsSync(path.join(nativeDir, "android", "app", "build.gradle"))) {
   const gradle = fs.readFileSync(path.join(nativeDir, "android", "app", "build.gradle"), "utf8");
-  assert.match(gradle, /versionCode 12\b/, "Android versionCode bumped to 12");
-  assert.match(gradle, /versionName "150\.0\.0"/, "Android versionName bumped to 150.0.0");
+  assert.match(gradle, /versionCode 13\b/, "Android versionCode bumped to 13");
+  assert.match(gradle, /versionName "151\.0\.0"/, "Android versionName bumped to 151.0.0");
   const nativePkg = JSON.parse(fs.readFileSync(path.join(nativeDir, "package.json"), "utf8"));
-  assert.equal(nativePkg.version, "150.0.0", "native app package version is 150.0.0");
+  assert.equal(nativePkg.version, "151.0.0", "native app package version is 151.0.0");
   const release = fs.readFileSync(path.join(nativeDir, "release.mjs"), "utf8");
-  assert.match(release, /const expectedVersionCode = "12";/, "release gate expects versionCode 12");
-  assert.match(release, /const expectedBadgingCode = "12";/, "APK badging gate expects versionCode 12");
+  assert.match(release, /const expectedVersionCode = "13";/, "release gate expects versionCode 13");
+  assert.match(release, /const expectedBadgingCode = "13";/, "APK badging gate expects versionCode 13");
   assert.match(release, /"touch-targets", "update-v149"/, "update-v149 is registered in the release gate");
 }
 
