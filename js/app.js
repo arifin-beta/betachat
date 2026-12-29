@@ -2,6 +2,104 @@ function safeStorageGet(key) {
   try { return localStorage.getItem(key); } catch (_) { return null; }
 }
 
+// ---------- v148: release version + on-demand loading for heavy assets ----------
+// QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
+// by a small slice of sessions, so they are fetched the first time they are used
+// instead of blocking the first paint for everyone.
+const BETACHAT_VERSION = "148.0.0";
+const BETACHAT_RELEASE = "v148";
+const lazyAssetCache = new Map();
+function loadScriptOnce(src, testReady) {
+  if (testReady && testReady()) return Promise.resolve(true);
+  if (lazyAssetCache.has(src)) return lazyAssetCache.get(src);
+  const p = new Promise((resolve) => {
+    try {
+      const s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve(true);
+      s.onerror = () => { lazyAssetCache.delete(src); if (s.parentNode) s.parentNode.removeChild(s); resolve(false); };
+      document.head.appendChild(s);
+    } catch (_) { resolve(false); }
+  });
+  lazyAssetCache.set(src, p);
+  return p;
+}
+function loadStyleOnce(href, testReady) {
+  if (testReady && testReady()) return Promise.resolve(true);
+  if (lazyAssetCache.has(href)) return lazyAssetCache.get(href);
+  const p = new Promise((resolve) => {
+    try {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      link.onload = () => resolve(true);
+      link.onerror = () => { lazyAssetCache.delete(href); if (link.parentNode) link.parentNode.removeChild(link); resolve(false); };
+      document.head.appendChild(link);
+    } catch (_) { resolve(false); }
+  });
+  lazyAssetCache.set(href, p);
+  return p;
+}
+let ownerUiPromise = null;
+function ensureOwnerUi() {
+  if (window.__betachatOwnerUiReady) return Promise.resolve(true);
+  if (!ownerUiPromise) {
+    loadStyleOnce("css/owner-dashboard.css?v=" + BETACHAT_VERSION);
+    ownerUiPromise = loadScriptOnce("js/owner-ui.js?v=" + BETACHAT_VERSION, () => !!window.__betachatOwnerUiReady)
+      .then((ok) => {
+        const ready = !!(ok && window.__betachatOwnerUiReady);
+        if (!ready) ownerUiPromise = null;
+        return ready;
+      });
+  }
+  return ownerUiPromise;
+}
+function ensureAdminUi() {
+  if (window.BetaAdminDash) return Promise.resolve(true);
+  return loadScriptOnce("js/admin-ui.js?v=" + BETACHAT_VERSION, () => !!window.BetaAdminDash);
+}
+function ensureQrLib() {
+  if (typeof qrcode !== "undefined") return Promise.resolve(true);
+  return loadScriptOnce("js/qrcode-lib.js?v=" + BETACHAT_VERSION, () => typeof qrcode !== "undefined");
+}
+
+// ---------- v148: in-app diagnostics (Report a problem) ----------
+// A small ring buffer of technical errors only — never message text, chat codes
+// or usernames — so a user can copy a useful bug report without any new backend.
+const DIAG_ERROR_LIMIT = 8;
+const diagErrors = [];
+function diagRecordError(kind, message, source, line) {
+  try {
+    const stamp = new Date().toTimeString().slice(0, 8);
+    const clean = (v) => String(v == null ? "" : v)
+      .replace(/([?&](?:join|profile|code|token|key|idToken|auth|q)=)[^\s&#]*/gi, "$1…")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 180);
+    const where = source ? " (" + clean(source).replace(/^https?:\/\/[^/]+/i, "") + (line ? ":" + line : "") + ")" : "";
+    diagErrors.push(stamp + " " + kind + ": " + (clean(message) || "(no message)") + where);
+    if (diagErrors.length > DIAG_ERROR_LIMIT) diagErrors.shift();
+  } catch (_) { /* diagnostics must never break the app */ }
+}
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("error", (ev) => {
+    if (ev && ev.message) diagRecordError("error", ev.message, ev.filename || "", ev.lineno || 0);
+  });
+  window.addEventListener("unhandledrejection", (ev) => {
+    const r = ev && ev.reason;
+    diagRecordError("promise", (r && (r.message || r)) || "Unhandled rejection", "", 0);
+  });
+  if (typeof console !== "undefined" && typeof console.error === "function") {
+    const origConsoleError = console.error.bind(console);
+    console.error = function (...args) {
+      const msg = args.map((a) => (a && a.message) || (typeof a === "string" ? a : "")).filter(Boolean).join(" ");
+      if (msg) diagRecordError("console", msg, "", 0);
+      return origConsoleError(...args);
+    };
+  }
+}
+
 // ---------- theme (applied immediately, before anything else renders) ----------
 (function () {
   // Dark is the default look; light mode is remembered when the user picks it.
@@ -243,7 +341,10 @@ const CLOUD_VARIANTS = {
   avatar: "c_fill,w_256,h_256,g_face,q_auto,f_auto",
   chat: "c_limit,w_900,h_900,q_auto,f_auto",
   preview: "c_limit,w_480,h_480,q_auto,f_auto",
-  story: "c_limit,w_1080,h_1440,q_auto,f_auto"
+  story: "c_limit,w_1080,h_1440,q_auto,f_auto",
+  // v148 (BUG-020): the lightbox opens on the already-downloaded chat preview
+  // and swaps in this 1600px version instead of the multi-megabyte original.
+  full: "c_limit,w_1600,h_1600,q_auto,f_auto"
 };
 // Cloudinary upload presets (Cloudinary → Settings → Upload presets). Each preset pins the
 // folder/tags and (for image kinds) the allowed formats. SIZE LIMITS — be precise:
@@ -2307,7 +2408,29 @@ function closeManageUsers() {
 manageUsersCloseBtn.addEventListener("click", closeManageUsers);
 manageUsersCloseTopBtn.addEventListener("click", closeManageUsers);
 function closeOwnerDashboard() { ownerDashboardBackdrop.classList.add("hidden"); }
-ownerDashboardBtn.addEventListener("click", () => { if (!isOwner()) return; loadOwnerMetrics(); loadOwnerSpark(); loadOwnerDiagnostics(); loadAuditLog(); loadBirthdayAdmin(); loadFestiveAdmin(); loadLoveAdmin(); loadMediaAdmin(); loadStoryCleanupAdmin(); loadAiBotAdmin(); loadBotPersonaAdmin(); renderAnnouncementAdmin(); loadScheduledBroadcasts(); refreshScheduleMin(); startScheduledBroadcastPoll(); loadManualReview(); loadDeletionRequests(); sweepDeletionRequests(); ownerDashboardBackdrop.classList.remove("hidden"); });
+// v148: js/owner-ui.js (tabs, phone layout, roster) and its CSS load on first open.
+// Showing the sheet only after the presenter is ready means its MutationObserver
+// is already watching, so the remembered tab is activated with no flash.
+ownerDashboardBtn.addEventListener("click", () => {
+  if (!isOwner()) return;
+  loadOwnerMetrics(); loadOwnerSpark(); loadOwnerDiagnostics(); loadAuditLog(); loadBirthdayAdmin(); loadFestiveAdmin(); loadLoveAdmin(); loadMediaAdmin(); loadStoryCleanupAdmin(); loadAiBotAdmin(); loadBotPersonaAdmin(); renderAnnouncementAdmin(); loadScheduledBroadcasts(); refreshScheduleMin(); startScheduledBroadcastPoll(); loadManualReview(); loadDeletionRequests(); sweepDeletionRequests();
+  if (window.__betachatOwnerUiReady) { ownerDashboardBackdrop.classList.remove("hidden"); return; }
+  ensureOwnerUi().then(() => ownerDashboardBackdrop.classList.remove("hidden"));
+});
+// v148: js/admin-ui.js is loaded on demand; its own opener listener is attached
+// when the script arrives, then this click is replayed once to open the sheet.
+let adminUiLoading = false;
+if (adminDashboardBtn) {
+  adminDashboardBtn.addEventListener("click", () => {
+    if (window.BetaAdminDash || adminUiLoading) return;
+    adminUiLoading = true;
+    ensureAdminUi().then(() => {
+      adminUiLoading = false;
+      if (!window.BetaAdminDash) { showToast("Admin tools couldn't load. Check your connection and try again.", "error"); return; }
+      adminDashboardBtn.click();
+    });
+  });
+}
 // ---------- v106: owner dashboard — group deletion requests ----------
 const ownerDelreqListEl = el("owner-delreq-list");
 const ownerDelreqStatusEl = el("owner-delreq-status");
@@ -3220,7 +3343,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v147 (" + (d.swNamespace || "betachat-shell-v147") + ")");
+    diagSet("owner-diag-version", "v148 (" + (d.swNamespace || "betachat-shell-v148") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -8542,6 +8665,43 @@ sidebarMenuCloseBtn.addEventListener("click", () => sidebarMenuBackdrop.classLis
 sidebarMenuBackdrop.addEventListener("click", (e) => {
   if (e.target === sidebarMenuBackdrop) sidebarMenuBackdrop.classList.add("hidden");
 });
+// v148: "Report a problem" copies technical diagnostics (no messages or personal
+// content) so a user can paste them into the Bot chat or a support email.
+function buildDiagnosticsReport() {
+  const safe = (fn, fallback) => { try { return fn(); } catch (_) { return fallback; } };
+  const nav = (typeof navigator !== "undefined" && navigator) || {};
+  const ua = String(nav.userAgent || "unknown");
+  const platform = String(nav.platform || safe(() => nav.userAgentData.platform, "") || "unknown");
+  const standalone = safe(() => (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || nav.standalone === true, false);
+  const screenInfo = safe(() => (window.screen ? window.screen.width + "×" + window.screen.height + " @" + (window.devicePixelRatio || 1) + "x" : ""), "");
+  const sw = safe(() => (nav.serviceWorker && nav.serviceWorker.controller ? "active" : "not active"), "unknown");
+  const signedIn = safe(() => !!(screenApp && !screenApp.classList.contains("hidden")), false);
+  // Deliberately coarse: never include the active chat code, usernames or message text.
+  const view = signedIn ? (activeChatCode ? "chat open" : "chat list") : "sign-in screen";
+  const lines = [
+    "BetaChat diagnostics",
+    "Version: " + BETACHAT_RELEASE + " (web " + BETACHAT_VERSION + ")",
+    "Shell cache: betachat-shell-" + BETACHAT_RELEASE + " · service worker " + sw,
+    "Device: " + ua,
+    "Platform: " + platform + (screenInfo ? " · " + screenInfo : "") + (standalone ? " · installed app" : " · browser"),
+    "Language: " + String(nav.language || "unknown") + " · " + (nav.onLine === false ? "offline" : "online"),
+    "Screen: " + view,
+    "Recent errors (" + diagErrors.length + "):"
+  ];
+  const recent = diagErrors.slice(-5);
+  if (!recent.length) lines.push("- none recorded this session");
+  else recent.forEach((entry) => lines.push("- " + entry));
+  return lines.join("\n");
+}
+function reportProblem() {
+  const text = buildDiagnosticsReport();
+  const done = () => showToast("Diagnostics copied — paste them in the Bot chat or email betachat@agentmail.to", "success");
+  const fallback = () => appPrompt("Report a problem", "Copy these diagnostics and send them to the Bot chat or betachat@agentmail.to. They contain no messages or personal content.", { value: text, select: true, okLabel: "Done" });
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+  else fallback();
+}
+const reportProblemBtn = el("report-problem-btn");
+if (reportProblemBtn) reportProblemBtn.addEventListener("click", reportProblem);
 // Each row hands off to its own existing action/modal — close this menu
 // first so we don't end up with two panels stacked on screen.
 [editProfileBtn, friendsBtn, manageUsersBtn, ownerDashboardBtn, adminDashboardBtn, reportsBtn, botRequestsBtn, themeToggleBtn, notifyToggleBtn, logoutBtn].filter(Boolean).forEach((btn) => {
@@ -8673,8 +8833,14 @@ function openQrModal(title, link) {
   qrModalTitle.textContent = title;
   qrLinkText.textContent = link;
   qrCopyBtn.dataset.link = link;
-  renderQrSvg(qrCodeBox, link);
+  qrCodeBox.textContent = "Generating QR…";
   qrBackdrop.classList.remove("hidden");
+  // v148: the 55 KB QR library is fetched on first use, so opening the modal
+  // stays instant and the code paints as soon as the library arrives.
+  ensureQrLib().then((ok) => {
+    if (!ok) { qrCodeBox.textContent = "Couldn't load the QR generator. You can still copy the link below."; return; }
+    renderQrSvg(qrCodeBox, link);
+  });
 }
 function closeQrModal() { qrBackdrop.classList.add("hidden"); }
 qrCloseBtn.addEventListener("click", closeQrModal);
@@ -9837,8 +10003,9 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
       bubbleInner = pollBubbleHtml(m);
     } else if (m.image) {
       const imgSrc = safeImageSrc(m.image, "chat");
-      const imgFull = safeImageSrc(m.image);
-      bubbleInner = (imgSrc ? `<img src="${imgSrc}" data-full="${imgFull}" class="msg-image" alt="" loading="lazy" decoding="async" draggable="false" />` : `<div>🖼️ Image unavailable</div>`) +
+      const imgFull = safeImageSrc(m.image, "full");
+      const imgOriginal = safeImageSrc(m.image);
+      bubbleInner = (imgSrc ? `<img src="${imgSrc}" data-full="${imgFull}" data-original="${imgOriginal}" class="msg-image" alt="" loading="lazy" decoding="async" draggable="false" />` : `<div>🖼️ Image unavailable</div>`) +
         (m.text ? `<div class="msg-caption">${escapeHtml(m.text)}</div>` : "");
     } else if (m.audio) {
       bubbleInner = (window.BetaVoice ? BetaVoice.audioHtml(m) : '<div class="msg-audio-broken">🎤 Voice message</div>') +
@@ -10575,7 +10742,9 @@ function startEditMessage(msgId) {
 messagesEl.addEventListener("click", (e) => {
   const imgEl = e.target.closest(".msg-image");
   if (imgEl) {
-    openLightbox(imgEl.dataset.full || imgEl.src);
+    // v148 (BUG-020): open on the already-cached chat preview, then swap in the
+    // 1600px cloud variant; "Open original" still reaches the full upload.
+    openLightbox(imgEl.currentSrc || imgEl.src, imgEl.dataset.full || imgEl.src, imgEl.dataset.original || "");
     return;
   }
   const cloudFileEl = e.target.closest(".msg-file[data-cloud]");
@@ -10750,18 +10919,64 @@ messagesEl.addEventListener("pointerup", (e) => {
 messagesEl.addEventListener("pointercancel", clearReplySwipe);
 messagesEl.addEventListener("lostpointercapture", clearReplySwipe);
 
-// full-screen photo preview
-function openLightbox(src) {
-  if (!src) return;
+// full-screen photo preview (v148 / BUG-020: cached preview first, spinner, then full)
+function openLightbox(src, fullSrc, originalSrc) {
+  const preview = src || fullSrc || "";
+  if (!preview) return;
+  const full = fullSrc && fullSrc !== preview ? fullSrc : "";
   const backdrop = document.createElement("div");
   backdrop.className = "lightbox-backdrop";
+  const stage = document.createElement("div");
+  stage.className = "lightbox-stage";
+  const spinner = document.createElement("div");
+  spinner.className = "lightbox-spinner";
+  spinner.setAttribute("role", "status");
+  spinner.setAttribute("aria-label", "Loading full-size photo");
   const img = document.createElement("img");
-  img.src = src;
+  img.src = preview;
   img.alt = "";
-  backdrop.appendChild(img);
+  img.decoding = "async";
+  stage.appendChild(spinner);
+  stage.appendChild(img);
+  backdrop.appendChild(stage);
+  let finished = false;
+  let slowTimer = null;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+    spinner.remove();
+    stage.classList.add("is-loaded");
+  };
+  if (full) {
+    // The preview is already on screen; fetch the sharper 1600px cloud variant in
+    // the background (never the huge original) and swap when it is ready. Any
+    // error or a very slow network simply leaves the preview on screen.
+    const loader = new Image();
+    loader.decoding = "async";
+    loader.onload = () => { if (!finished) { img.src = full; finish(); } };
+    loader.onerror = finish;
+    loader.src = full;
+    slowTimer = setTimeout(finish, 15000);
+  } else {
+    img.onload = finish;
+    img.onerror = finish;
+    if (img.complete) finish();
+  }
+  if (originalSrc && originalSrc !== preview && originalSrc !== full) {
+    const link = document.createElement("a");
+    link.className = "lightbox-original";
+    link.href = originalSrc;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Open original";
+    link.addEventListener("click", (ev) => ev.stopPropagation());
+    backdrop.appendChild(link);
+  }
   // One close path for both the click and the Escape key: closing by click also
   // unhooks the document listener instead of leaving it behind on every preview.
   const close = () => {
+    if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
     backdrop.remove();
     document.removeEventListener("keydown", onEsc);
   };

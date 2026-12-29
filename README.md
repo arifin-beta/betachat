@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-debug.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v147 · 27 December 2026 |
+| **Source snapshot** | v148 · 29 December 2026 |
 | **Project page** | https://smarttv4996-dot.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,11 +82,25 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=147.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=148.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
 together so a new release never reuses an old immutable URL.
+
+### Speed & safety (v148)
+
+- **On-demand heavy assets:** QR generator, owner dashboard presenter/CSS and the admin
+  dashboard are loaded the first time they are opened, not on every page load. They stay
+  in the service worker's runtime cache after first use.
+- **Faster photo preview:** the lightbox opens on the already-downloaded chat thumbnail with
+  a spinner, then swaps to a 1600px Cloudinary variant (an "Open original" link keeps the
+  full upload one tap away).
+- **Security headers:** the worker enforces a Content-Security-Policy allowlist plus HSTS,
+  `nosniff`, `Referrer-Policy` and `Permissions-Policy` on every response, keeping
+  `X-Frame-Options: DENY`.
+- **In-app diagnostics:** Settings → About → **Report a problem** copies version, device,
+  screen and recent technical errors (no message text, usernames or chat codes).
 
 ## Run it locally
 

@@ -67,7 +67,7 @@ function makeDocumentStub() {
 }
 
 // --- 1. photo lightbox: click-close and Escape-close both unhook Escape ---
-const lightboxSource = extract("function openLightbox(src) {", "\n// ---------- add member / leave ----------");
+const lightboxSource = extract("function openLightbox(src, fullSrc, originalSrc) {", "\n// ---------- add member / leave ----------");
 
 function openLightboxInStub() {
   const document = makeDocumentStub();

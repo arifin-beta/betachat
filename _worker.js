@@ -40,8 +40,40 @@ const MAX_BODY_BYTES = 1024 * 1024;
 const BOT_AI_MAX_BODY_BYTES = 4 * 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 55000;
 
+// v148: enforced Content-Security-Policy + baseline browser security headers.
+// script-src: self-hosted scripts + Firebase's gstatic CDN, Google sign-in and
+// App Check reCAPTCHA. style-src needs 'unsafe-inline' because the app sets
+// element styles from JS; img-src allows https because link previews may show a
+// picture from any public site. Everything else is allowlisted explicitly.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' https://www.gstatic.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://apis.google.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https://res.cloudinary.com",
+  "connect-src 'self' https://*.googleapis.com https://*.google.com https://*.gstatic.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://api.cloudinary.com https://res.cloudinary.com",
+  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://www.gstatic.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+  "form-action 'self'"
+].join("; ");
+
+const SECURITY_HEADERS = {
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "accelerometer=(), camera=(self), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), payment=(), usb=()",
+  "content-security-policy": CONTENT_SECURITY_POLICY
+};
+
 function json(status, data, extra) {
   const headers = new Headers({
+    ...SECURITY_HEADERS,
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store"
   });
@@ -49,7 +81,7 @@ function json(status, data, extra) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
-const ASSET_VERSION = "147.0.0";
+const ASSET_VERSION = "148.0.0";
 const VERSIONED_ASSET_RE = /^\/(?:css|js|icons)\/[A-Za-z0-9._\/-]+\.(?:css|js|png|svg|ico|webp|jpg|jpeg)$/i;
 const VERSIONED_ROOT_ASSET_RE = /^\/apple-touch-icon\.png$/i;
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable, s-maxage=31536000";
@@ -73,11 +105,7 @@ function staticCacheControl(pathname, searchParams, method, status, contentType)
 function withStaticHeaders(response, request) {
   const url = new URL(request.url);
   const headers = new Headers(response.headers);
-  headers.set("x-frame-options", "DENY");
-  headers.set(
-    "content-security-policy-report-only",
-    "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
-  );
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
   headers.set("cache-control", staticCacheControl(url.pathname, url.searchParams, request.method, response.status, response.headers.get("content-type")));
   return new Response(response.body, {
     status: response.status,

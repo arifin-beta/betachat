@@ -540,7 +540,21 @@ html[data-skin="love"] .msg-actions-toggle:focus-visible { outline: 2px solid va
   display: flex; align-items: center; justify-content: center; padding: 24px;
   cursor: zoom-out;
 }
-.lightbox-backdrop img { max-width: 100%; max-height: 100%; border-radius: 8px; object-fit: contain; }
+.lightbox-stage { position: relative; display: flex; align-items: center; justify-content: center; max-width: 100%; max-height: 100%; }
+.lightbox-backdrop img { display: block; max-width: 100%; max-height: 100%; border-radius: 8px; object-fit: contain; }
+.lightbox-spinner {
+  position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  border-radius: 50%; border: 3px solid rgba(255,255,255,0.25); border-top-color: #fff;
+  animation: lightbox-spin 0.8s linear infinite; pointer-events: none;
+}
+@keyframes lightbox-spin { to { transform: rotate(360deg); } }
+.lightbox-original {
+  position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,0.6); color: #fff;
+  font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.lightbox-original:hover { background: rgba(0,0,0,0.8); }
+@media (prefers-reduced-motion: reduce) { .lightbox-spinner { animation-duration: 2.4s; } }
 
 .msg-file {
   display: flex; align-items: center; gap: 10px; padding: 8px 10px;

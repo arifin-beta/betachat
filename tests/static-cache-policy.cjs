@@ -85,7 +85,18 @@ for (const icon of manifest.icons) assertVersionedRef(icon.src, "manifest.json")
     assert.equal(response.headers.get("etag"), '"asset-etag"', `${asset} preserves ETag`);
     assert.equal(response.headers.get("x-asset-header"), "preserved", `${asset} preserves asset headers`);
     assert.equal(response.headers.get("x-frame-options"), "DENY", `${asset} keeps security headers`);
-    assert.match(response.headers.get("content-security-policy-report-only") || "", /frame-ancestors 'none'/);
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff", `${asset} sends nosniff`);
+    assert.match(response.headers.get("strict-transport-security") || "", /^max-age=\d+/, `${asset} sends HSTS`);
+    assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin", `${asset} sends Referrer-Policy`);
+    assert.match(response.headers.get("permissions-policy") || "", /microphone=\(self\)/, `${asset} sends Permissions-Policy`);
+    const csp = response.headers.get("content-security-policy") || "";
+    assert.match(csp, /default-src 'self'/, `${asset} enforces CSP`);
+    assert.match(csp, /frame-ancestors 'none'/, `${asset} CSP blocks framing`);
+    assert.match(csp, /object-src 'none'/, `${asset} CSP blocks plugins`);
+    assert.match(csp, /script-src 'self' https:\/\/www\.gstatic\.com/, `${asset} CSP allows scripts from self + Firebase CDN only`);
+    assert.match(csp, /connect-src [^;]*https:\/\/\*\.firebaseio\.com wss:\/\/\*\.firebaseio\.com/, `${asset} CSP allows Firebase realtime`);
+    assert.ok(!/unsafe-eval/.test(csp), `${asset} CSP forbids eval`);
+    assert.equal(response.headers.get("content-security-policy-report-only"), null, `${asset} CSP is enforced, not report-only`);
     assert.equal(await response.text(), `asset:${new URL(asset, "https://betachat.pages.dev").pathname}`);
   }
 
@@ -122,6 +133,8 @@ for (const icon of manifest.icons) assertVersionedRef(icon.src, "manifest.json")
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get("cache-control"), "no-store", "missing asset is not cached");
   assert.equal(missing.headers.get("x-frame-options"), "DENY", "errors keep security headers");
+  assert.match(missing.headers.get("content-security-policy") || "", /default-src 'self'/, "errors keep enforced CSP");
+  assert.equal(missing.headers.get("x-content-type-options"), "nosniff", "errors keep nosniff");
 
   const htmlFallback = await request(`/js/not-a-real-file.js?v=${version}`, "GET", 200, makeEnv(200, "text/html; charset=utf-8"));
   assert.equal(htmlFallback.status, 200, "SPA shell fallback status stays intact");
@@ -130,6 +143,8 @@ for (const icon of manifest.icons) assertVersionedRef(icon.src, "manifest.json")
 
   const api = await worker.fetch(new Request("https://betachat.pages.dev/api/owner-tools", { method: "GET" }), {});
   assert.equal(api.headers.get("cache-control"), "no-store", "API responses are never CDN-cached");
+  assert.equal(api.headers.get("x-content-type-options"), "nosniff", "API responses carry security headers");
+  assert.match(api.headers.get("strict-transport-security") || "", /^max-age=\d+/, "API responses carry HSTS");
 
   console.log(`PASS: ${html.match(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g).length} local HTML refs / ${shell[1].match(/"[^"]+"/g).length} shell URLs and worker cache policies verified for v${version}`);
 })().catch((err) => {

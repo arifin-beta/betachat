@@ -18,6 +18,8 @@
 // on tab switches is lost. Nothing here is required for the dashboard to work.
 (function () {
   "use strict";
+  // v148: app.js loads this file on demand; the flag tells it the presenter is ready.
+  window.__betachatOwnerUiReady = true;
 
   var backdrop = document.getElementById("modal-owner-dashboard-backdrop");
   var root = document.getElementById("owner-dashboard");
