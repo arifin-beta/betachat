@@ -19,9 +19,13 @@ assert(start >= 0 && end > start, "native Google sign-in helpers exist in js/app
 const source = app.slice(start, end);
 
 function makeHarness({ native, plugin } = {}) {
-  const calls = { popup: 0, credential: 0, credentialArg: null, nativeOptions: [], begin: 0, finish: 0 };
-  const providerInstance = { credential(token) { return { provider: "google.com", idToken: token }; } };
+  const calls = { popup: 0, credential: 0, staticCredential: 0, credentialArg: null, nativeOptions: [], begin: 0, finish: 0 };
+  // Real firebase-auth-compat 10.12.2: a GoogleAuthProvider instance has NO
+  // credential() method; credential() exists only as a STATIC on the class.
+  // (A previous harness mocked an instance method and hid the real regression.)
+  const providerInstance = { providerId: "google.com" };
   function GoogleAuthProvider() { return providerInstance; }
+  GoogleAuthProvider.credential = (token) => { calls.staticCredential++; return { provider: "google.com", idToken: token }; };
   const auth = {
     signInWithPopup() { calls.popup++; return Promise.resolve({ user: { uid: "web-user" } }); },
     signInWithCredential(cred) { calls.credential++; calls.credentialArg = cred; return Promise.resolve({ user: { uid: "native-user" } }); },
@@ -87,6 +91,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
     assert.equal(calls.nativeOptions[0].skipNativeAuth, true, "native call skips native Firebase auth so the JS SDK owns the session");
     assert.equal(harness.calls.popup, 0, "native Google sign-in never opens the blocked popup");
     assert.equal(harness.calls.credential, 1, "native ID token is exchanged through firebase.auth().signInWithCredential");
+    assert.equal(harness.calls.staticCredential, 1, "ID token is wrapped with the STATIC GoogleAuthProvider.credential()");
     assert.equal(harness.calls.credentialArg.provider, "google.com", "JS SDK receives the Google credential built from the ID token");
     assert.equal(harness.calls.credentialArg.idToken, "id-token-123", "JS SDK receives the native ID token");
     assert.equal(harness.calls.finish, 1, "native Google sign-in releases controls after settling");
@@ -125,6 +130,16 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
     assert.equal(harness.context.nativeGoogleAuthPlugin(), null, "native platform without the plugin reports no native Google auth");
   }
 
+  assert.match(
+    source,
+    /firebase\.auth\(\)\.signInWithCredential\(firebase\.auth\.GoogleAuthProvider\.credential\(idToken\)\)/,
+    "native Google sign-in wraps the ID token with the static GoogleAuthProvider.credential()"
+  );
+  assert.doesNotMatch(
+    source,
+    /provider\.credential\(/,
+    "never calls a nonexistent provider.credential() instance method"
+  );
   assert.match(
     app,
     /if \(isNativeApp\(\)\) \{\s*document\.documentElement\.classList\.add\("native-app"\);\s*if \(nativeGoogleAuthPlugin\(\)\) document\.documentElement\.classList\.add\("native-google"\);\s*\}/,
