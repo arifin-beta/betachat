@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "151.0.0";
-const BETACHAT_RELEASE = "v151";
+const BETACHAT_VERSION = "152.0.0";
+const BETACHAT_RELEASE = "v152";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -119,7 +119,7 @@ if (typeof window !== "undefined" && window.addEventListener) {
     // Birthday theme, just no personal auto-trigger-by-date. Either the owner forced
     // one on for this person (remembered as the actual skin name), or they picked one
     // themselves last time.
-    const FESTIVE_NAMES0 = ["eid", "eid-adha", "pohela-falgun", "language-day", "independence-day", "pohela-boishakh", "victory-day", "winter", "love", "neon", "glass", "midnight"];
+    const FESTIVE_NAMES0 = ["eid", "eid-adha", "pohela-falgun", "language-day", "independence-day", "pohela-boishakh", "victory-day", "winter", "love", "neon", "glass", "midnight", "newyear"];
     const forced0 = safeStorageGet("betachat-festive-skin-owner");
     const mine0 = safeStorageGet("betachat-festive-skin");
     // 💗 Love may only paint this early when an OWNER put it there — the forced slot is
@@ -3345,7 +3345,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v151 (" + (d.swNamespace || "betachat-shell-v151") + ")");
+    diagSet("owner-diag-version", "v152 (" + (d.swNamespace || "betachat-shell-v152") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -4517,6 +4517,8 @@ const FESTIVE_SKINS = {
   neon: { emoji: "⚡", name: "Neon" },
   glass: { emoji: "🫧", name: "Glass" },
   midnight: { emoji: "🌌", name: "Midnight" },
+  // v152: New Year's Eve countdown skin — warm champagne light + navy-and-gold night.
+  newyear: { emoji: "🎆", name: "Happy New Year" },
 };
 // Ekushey (21 February) is observed quietly, so its skin gets the theme without the
 // confetti shower. Remove a name from this list to let that skin celebrate like the

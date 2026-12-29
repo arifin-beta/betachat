@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v151 · 29 December 2026 |
+| **Source snapshot** | v152 · 30 December 2026 |
 | **Project page** | https://smarttv4996-dot.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=151.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=152.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -130,6 +130,10 @@ together so a new release never reuses an old immutable URL.
 ### Love skin polish (v151)
 
 - **Love skin polish:** the romantic pass now also covers the sidebar search ribbon, filter chips, empty-state suggestion pills, sheet/modal headers with a gold hairline, and the login card (gold hairline + rose shadow + warm tab bar). Still scoped to `[data-skin="love"]`; no new animations, so reduced motion is respected. Web 151.0.0 / cache `betachat-shell-v151`; Android 151.0.0 / versionCode 13.
+
+### Happy New Year skin (v152)
+
+- **New Year skin:** a new festive skin, user-pickable from Settings and owner-forceable from the dashboard (everyone / selected users / off). Light is champagne cream & gold (`--t-accent #a3720d`, crimson bubbles); dark is New Year's-Eve navy & gold (`--t-accent #f2c14e`), with a party gradient/stripe and confetti in gold, crimson and white. Confetti fires on activation (`newyear` is not in `QUIET_SKINS`); brand suffix ` 🎆`, icons `🎆`/`🥂`. Web 152.0.0 / cache `betachat-shell-v152`; Android 152.0.0 / versionCode 14.
 
 ## Run it locally
 

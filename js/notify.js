@@ -97,7 +97,8 @@
     winter:               [[622.25, 0.000], [932.33, 0.085]],
     neon:                 [[987.77, 0.000], [1318.51, 0.050]],
     glass:                [[587.33, 0.000], [711.00, 0.055]],
-    midnight:             [[493.88, 0.000], [987.77, 0.100]]
+    midnight:             [[493.88, 0.000], [987.77, 0.100]],
+    newyear:              [[659.25, 0.000], [987.77, 0.080]]
   };
 
   // Which theme's send-sound to play: the active skin if one is on, else the base
