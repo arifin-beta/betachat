@@ -75,12 +75,19 @@
     var safe = raw.replace(/[<>"']/g, "");               // never let a URL break out of the attribute
     var ok = /^data:audio\/[^,]+;base64,/i.test(safe) || /^https:\/\/[^"'\s]+$/i.test(safe);
     if (!ok) return '<div class="msg-audio-broken">🎤 Voice message unavailable</div>';
-    return '<button type="button" class="msg-audio" data-audio-src="' + safe + '" data-audio-ms="' + (Number(m.audioMs) || 0) + '" ' +
+    // v160: waveform + seek bar + playback-speed button (1x / 1.5x / 2x).
+    return '<div class="msg-audio-wrap">' +
+      '<button type="button" class="msg-audio" data-audio-src="' + safe + '" data-audio-ms="' + (Number(m.audioMs) || 0) + '" ' +
       'aria-label="Play voice message">' +
       '<span class="msg-audio-play" aria-hidden="true">▶</span>' +
-      '<span class="msg-audio-track"><span class="msg-audio-fill"></span></span>' +
+      '<span class="msg-audio-track" role="slider" aria-label="Voice message progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
+        '<span class="msg-audio-wave" aria-hidden="true"></span>' +
+        '<span class="msg-audio-fill"><span class="msg-audio-thumb" aria-hidden="true"></span></span>' +
+      "</span>" +
       '<span class="msg-audio-time">' + formatDuration(m.audioMs) + "</span>" +
-    "</button>";
+      "</button>" +
+      '<button type="button" class="msg-audio-speed" data-audio-speed="1" aria-label="Playback speed 1x" title="Playback speed">1x</button>' +
+      "</div>";
   }
 
   window.BetaVoice = {

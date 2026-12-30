@@ -23,8 +23,8 @@ function between(source, startText, endText, label) {
 
 const actionsSource = between(app, "function closeMessageActions(row, restoreFocus) {", "function patchMessageRow(row, spec) {", "message actions helpers");
 const reactionsSource = between(app, "// ---------- reactions ----------", "function toggleReaction(msgId, emoji) {", "reaction picker");
-const longPressSource = between(app, "// ---------- v159: WhatsApp-style tap-and-hold message menu ----------", "// A right swipe on message content", "long-press menu");
-const outsideSource = between(app, "// Outside click and Escape close the single open action disclosure.", "// ---------- v159: WhatsApp-style tap-and-hold message menu ----------", "outside click handler");
+const longPressSource = between(app, "const LONG_PRESS_MS = 450;", "// A right swipe on message content", "long-press menu");
+const outsideSource = between(app, "// Outside click and Escape close the single open action disclosure.", "const LONG_PRESS_MS = 450;", "outside click handler");
 
 // Static gates
 assert.match(app, /const LONG_PRESS_MS = 450;/, "long-press duration constant exists");

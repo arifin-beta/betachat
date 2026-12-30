@@ -48,7 +48,7 @@ assert.doesNotMatch(app, /orderByKey\(\)\.limitToLast\(1\)/, "global delivery lo
 assert.match(app, /orderByKey\(\)\.limitToLast\(3\)\.once\("value"\)[\s\S]{0,260}latestIncomingMessageId\(msnap\.val\(\) \|\| \{\}, myKey\(\)\)/, "every delivery lookup fetches an extra row and filters placeholder before delivery");
 assert.doesNotMatch(app, /lastMessageId\s*:/, "no shipped code writes a groups field that database.rules.json does not allow");
 assert.match(app, /const storyRef = db\.ref\("messages\/" \+ dmCode\)\.push\(\);\s*storyRef\.set\(\{ sender: myKey\(\), ts: Date\.now\(\), text: reply \}\);\s*db\.ref\("groups\/" \+ dmCode\)\.update\(\{lastActivity:Date\.now\(\),lastSender:username,lastMessage:reply\.slice\(0,100\)\}\);/, "story replies still update the chat-list preview");
-assert.match(app, /const fwdRef=db\.ref\("messages\/"\+target\.code\)\.push\(\);\s*fwdRef\.set\(copy\)\.then\(\(\)=>showToast/, "forward writes through the pushed key with explicit set()");
+assert.match(app, /const fwdRef=db\.ref\("messages\/"\+target\.code\)\.push\(\);\s*fwdRef\.set\(copy\)\.then\(\(\)\s*=>/, "forward writes through the pushed key with explicit set()");
 assert.match(app, /function markReadAfterDeliveries\(code, pending\)/, "seen is written through the delivery-settling helper");
 assert.match(app, /function markReadAfterDeliveries\(code, pending\) \{[\s\S]{0,420}Promise\.all\(pending \|\| \[\]\)\.then\(finish\);\s*setTimeout\(finish, 1500\);/, "seen waits for deliveries with a 1.5s safety timeout");
 assert.match(app, /const pendingDeliveries = \[\];[\s\S]{0,420}renderMessages\(msgs, arrivingMessageIds\);\s*markReadAfterDeliveries\(code, pendingDeliveries\);/, "open-chat seen receipt waits until delivery receipts have settled");

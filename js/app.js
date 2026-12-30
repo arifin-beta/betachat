@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "159.0.0";
-const BETACHAT_RELEASE = "v159";
+const BETACHAT_VERSION = "160.0.0";
+const BETACHAT_RELEASE = "v160";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -787,6 +787,27 @@ const searchCloseBtn = el("search-close-btn");
 const chatSettingsBtn = el("chat-settings-btn");
 const chatSettingsBackdrop = el("modal-chat-settings-backdrop");
 const chatSettingsCloseBtn = el("chat-settings-close-btn");
+const selectionBar = el("selection-bar");
+const selectionCount = el("selection-count");
+const selectionCancelBtn = el("selection-cancel-btn");
+const selectionForwardBtn = el("selection-forward-btn");
+const selectionDeleteBtn = el("selection-delete-btn");
+const mediaGalleryBtn = el("media-gallery-btn");
+const dateJumpBtn = el("date-jump-btn");
+const mediaGalleryBackdrop = el("modal-media-gallery-backdrop");
+const mediaGalleryCloseBtn = el("media-gallery-close-btn");
+const mediaGalleryContent = el("media-gallery-content");
+const dateJumpBackdrop = el("modal-date-jump-backdrop");
+const dateJumpCloseBtn = el("date-jump-close-btn");
+const dateJumpInput = el("date-jump-input");
+const dateJumpError = el("date-jump-error");
+const dateJumpGoBtn = el("date-jump-go-btn");
+const deleteChoiceBackdrop = el("modal-delete-choice-backdrop");
+const deleteChoiceTitle = el("delete-choice-title");
+const deleteChoiceText = el("delete-choice-text");
+const deleteForMeBtn = el("delete-for-me-btn");
+const deleteForEveryoneBtn = el("delete-for-everyone-btn");
+const deleteChoiceCancelBtn = el("delete-choice-cancel-btn");
 const chatSettingsAvatar = el("chat-settings-avatar");
 const chatSettingsName = el("chat-settings-name");
 const chatSettingsMeta = el("chat-settings-meta");
@@ -857,6 +878,7 @@ const forwardModalBackdrop = el("modal-forward-backdrop");
 const forwardCloseBtn = el("forward-close-btn");
 const forwardChatList = el("forward-chat-list");
 const forwardSendBtn = el("forward-send-btn");
+const forwardCopy = el("forward-copy");
 const pollBtn = el("poll-btn");
 const composerAttachmentMenu = document.querySelector(".composer-attachment-menu");
 function setupComposerAttachmentMenu(menu, documentRef, windowRef) {
@@ -3353,7 +3375,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v159 (" + (d.swNamespace || "betachat-shell-v159") + ")");
+    diagSet("owner-diag-version", "v160 (" + (d.swNamespace || "betachat-shell-v160") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -5575,7 +5597,7 @@ function setChatArchived(code, archived) {
   if (archived) next.add(code); else next.delete(code);
   try { localStorage.setItem(archivedStorageKey(), JSON.stringify(Array.from(next))); } catch (_) {}
 }
-// v159: pinned chats — per-account, per-device (localStorage only, like archive).
+// v160: pinned chats — per-account, per-device (localStorage only, like archive).
 // Pinned chats sort to the top of the main list; their own order stays lastActivity.
 function pinnedStorageKey() { return "betachat-pinned-" + myKey(); }
 function pinnedChatCodes() {
@@ -5591,12 +5613,28 @@ function setChatPinned(code, pinned) {
   if (pinned) next.add(code); else next.delete(code);
   try { localStorage.setItem(pinnedStorageKey(), JSON.stringify(Array.from(next))); } catch (_) {}
 }
-// v159: a short "Draft: …" preview for the chat list (draft text lives in localStorage).
+// v160: a short "Draft: …" preview for the chat list (draft text lives in localStorage).
 function draftPreviewFor(code) {
   try {
     const text = (safeStorageGet(draftStorageKey(code)) || "").replace(/\s+/g, " ").trim();
     return text ? text.slice(0, 60) : "";
   } catch (_) { return ""; }
+}
+// v160: "Delete for me" — hidden message ids live in localStorage per account + chat,
+// so hiding a message never touches the shared Firebase record.
+function hiddenMsgsStorageKey(code) { return "betachat-hidden-msgs-" + myKey() + "-" + code; }
+function hiddenMsgIds(code) {
+  try {
+    const raw = JSON.parse(safeStorageGet(hiddenMsgsStorageKey(code)) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
+  } catch (_) { return []; }
+}
+function isMessageHiddenForMe(code, id) { return !!code && !!id && hiddenMsgIds(code).indexOf(id) >= 0; }
+function hideMessageForMe(code, id) {
+  if (!code || !id) return;
+  const next = new Set(hiddenMsgIds(code));
+  next.add(id);
+  try { localStorage.setItem(hiddenMsgsStorageKey(code), JSON.stringify(Array.from(next))); } catch (_) {}
 }
 function chatLockStorageKey(code) { return "betachat-lock-" + myKey() + "-" + code; }
 function getChatLockRecord(code) {
@@ -6393,10 +6431,10 @@ function renderChatList() {
     (a, b) => (b.lastActivity || 0) - (a.lastActivity || 0)
   );
   // v153: archived chats leave the main list and collect under an "Archived" heading.
-  // v159: locked chats (lock gate active) leave the main list too and collect under a
+  // v160: locked chats (lock gate active) leave the main list too and collect under a
   // "Private" heading — hidden from phone-pickers until the per-chat password unlocks
   // them for this session.
-  // v159: pinned chats (localStorage) sort to the top of the main list, keeping
+  // v160: pinned chats (localStorage) sort to the top of the main list, keeping
   // lastActivity order among themselves.
   const groups = sortedGroups.filter((g) => !isArchivedSafe(g.code) && !isPrivateSafe(g.code)).sort(
     (a, b) => (isPinnedSafe(b.code) ? 1 : 0) - (isPinnedSafe(a.code) ? 1 : 0)
@@ -6429,7 +6467,7 @@ function renderChatList() {
   // badge drop to zero whenever a chat search hid every row.
   let unreadCount = 0;
   Object.values(currentGroupsCache).forEach((g) => {
-    // v159: locked chats must not leak an unread signal to a phone-picker, so they
+    // v160: locked chats must not leak an unread signal to a phone-picker, so they
     // never count toward the app badge or the Unread filter.
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
     const lastRead = myReadsCache[g.code] || 0;
@@ -6460,7 +6498,7 @@ function renderChatList() {
       const pinnedNow = isPinnedSafe(g.code);
       const memberCount = g.members ? Object.keys(g.members).length : 0;
       const lastRead = myReadsCache[g.code] || 0;
-      // v159: a locked chat inside the Private folder must not leak activity — no
+      // v160: a locked chat inside the Private folder must not leak activity — no
       // unread dot, no timestamp, no pending-request badge for a phone-picker.
       const unread = !privateNow && (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
       const pendingRequests = privateNow ? 0 : (joinRequestCounts[g.code] || 0);
@@ -6659,7 +6697,7 @@ function renderChatList() {
     cursor.remove();
     cursor = next;
   }
-  // v159: pending requests inside locked chats must not leak either — they never
+  // v160: pending requests inside locked chats must not leak either — they never
   // count toward the app badge while the chat is lock-gated.
   const totalPendingRequests = Object.entries(joinRequestCounts).reduce((sum, [code, n]) => {
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) return sum;
@@ -8785,7 +8823,7 @@ function saveDraft() {
     showDraftSaveStatus("Draft could not be saved on this device.", 600);
   }
 }
-// v159: refresh the chat-list "Draft: …" preview shortly after the draft changes,
+// v160: refresh the chat-list "Draft: …" preview shortly after the draft changes,
 // without repainting the list on every keystroke.
 let draftListRefreshTimer = null;
 function scheduleDraftListRefresh() {
@@ -8946,13 +8984,14 @@ function openChat(code) {
   searchBar.classList.add("hidden");
   emptyState.classList.add("hidden");
   chatView.classList.remove("hidden");
-  // v159: clear the previous chat's paging / divider state before the first render
+  // v160: clear the previous chat's paging / divider state before the first render
   // of the new chat so an early scroll event cannot auto-load into the wrong chat.
   messagesMayHaveOlder = false;
   loadingOlder = false;
   olderScrollRestorePending = false;
   newMessagesAnchorTs = 0;
   newMessagesAnchorChat = "";
+  if (typeof exitSelectionMode === "function") exitSelectionMode();
   messagesEl.innerHTML = ""; // don't show the previous chat's messages while the new ones load
   parkedMessageRows.clear();
   justOpenedChat = true;
@@ -8995,7 +9034,7 @@ function enterOpenChatSession(code) {
     if (!openGroup?.members || !(meNow in openGroup.members)) ensureBotDm();
   }
   listenToMessages(code);
-  // v159: capture the last-read stamp BEFORE markRead() advances it, so the first
+  // v160: capture the last-read stamp BEFORE markRead() advances it, so the first
   // render can place a "New messages" divider above everything newer.
   newMessagesAnchorChat = code;
   newMessagesAnchorTs = Number(myReadsCache[code] || 0);
@@ -9032,6 +9071,7 @@ function resetChatChrome(code) {
 
 function closeActiveChat() {
   clearTyping(activeChatCode);
+  if (typeof exitSelectionMode === "function") exitSelectionMode();
   activeChatCode = null;
   newMessagesAnchorTs = 0;
   newMessagesAnchorChat = "";
@@ -9357,7 +9397,7 @@ chatSettingsBackdrop.addEventListener("click", (e) => {
   btn.addEventListener("click", () => chatSettingsBackdrop.classList.add("hidden"));
 });
 // v153: archive / lock rows and the lock screen + password modal.
-// v159: pin / unpin row (localStorage only, per account + device).
+// v160: pin / unpin row (localStorage only, per account + device).
 if (pinChatBtn) pinChatBtn.addEventListener("click", () => {
   const code = activeChatCode;
   if (!code) return;
@@ -9538,7 +9578,7 @@ async function submitChatLockPassword() {
     unlockedChats.add(code);
     hideChatLockScreen();
     enterOpenChatSession(code);
-    // v159: the chat just left the Private folder, so repaint the list.
+    // v160: the chat just left the Private folder, so repaint the list.
     if (typeof renderChatList === "function") renderChatList();
     if (chatSettingsBackdrop && !chatSettingsBackdrop.classList.contains("hidden")) refreshChatSettingsPanel();
   } finally {
@@ -10324,7 +10364,7 @@ function listenToMessages(code) {
   messagesListener = () => ref.off("value", cb);
 }
 let loadingOlder = false;   // guard against double-clicking "Load earlier messages"
-let olderScrollRestorePending = false; // v159: true while an older page is being prepended + scroll restored
+let olderScrollRestorePending = false; // v160: true while an older page is being prepended + scroll restored
 function loadOlderMessages() {
   if (!activeChatCode || loadingOlder) return;
   loadingOlder = true;
@@ -10368,7 +10408,7 @@ function loadOlderMessages() {
     if (msgs.some((m) => m.deleted)) refreshChatListPreview(code);
     // keep the reader at the same message instead of jumping to the bottom
     messagesEl.scrollTop = messagesEl.scrollHeight - keepScroll;
-    // v159: this callback's `keepScroll` is a one-shot snapshot from the moment the
+    // v160: this callback's `keepScroll` is a one-shot snapshot from the moment the
     // button was tapped. Leaving it subscribed as the live listener made every
     // LATER message re-run the restore line above (with that stale offset) and
     // re-set suppressBottomScroll — the "chat suddenly jumps up when the other
@@ -10456,7 +10496,7 @@ let suppressBottomScroll = false;
 // True while the user is reading the newest messages. Sampled on every scroll
 // so that it reflects the state *before* a resize.
 let readingLatest = true;
-// v159: "New messages" divider anchor (last-read ts captured when the chat opened)
+// v160: "New messages" divider anchor (last-read ts captured when the chat opened)
 // and the count of messages that arrived while the reader was scrolled up.
 let newMessagesAnchorTs = 0;
 let newMessagesAnchorChat = "";
@@ -10480,7 +10520,7 @@ function bumpJumpLatestUnseen(arrivingMessageIds, wasNearBottom, msgs) {
   jumpLatestUnseen += added;
   renderJumpLatestCount();
 }
-// v159: scrolling to the very top of a long chat pulls in the next older page
+// v160: scrolling to the very top of a long chat pulls in the next older page
 // automatically (the "Load earlier messages" button still works too).
 function maybeAutoLoadOlderMessages() {
   if (!activeChatCode || searchActive() || loadingOlder || olderScrollRestorePending || !messagesMayHaveOlder) return;
@@ -10649,8 +10689,10 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   const followBottom = !suppressBottomScroll;
   suppressBottomScroll = false;
   if (searchActive()) populateSearchSenders();
+  // v160: "Delete for me" hides messages locally without touching the shared chat.
+  const visibleRawMsgs = rawMsgs.filter((m) => !(typeof isMessageHiddenForMe === "function" && isMessageHiddenForMe(activeChatCode, m.id)));
   const msgs = searchActive()
-    ? rawMsgs.filter((m) => {
+    ? visibleRawMsgs.filter((m) => {
         if (m.deleted) return false;
         if (searchQuery && !((m.text || "").toLowerCase().includes(searchQuery) ||
             (m.fileName || "").toLowerCase().includes(searchQuery))) return false;
@@ -10659,7 +10701,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
         if (searchDateFilter && (!m.ts || new Date(m.ts).toDateString() !== new Date(searchDateFilter + "T00:00:00").toDateString())) return false;
         return true;
       })
-    : rawMsgs;
+    : visibleRawMsgs;
   const appendSearchOlderButton = () => {
     if (!searchActive() || !messagesMayHaveOlder) return;
     const older = document.createElement("button");
@@ -10761,7 +10803,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   let lastDateStr = null;
   let prevMsg = null;
   const GROUP_WINDOW_MS = 5 * 60 * 1000;
-  // v159: "New messages" divider — placed above the first message newer than the
+  // v160: "New messages" divider — placed above the first message newer than the
   // last-read stamp captured when this chat was opened (never during search).
   const newAnchorTs = (typeof newMessagesAnchorTs === "number" && newMessagesAnchorChat === activeChatCode) ? newMessagesAnchorTs : 0;
   let newDividerBeforeIndex = -1;
@@ -10927,12 +10969,14 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
     const actionsInner = m.deleted ? "" : `
         ${botAnswer && questionMessage && !isBotVisualQuestion(botFeatureUid() || "", questionMessage.id) ? `<button type="button" class="msg-action-btn bot-regenerate-btn" data-bot-regenerate="${escapeAttr(questionMessage.id)}" data-bot-quote="${escapeAttr(questionMessage.replyTo && questionMessage.replyTo.id || "")}" aria-label="Retry / regenerate" title="Retry / regenerate">↻</button>` : ""}
         <button class="msg-action-btn msg-react-btn" aria-label="React" title="React"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
+        ${(m.text || m.fileName || m.poll) ? `<button class="msg-action-btn msg-copy-btn" aria-label="Copy" title="Copy"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ""}
+        <button class="msg-action-btn msg-select-btn" aria-label="Select message" title="Select"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="4"/><polyline points="8 12 11 15 16 9"/></svg></button>
         <button class="msg-action-btn msg-reply-btn" aria-label="Reply" title="Reply"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></button>
         <button class="msg-action-btn msg-forward-btn" aria-label="Forward" title="Forward"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg></button>
         <button class="msg-action-btn msg-pin-btn${isPinned ? " is-pinned" : ""}" aria-label="${isPinned ? "Unpin" : "Pin"}" title="${isPinned ? "Unpin" : "Pin"}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
         ${mine ? `<button class="msg-action-btn msg-info-btn" aria-label="Message info" title="Message info"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></button>` : ""}
         ${mine ? `<button class="msg-action-btn msg-edit-btn" aria-label="Edit message" title="Edit message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg></button>` : ""}
-        ${(mine || isSiteAdmin()) ? `<button class="msg-action-btn msg-delete-btn" aria-label="Delete message" title="Delete message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>` : ""}
+        <button class="msg-action-btn msg-delete-btn" aria-label="Delete message" title="Delete message"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
       `;
 
     const feedbackValue = botAnswer ? readBotFeedback(botFeatureUid() || "")[m.id] : null;
@@ -11024,6 +11068,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
     });
   }
   bcReconcileChildren(messagesEl, finalNodes);
+  if (typeof updateSelectionUi === "function") updateSelectionUi();
   const newest = msgs[msgs.length - 1];
   const newestIsMine = !!(newest && messageSenderKey(newest) === myKey() && messageSenderKey(newest) !== "");
   // Follow the newest message only when the reader was already at the bottom,
@@ -11031,6 +11076,16 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   // Loading an older page while scrolled up must not yank them to the bottom —
   // loadOlderMessages() restores the reading position itself.
   if (!suppressBottomScroll && followBottom && (wasNearBottom || newestIsMine || justOpenedChat)) messagesEl.scrollTop = messagesEl.scrollHeight;
+  // v160: opening a chat with unread incoming messages lands on the "New messages"
+  // divider instead of the very bottom, so the first unread message is in view.
+  if (justOpenedChat && !searchActive() && newDividerBeforeIndex >= 0) {
+    const dividerNode = messagesEl.querySelector(".new-messages-divider");
+    if (dividerNode) {
+      const listTop = messagesEl.getBoundingClientRect().top;
+      const dividerTop = dividerNode.getBoundingClientRect().top;
+      messagesEl.scrollTop = Math.max(0, messagesEl.scrollTop + (dividerTop - listTop) - 16);
+    }
+  }
   justOpenedChat = false;
   if (typeof bumpJumpLatestUnseen === "function") bumpJumpLatestUnseen(arrivingMessageIds, wasNearBottom, msgs);
   renderPinnedBanner();
@@ -11282,7 +11337,7 @@ function openReactionPicker(anchorBtn, msgId) {
   // the top edge, invisible and un-tappable.
   let top, left;
   if (!rect.width && !rect.height) {
-    // v159 fallback: never strand the picker in the top-left corner if the anchor
+    // v160 fallback: never strand the picker in the top-left corner if the anchor
     // has no layout box — place it centred above the bottom of the screen instead.
     top = Math.max(margin, window.innerHeight - picker.offsetHeight - 96);
     left = Math.max(margin, (window.innerWidth - picker.offsetWidth) / 2);
@@ -11341,13 +11396,18 @@ function showHeartBurst(x, y) {
 }
 
 let forwardMessageDraft = null;
+let forwardBulkDrafts = null;
 let forwardTargetCode = null;
-function closeForwardModal() { forwardModalBackdrop.classList.add("hidden"); forwardMessageDraft = null; forwardTargetCode = null; }
-function forwardMessage(msgId) {
-  const m = lastRenderedMsgs.find((item) => item.id === msgId); if (!m || m.deleted) return;
+function closeForwardModal() { forwardModalBackdrop.classList.add("hidden"); forwardMessageDraft = null; forwardBulkDrafts = null; forwardTargetCode = null; }
+function openForwardPicker(drafts) {
+  const list = (drafts || []).filter((m) => m && !m.deleted);
+  if (!list.length) return;
   const choices = Object.values(currentGroupsCache).filter((g) => g.code !== activeChatCode);
   if (!choices.length) { window.alert("Create or join another chat before forwarding."); return; }
-  forwardMessageDraft = m; forwardTargetCode = null; forwardSendBtn.disabled = true; forwardChatList.innerHTML = "";
+  forwardMessageDraft = list[0];
+  forwardBulkDrafts = list.length > 1 ? list : null;
+  forwardTargetCode = null; forwardSendBtn.disabled = true; forwardChatList.innerHTML = "";
+  if (forwardCopy) forwardCopy.textContent = list.length > 1 ? `Choose a conversation to receive ${list.length} messages.` : "Choose a conversation to receive this message.";
   choices.sort((a,b)=>(b.lastActivity||0)-(a.lastActivity||0)).forEach((g) => {
     const item=document.createElement("button"); item.className="forward-chat-option";
     const count=g.members?Object.keys(g.members).length:0;
@@ -11358,6 +11418,10 @@ function forwardMessage(msgId) {
   });
   forwardModalBackdrop.classList.remove("hidden");
 }
+function forwardMessage(msgId) {
+  const m = lastRenderedMsgs.find((item) => item.id === msgId); if (!m || m.deleted) return;
+  openForwardPicker([m]);
+}
 forwardCloseBtn.addEventListener("click",closeForwardModal);
 forwardModalBackdrop.addEventListener("click",(e)=>{if(e.target===forwardModalBackdrop)closeForwardModal();});
 // v103: tapping a chat forwards right away (long-press > Forward > tap chat).
@@ -11366,12 +11430,19 @@ forwardModalBackdrop.addEventListener("click",(e)=>{if(e.target===forwardModalBa
 // refuse, so forwards had been silently failing; the .then/.catch makes the
 // outcome loud now instead.
 function sendForwardTo(code) {
-  const m=forwardMessageDraft;const target=currentGroupsCache[code];if(!m||!target)return;
+  const drafts = forwardBulkDrafts && forwardBulkDrafts.length ? forwardBulkDrafts : (forwardMessageDraft ? [forwardMessageDraft] : []);
+  const target=currentGroupsCache[code];if(!drafts.length||!target)return;
   if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) { showToast("That chat is locked. Unlock it before forwarding."); return; }
-  const copy={sender:myKey(),ts:Date.now(),text:m.text||"",forwarded:true};if(m.image)copy.image=m.image;if(m.video)copy.video=m.video;if(m.file)Object.assign(copy,{file:m.file,fileName:m.fileName,fileSize:m.fileSize});if(m.poll)copy.poll=m.poll;
-  const fwdRef=db.ref("messages/"+target.code).push();
-  fwdRef.set(copy).then(()=>showToast("Forwarded to "+(target.name||"chat"),"success")).catch(()=>showToast("Couldn't forward there"));
-  db.ref("groups/"+target.code).update({lastActivity:Date.now(),lastSender:username,lastMessage:(m.text||m.fileName||"").replace(/\s*\n\s*/g," ").slice(0,120)});
+  const baseTs = Date.now();
+  let done = 0;
+  drafts.forEach((m, i) => {
+    const copy={sender:myKey(),ts:baseTs + i,text:m.text||"",forwarded:true};
+    if(m.image)copy.image=m.image;if(m.video)copy.video=m.video;if(m.file)Object.assign(copy,{file:m.file,fileName:m.fileName,fileSize:m.fileSize});if(m.poll)copy.poll=m.poll;
+    const fwdRef=db.ref("messages/"+target.code).push();
+    fwdRef.set(copy).then(() => { done++; if (done === drafts.length) showToast(drafts.length > 1 ? `Forwarded ${drafts.length} messages to ` + (target.name||"chat") : "Forwarded to " + (target.name||"chat"), "success"); }).catch(()=>showToast("Couldn't forward there"));
+  });
+  const last = drafts[drafts.length - 1];
+  db.ref("groups/"+target.code).update({lastActivity:Date.now(),lastSender:username,lastMessage:(last.text||last.fileName||"").replace(/\s*\n\s*/g," ").slice(0,120)});
   closeForwardModal();
 }
 forwardSendBtn.addEventListener("click",()=>{ if(forwardTargetCode) sendForwardTo(forwardTargetCode); });
@@ -11402,30 +11473,294 @@ function refreshChatListPreview(code, excludeId) {
   db.ref("groups/" + code).update({ lastMessage: preview }).catch(() => {});
 }
 
+// v160: delete choice modal ("Delete for me" vs "Delete for everyone").
+let deleteChoiceResolve = null;
+function openDeleteChoice(count, canEveryone) {
+  return new Promise((resolve) => {
+    if (deleteChoiceResolve) { const prev = deleteChoiceResolve; deleteChoiceResolve = null; prev(null); }
+    deleteChoiceResolve = resolve;
+    deleteChoiceTitle.textContent = count > 1 ? "Delete " + count + " messages?" : "Delete message?";
+    deleteChoiceText.textContent = canEveryone
+      ? "Delete it only for you on this device, or for everyone in the chat."
+      : "This message will be hidden for you on this device. Other people keep their copy.";
+    deleteForEveryoneBtn.classList.toggle("hidden", !canEveryone);
+    deleteChoiceBackdrop.classList.remove("hidden");
+    setTimeout(() => { try { deleteForMeBtn.focus(); } catch (_) {} }, 20);
+  });
+}
+function finishDeleteChoice(choice) {
+  deleteChoiceBackdrop.classList.add("hidden");
+  if (deleteChoiceResolve) { const r = deleteChoiceResolve; deleteChoiceResolve = null; r(choice); }
+}
+if (deleteForMeBtn) deleteForMeBtn.addEventListener("click", () => finishDeleteChoice("me"));
+if (deleteForEveryoneBtn) deleteForEveryoneBtn.addEventListener("click", () => finishDeleteChoice("everyone"));
+if (deleteChoiceCancelBtn) deleteChoiceCancelBtn.addEventListener("click", () => finishDeleteChoice(null));
+if (deleteChoiceBackdrop) deleteChoiceBackdrop.addEventListener("click", (e) => { if (e.target === deleteChoiceBackdrop) finishDeleteChoice(null); });
+
+function deleteMessagesForEveryone(code, ids) {
+  const chat = code;
+  (ids || []).filter(Boolean).forEach((msgId) => {
+    const old = lastRenderedMsgs.find((x) => x.id === msgId);
+    db.ref(`messages/${chat}/${msgId}`).update({ deleted: true, text: "", image: null, file: null, fileName: null, audio: null, audioMs: null })
+      .then(() => {
+        if (old) { deleteCloudMedia(old.image); deleteCloudMedia(old.file); deleteCloudMedia(old.audio); }
+        // Clear this message's reactions and poll votes - but only once the delete flag has
+        // actually landed, because the rules allow clearing those rows only for a message
+        // that is marked deleted. Fired in parallel before (the old code), the removals lost
+        // the race and were refused, leaving orphaned reaction/vote rows for every deleted
+        // message, forever.
+        db.ref(`reactions/${chat}/${msgId}`).remove().catch(() => {});
+        db.ref(`pollVotes/${chat}/${msgId}`).remove().catch(() => {});
+        // The delete above removed the words, but the chat list's cached preview
+        // still pointed at this message - refresh it so the outside row updates.
+        refreshChatListPreview(chat, msgId);
+      })
+      .catch(() => {});
+  });
+}
+function deleteMessagesForMe(code, ids) {
+  (ids || []).filter(Boolean).forEach((id) => hideMessageForMe(code, id));
+  if (activeChatCode === code) renderMessages(lastRenderedMsgs);
+}
 function deleteMessage(msgId) {
-  // Bound here, at the tap: the confirmation dialog and the write's round trip both give
-  // the person time to open another chat, and the delete used to follow them there.
   const code = activeChatCode;
   if (!code) return;
-  appConfirm("Delete message?", "This message will be removed for everyone in the chat.", "Delete").then((ok) => { if (!ok) return;
-  const old = lastRenderedMsgs.find((x) => x.id === msgId);
-  db.ref(`messages/${code}/${msgId}`).update({ deleted: true, text: "", image: null, file: null, fileName: null, audio: null, audioMs: null })
-    .then(() => {
-      if (old) { deleteCloudMedia(old.image); deleteCloudMedia(old.file); deleteCloudMedia(old.audio); }
-      // Clear this message's reactions and poll votes — but only once the delete flag has
-      // actually landed, because the rules allow clearing those rows only for a message
-      // that is marked deleted. Fired in parallel before (the old code), the removals lost
-      // the race and were refused, leaving orphaned reaction/vote rows for every deleted
-      // message, forever.
-      const chat = code;
-      db.ref(`reactions/${chat}/${msgId}`).remove().catch(() => {});
-      db.ref(`pollVotes/${chat}/${msgId}`).remove().catch(() => {});
-      // The delete above removed the words, but the chat list's cached preview
-      // still pointed at this message — refresh it so the outside row updates.
-      refreshChatListPreview(chat, msgId);
-    })
-    .catch(() => {}); });
+  const m = lastRenderedMsgs.find((x) => x.id === msgId);
+  const canEveryone = !!(m && (messageSenderKey(m) === myKey() || isSiteAdmin()));
+  openDeleteChoice(1, canEveryone).then((choice) => {
+    if (!choice) return;
+    if (choice === "me") {
+      deleteMessagesForMe(code, [msgId]);
+      showToast("Message deleted for you", "success");
+      return;
+    }
+    if (choice === "everyone") {
+      deleteMessagesForEveryone(code, [msgId]);
+      showToast("Message deleted for everyone", "success");
+    }
+  });
 }
+
+// ---------- v160: copy + multi-select + delete-for-me ----------
+function fallbackCopyText(value) {
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = value;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.left = "-9999px"; ta.style.top = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    const ok = !!(document.execCommand && document.execCommand("copy"));
+    ta.remove();
+    return ok;
+  } catch (_) { return false; }
+}
+function copyTextToClipboard(text) {
+  const value = String(text == null ? "" : text);
+  if (!value) return Promise.resolve(false);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(value).then(() => true).catch(() => fallbackCopyText(value));
+  }
+  return Promise.resolve(fallbackCopyText(value));
+}
+function messageCopyText(m) {
+  if (!m || m.deleted) return "";
+  if (m.poll && m.poll.question) return m.poll.question;
+  return String(m.text || m.fileName || m.file || "");
+}
+function copyMessageText(msgId) {
+  const m = lastRenderedMsgs.find((x) => x.id === msgId);
+  const text = messageCopyText(m);
+  if (!text) { showToast("Nothing to copy"); return; }
+  copyTextToClipboard(text).then((ok) => showToast(ok ? "Copied" : "Couldn't copy", ok ? "success" : "error"));
+}
+let selectMode = false;
+let selectedMsgIds = new Set();
+let selectChatCode = "";
+function updateSelectionUi() {
+  const active = !!selectMode && selectChatCode === activeChatCode;
+  if (selectionBar) selectionBar.classList.toggle("hidden", !active);
+  if (messagesEl) messagesEl.classList.toggle("selection-mode", active);
+  if (!active) {
+    if (messagesEl) messagesEl.querySelectorAll(".msg-row.selected").forEach((row) => row.classList.remove("selected"));
+    return;
+  }
+  if (selectionCount) selectionCount.textContent = selectedMsgIds.size + " selected";
+  if (selectionForwardBtn) selectionForwardBtn.disabled = selectedMsgIds.size === 0;
+  if (selectionDeleteBtn) selectionDeleteBtn.disabled = selectedMsgIds.size === 0;
+  if (messagesEl) messagesEl.querySelectorAll(".msg-row").forEach((row) => row.classList.toggle("selected", selectedMsgIds.has(row.dataset.msgId)));
+}
+function startSelectionMode(msgId) {
+  if (!activeChatCode) return;
+  if (typeof closeReactionPicker === "function") closeReactionPicker();
+  if (typeof closeAllMessageActions === "function") closeAllMessageActions(null);
+  selectMode = true;
+  selectChatCode = activeChatCode;
+  selectedMsgIds = new Set(msgId ? [msgId] : []);
+  updateSelectionUi();
+}
+function exitSelectionMode() {
+  selectMode = false;
+  selectChatCode = "";
+  selectedMsgIds = new Set();
+  updateSelectionUi();
+}
+function toggleSelectedMessage(msgId) {
+  if (!selectMode || !msgId) return;
+  if (selectedMsgIds.has(msgId)) selectedMsgIds.delete(msgId); else selectedMsgIds.add(msgId);
+  updateSelectionUi();
+}
+function selectedMessageList() {
+  return lastRenderedMsgs.filter((m) => m && !m.deleted && selectedMsgIds.has(m.id)).sort((a, b) => messageTimestampMs(a) - messageTimestampMs(b));
+}
+function forwardSelectedMessages() {
+  const list = selectedMessageList();
+  if (!list.length) { showToast("Select at least one message"); return; }
+  exitSelectionMode();
+  openForwardPicker(list);
+}
+function deleteSelectedMessages() {
+  const code = activeChatCode;
+  if (!code) return;
+  const list = selectedMessageList();
+  if (!list.length) { showToast("Select at least one message"); return; }
+  const ids = list.map((m) => m.id);
+  const canEveryone = list.every((m) => messageSenderKey(m) === myKey() || isSiteAdmin());
+  openDeleteChoice(ids.length, canEveryone).then((choice) => {
+    if (!choice) return;
+    if (choice === "me") {
+      deleteMessagesForMe(code, ids);
+      exitSelectionMode();
+      showToast(ids.length > 1 ? "Deleted " + ids.length + " messages for you" : "Message deleted for you", "success");
+      return;
+    }
+    if (choice === "everyone") {
+      deleteMessagesForEveryone(code, ids);
+      exitSelectionMode();
+      showToast(ids.length > 1 ? "Deleted " + ids.length + " messages for everyone" : "Message deleted for everyone", "success");
+    }
+  });
+}
+if (selectionCancelBtn) selectionCancelBtn.addEventListener("click", exitSelectionMode);
+if (selectionForwardBtn) selectionForwardBtn.addEventListener("click", forwardSelectedMessages);
+if (selectionDeleteBtn) selectionDeleteBtn.addEventListener("click", deleteSelectedMessages);
+
+// ---------- v160: in-chat media gallery (Photos / Files / Links) ----------
+let mediaGalleryTab = "photos";
+function mediaGalleryMessages() {
+  const code = activeChatCode;
+  return (lastRenderedMsgs || []).filter((m) => m && !m.deleted && !(typeof isMessageHiddenForMe === "function" && isMessageHiddenForMe(code, m.id)));
+}
+function collectMessageLinks(m) {
+  const out = [];
+  const seen = new Set();
+  const add = (u) => {
+    const s = String(u || "").trim();
+    if (!/^https?:\/\//i.test(s) || seen.has(s)) return;
+    seen.add(s);
+    out.push(s);
+  };
+  if (m.linkPreview && m.linkPreview.url) add(m.linkPreview.url);
+  String(m.text || "").replace(/https?:\/\/[^\s<>"']+/g, (u) => { add(u); return u; });
+  return out;
+}
+function renderMediaGallery() {
+  if (!mediaGalleryContent) return;
+  const msgs = mediaGalleryMessages().slice().sort((a, b) => messageTimestampMs(b) - messageTimestampMs(a));
+  document.querySelectorAll(".media-gallery-tab").forEach((tab) => {
+    const on = tab.dataset.galleryTab === mediaGalleryTab;
+    tab.classList.toggle("active", on);
+    tab.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  let html = "";
+  if (mediaGalleryTab === "photos") {
+    const photos = msgs.filter((m) => m.image && typeof safeImageSrc === "function" && safeImageSrc(m.image, "preview"));
+    if (!photos.length) html = '<div class="media-gallery-empty">No photos in these messages.</div>';
+    else html = '<div class="media-gallery-grid">' + photos.map((m) => {
+      const preview = safeImageSrc(m.image, "preview");
+      const full = safeImageSrc(m.image, "full");
+      const original = safeImageSrc(m.image);
+      return `<button type="button" class="gallery-photo-btn" data-preview="${escapeAttr(preview)}" data-full="${escapeAttr(full)}" data-original="${escapeAttr(original)}" aria-label="Open photo"><img src="${escapeAttr(preview)}" alt="" loading="lazy" decoding="async" /></button>`;
+    }).join("") + "</div>";
+  } else if (mediaGalleryTab === "files") {
+    const files = msgs.filter((m) => m.file);
+    if (!files.length) html = '<div class="media-gallery-empty">No files in these messages.</div>';
+    else html = '<div class="media-gallery-list">' + files.map((m) => {
+      const href = typeof safeFileHref === "function" ? safeFileHref(m.file) : "";
+      const cloud = typeof isCloudUrl === "function" && isCloudUrl(m.file);
+      return `<a class="gallery-file-item" href="${href || "#"}" download="${escapeAttr(m.fileName || "file")}"${cloud ? ' data-gallery-cloud="1" target="_blank" rel="noopener"' : ""}><span class="gallery-file-icon">📄</span><span class="gallery-file-info"><span class="gallery-file-name">${escapeHtml(m.fileName || "file")}</span><span class="gallery-file-size">${formatBytes(m.fileSize)}</span></span></a>`;
+    }).join("") + "</div>";
+  } else {
+    const links = [];
+    const seen = new Set();
+    msgs.forEach((m) => collectMessageLinks(m).forEach((u) => { if (!seen.has(u)) { seen.add(u); links.push(u); } }));
+    if (!links.length) html = '<div class="media-gallery-empty">No links in these messages.</div>';
+    else html = '<div class="media-gallery-list">' + links.map((u) => {
+      let host = "";
+      try { host = new URL(u).hostname.replace(/^www\./, ""); } catch (_) {}
+      return `<a class="gallery-link-item" href="${escapeAttr(u)}" target="_blank" rel="noopener noreferrer"><span class="gallery-link-host">${escapeHtml(host)}</span><span class="gallery-link-url">${escapeHtml(u)}</span></a>`;
+    }).join("") + "</div>";
+  }
+  mediaGalleryContent.innerHTML = html;
+}
+if (mediaGalleryContent) mediaGalleryContent.addEventListener("click", (e) => {
+  const photoBtn = e.target.closest(".gallery-photo-btn");
+  if (photoBtn) { openLightbox(photoBtn.dataset.preview, photoBtn.dataset.full, photoBtn.dataset.original); return; }
+  const cloudFile = e.target.closest(".gallery-file-item[data-gallery-cloud]");
+  if (cloudFile) { e.preventDefault(); downloadCloudFile(cloudFile.getAttribute("href"), cloudFile.getAttribute("download")); }
+});
+document.querySelectorAll(".media-gallery-tab").forEach((tab) => tab.addEventListener("click", () => {
+  mediaGalleryTab = tab.dataset.galleryTab || "photos";
+  renderMediaGallery();
+}));
+function openMediaGallery() {
+  if (chatSettingsBackdrop) chatSettingsBackdrop.classList.add("hidden");
+  mediaGalleryTab = "photos";
+  renderMediaGallery();
+  if (mediaGalleryBackdrop) mediaGalleryBackdrop.classList.remove("hidden");
+}
+if (mediaGalleryBtn) mediaGalleryBtn.addEventListener("click", openMediaGallery);
+if (mediaGalleryCloseBtn) mediaGalleryCloseBtn.addEventListener("click", () => mediaGalleryBackdrop.classList.add("hidden"));
+if (mediaGalleryBackdrop) mediaGalleryBackdrop.addEventListener("click", (e) => { if (e.target === mediaGalleryBackdrop) mediaGalleryBackdrop.classList.add("hidden"); });
+
+// ---------- v160: jump to date ----------
+function openDateJumpModal() {
+  if (chatSettingsBackdrop) chatSettingsBackdrop.classList.add("hidden");
+  if (dateJumpError) { dateJumpError.classList.add("hidden"); dateJumpError.textContent = ""; }
+  if (dateJumpInput) dateJumpInput.value = "";
+  if (dateJumpBackdrop) dateJumpBackdrop.classList.remove("hidden");
+  setTimeout(() => { try { if (dateJumpInput) dateJumpInput.focus(); } catch (_) {} }, 30);
+}
+function jumpToDateString(value) {
+  const val = String(value || "").trim();
+  const showError = (msg) => { if (dateJumpError) { dateJumpError.textContent = msg; dateJumpError.classList.remove("hidden"); } };
+  if (!val) { showError("Pick a date first."); return; }
+  const picked = new Date(val + "T00:00:00");
+  if (isNaN(picked.getTime())) { showError("Pick a valid date."); return; }
+  const pickedKey = picked.toDateString();
+  const msgs = mediaGalleryMessages();
+  let exact = null, after = null;
+  msgs.forEach((m) => {
+    const t = messageTimestampMs(m);
+    if (new Date(t).toDateString() === pickedKey && (!exact || t < messageTimestampMs(exact))) exact = m;
+    if (t >= picked.getTime() && (!after || t < messageTimestampMs(after))) after = m;
+  });
+  const hit = exact || after;
+  if (!hit) {
+    showError(messagesMayHaveOlder ? "No loaded message on that date. Scroll to the top to load earlier messages, then try again." : "No messages found on or after that date.");
+    return;
+  }
+  const row = messagesEl.querySelector(`.msg-row[data-msg-id="${CSS.escape(hit.id)}"]`);
+  if (!row) { showError("That message is not on screen right now."); return; }
+  if (dateJumpBackdrop) dateJumpBackdrop.classList.add("hidden");
+  scrollToAndHighlightMessage(hit.id);
+}
+if (dateJumpBtn) dateJumpBtn.addEventListener("click", openDateJumpModal);
+if (dateJumpCloseBtn) dateJumpCloseBtn.addEventListener("click", () => dateJumpBackdrop.classList.add("hidden"));
+if (dateJumpGoBtn) dateJumpGoBtn.addEventListener("click", () => jumpToDateString(dateJumpInput.value));
+if (dateJumpInput) dateJumpInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); jumpToDateString(dateJumpInput.value); } });
+if (dateJumpBackdrop) dateJumpBackdrop.addEventListener("click", (e) => { if (e.target === dateJumpBackdrop) dateJumpBackdrop.classList.add("hidden"); });
 
 // ---------- polls (groups only) ----------
 // Options are stored keyed by index ("0", "1", …) rather than as a real
@@ -11607,11 +11942,17 @@ function startEditMessage(msgId) {
 }
 
 messagesEl.addEventListener("click", (e) => {
-  // v159: the browser fires a click after a long-press lifts; ignore it unless the
+  // v160: the browser fires a click after a long-press lifts; ignore it unless the
   // tap landed on the menu that the long-press just opened.
   if (typeof longPressSuppressClickUntil === "number" && Date.now() < longPressSuppressClickUntil &&
       !e.target.closest(".msg-actions") && !e.target.closest(".reaction-picker")) {
     e.preventDefault();
+    return;
+  }
+  // v160: in multi-select mode a tap on any message toggles its selection.
+  if (typeof selectMode !== "undefined" && selectMode) {
+    const selRow = e.target.closest ? e.target.closest(".msg-row") : null;
+    if (selRow) { e.preventDefault(); toggleSelectedMessage(selRow.dataset.msgId); }
     return;
   }
   const imgEl = e.target.closest(".msg-image");
@@ -11630,7 +11971,7 @@ messagesEl.addEventListener("click", (e) => {
   const row = e.target.closest(".msg-row");
   if (!row) return;
   const msgId = row.dataset.msgId;
-  // v159: keep the action row visible while the reaction picker measures its anchor
+  // v160: keep the action row visible while the reaction picker measures its anchor
   // button. Closing it first hid the button (rect 0x0) and pinned the picker to the
   // top-left corner of the screen instead of next to the message.
   if (e.target.closest(".msg-actions") && !e.target.closest(".msg-actions-toggle") && !e.target.closest(".msg-react-btn")) closeMessageActions(row, false);
@@ -11655,6 +11996,15 @@ messagesEl.addEventListener("click", (e) => {
   if (e.target.closest(".msg-react-btn")) {
     openReactionPicker(e.target.closest(".msg-react-btn"), msgId);
     closeMessageActions(row, false); // hide the row only after the picker has its position
+    return;
+  }
+  if (e.target.closest(".msg-copy-btn")) {
+    copyMessageText(msgId);
+    closeMessageActions(row, false);
+    return;
+  }
+  if (e.target.closest(".msg-select-btn")) {
+    startSelectionMode(msgId);
     return;
   }
   if (e.target.closest(".msg-delete-btn")) {
@@ -11717,7 +12067,7 @@ messagesEl.addEventListener("click", (e) => {
 // Outside click and Escape close the single open action disclosure.
 document.addEventListener("click", (e) => {
   if (e.target.closest(".msg-actions") || e.target.closest(".msg-actions-toggle")) return;
-  if (Date.now() < longPressSuppressClickUntil) return; // v159: synthetic click after a long-press must not close the menu it just opened
+  if (Date.now() < longPressSuppressClickUntil) return; // v160: synthetic click after a long-press must not close the menu it just opened
   closeAllMessageActions(null);
 });
 document.addEventListener("keydown", (e) => {
@@ -11729,7 +12079,7 @@ document.addEventListener("keydown", (e) => {
   closeMessageActions(actions.closest(".msg-row"), true);
 });
 
-// ---------- v159: WhatsApp-style tap-and-hold message menu ----------
+// ---------- v160: WhatsApp-style tap-and-hold message menu ----------
 // Pressing and holding a message bubble for ~0.45s opens BOTH the emoji reaction
 // bar and the message action row (react / reply / forward / pin / info / edit /
 // delete) at once, next to that message. Moving the finger (scroll/swipe) or
@@ -11748,6 +12098,7 @@ function cancelMessageLongPress() {
 }
 function openMessageLongPressMenu(row) {
   if (!row || !activeChatCode) return;
+  if (typeof selectMode !== "undefined" && selectMode) { toggleSelectedMessage(row.dataset.msgId); return; }
   const msgId = row.dataset.msgId;
   const toggle = row.querySelector(".msg-actions-toggle");
   if (!msgId || !toggle) return; // deleted messages have no actions to open
@@ -12278,7 +12629,7 @@ function sendMessage() {
   const draftSnapshot = captureDraftSnapshot(activeChatCode);
   if (navigator.onLine) {
     draftInput.value = "";
-    // v159: sending your own message dismisses the "New messages" divider.
+    // v160: sending your own message dismisses the "New messages" divider.
     newMessagesAnchorTs = 0;
     newMessagesAnchorChat = "";
     // A pending autosave notice belongs to the text just sent, not the now-empty composer.
@@ -12593,9 +12944,43 @@ function stopPlayingVoice() {
   if (playingVoiceBtn) {
     const icon = playingVoiceBtn.querySelector(".msg-audio-play");
     if (icon) icon.textContent = "▶";
+    const timeEl = playingVoiceBtn.querySelector(".msg-audio-time");
+    const totalMs = Number(playingVoiceBtn.getAttribute("data-audio-ms")) || 0;
+    if (timeEl && totalMs && window.BetaVoice) timeEl.textContent = BetaVoice.formatDuration(totalMs);
     playingVoiceBtn.classList.remove("playing");
   }
   playingVoiceEl = null; playingVoiceBtn = null;
+}
+// v160: playback speed (1x / 1.5x / 2x) + draggable waveform seek bar.
+const VOICE_SPEEDS = [1, 1.5, 2];
+let voiceScrub = null;
+function voiceSpeedFor(speedBtn) {
+  const v = parseFloat(speedBtn && speedBtn.getAttribute("data-audio-speed"));
+  return VOICE_SPEEDS.indexOf(v) >= 0 ? v : 1;
+}
+function voiceSpeedLabel(v) { return v === 1 ? "1x" : v + "x"; }
+function cycleVoiceSpeed(speedBtn) {
+  const wrap = speedBtn.closest(".msg-audio-wrap");
+  const audioBtn = wrap && wrap.querySelector(".msg-audio");
+  const current = voiceSpeedFor(speedBtn);
+  const next = VOICE_SPEEDS[(VOICE_SPEEDS.indexOf(current) + 1) % VOICE_SPEEDS.length];
+  speedBtn.setAttribute("data-audio-speed", String(next));
+  speedBtn.textContent = voiceSpeedLabel(next);
+  speedBtn.setAttribute("aria-label", "Playback speed " + voiceSpeedLabel(next));
+  if (audioBtn && playingVoiceBtn === audioBtn && playingVoiceEl) {
+    try { playingVoiceEl.playbackRate = next; } catch (_) {}
+  }
+}
+function updateVoiceProgress(audio, btn) {
+  const fill = btn.querySelector(".msg-audio-fill");
+  const track = btn.querySelector(".msg-audio-track");
+  const timeEl = btn.querySelector(".msg-audio-time");
+  if (audio.duration && isFinite(audio.duration)) {
+    const ratio = Math.min(1, Math.max(0, audio.currentTime / audio.duration));
+    if (fill) fill.style.width = (ratio * 100) + "%";
+    if (track) track.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+    if (timeEl && window.BetaVoice) timeEl.textContent = BetaVoice.formatDuration(audio.currentTime * 1000);
+  }
 }
 messagesEl.addEventListener("pointerdown", (e) => {
   const track = e.target.closest ? e.target.closest(".msg-audio-track") : null;
@@ -12603,12 +12988,22 @@ messagesEl.addEventListener("pointerdown", (e) => {
   const btn = track.closest(".msg-audio");
   if (btn && playingVoiceBtn === btn && playingVoiceEl) {
     applyVoiceSeek(playingVoiceEl, btn, voiceSeekRatio(e, track));
+    voiceScrub = { pointerId: e.pointerId, btn, track };
     voiceJustScrubbed = 1;
     clearTimeout(voiceJustScrubbedTimer);
     voiceJustScrubbedTimer = setTimeout(() => { voiceJustScrubbed = 0; }, 400);   // a drag that never becomes a click must not eat the next pause tap
   }
 });
+messagesEl.addEventListener("pointermove", (e) => {
+  if (!voiceScrub || e.pointerId !== voiceScrub.pointerId) return;
+  if (playingVoiceBtn !== voiceScrub.btn || !playingVoiceEl) return;
+  applyVoiceSeek(playingVoiceEl, voiceScrub.btn, voiceSeekRatio(e, voiceScrub.track));
+});
+messagesEl.addEventListener("pointerup", () => { voiceScrub = null; });
+messagesEl.addEventListener("pointercancel", () => { voiceScrub = null; });
 messagesEl.addEventListener("click", (e) => {
+  const speedBtn = e.target.closest ? e.target.closest(".msg-audio-speed") : null;
+  if (speedBtn) { cycleVoiceSpeed(speedBtn); return; }
   const btn = e.target.closest ? e.target.closest(".msg-audio") : null;
   if (!btn) return;
   const src = btn.getAttribute("data-audio-src");
@@ -12617,13 +13012,12 @@ messagesEl.addEventListener("click", (e) => {
   if (playingVoiceBtn === btn) { stopPlayingVoice(); return; }   // tap again = pause
   stopPlayingVoice();
   const audio = new Audio(src);
+  const wrap = btn.closest(".msg-audio-wrap");
+  audio.playbackRate = voiceSpeedFor(wrap ? wrap.querySelector(".msg-audio-speed") : null);
   const seekTrack = e.target.closest ? e.target.closest(".msg-audio-track") : null;
   if (seekTrack) applyVoiceSeek(audio, btn, voiceSeekRatio(e, seekTrack));
   const icon = btn.querySelector(".msg-audio-play");
-  const fill = btn.querySelector(".msg-audio-fill");
-  audio.addEventListener("timeupdate", () => {
-    if (fill && audio.duration && isFinite(audio.duration)) fill.style.width = Math.min(100, (audio.currentTime / audio.duration) * 100) + "%";
-  });
+  audio.addEventListener("timeupdate", () => updateVoiceProgress(audio, btn));
   audio.addEventListener("ended", stopPlayingVoice);
   audio.addEventListener("error", () => { stopPlayingVoice(); showToast("Couldn't play that voice message."); });
   playingVoiceEl = audio; playingVoiceBtn = btn;

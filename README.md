@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v159 · 30 December 2026 |
+| **Source snapshot** | v160 · 30 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=159.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=160.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -160,6 +160,15 @@ together so a new release never reuses an old immutable URL.
 ### WhatsApp-style tap-and-hold message menu (v159)
 
 - **Tap and hold:** press and hold a message bubble for ~0.45s → the emoji reaction bar AND the message action row (React / Reply / Forward / Pin / Info / Edit / Delete) open together next to that message. Moving the finger (scroll/swipe) or lifting early cancels the hold; short tap, double-tap ❤️ and swipe-to-reply keep working. On desktop, right-click opens the same menu. Tapping outside or Escape closes it. Web 159.0.0 / cache `betachat-shell-v159`; Android 159.0.0 / versionCode 21.
+
+### Chat tools bundle (v160)
+
+- **Copy + multi-select:** long-press/⋯ menu has **Copy** (clipboard) and **Select**; selection mode shows a toolbar with count, **Forward** (multiple messages in order) and **Delete**.
+- **Delete for me / Delete for everyone:** delete opens a choice; "Delete for me" hides the message locally per account + chat in localStorage (no Firebase change), "Delete for everyone" is offered only for your own messages/admins and marks the shared message deleted.
+- **Media, links & docs:** chat settings row opens a gallery modal with Photos / Files / Links tabs built from loaded messages.
+- **Jump to date:** chat settings row opens a date picker; jumps to the first message on that date (or the next available message after it) with highlight.
+- **Voice message controls:** 1x / 1.5x / 2x speed button, waveform track with draggable seek bar/thumb and live time while playing.
+- **Unread jump:** opening a chat with unread incoming messages scrolls to the "New messages" divider instead of the bottom. Web 160.0.0 / cache `betachat-shell-v160`; Android 160.0.0 / versionCode 22.
 
 ## Run it locally
 

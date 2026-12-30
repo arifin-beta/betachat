@@ -7,14 +7,14 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=159.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=159.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=160.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=160.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=159.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=159.0.0" />
+<link rel="stylesheet" href="css/style.css?v=160.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=160.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -220,6 +220,13 @@
             <button type="button" id="bot-memory-open" class="icon-btn bot-only-control hidden" aria-label="Bot memory settings" title="Bot memory settings">✧</button>
             <button id="chat-settings-btn" class="icon-btn" title="Chat info"><svg viewBox="0 0 24 24" aria-hidden="true" class="dots-v"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="legacy-gear" style="display:none"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a1.7 1.7 0 0 0 .3 1.9l.1.1-2.1 2.1-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-3v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.1-2.1.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H5.3v-3h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2.1-2.1.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h3v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.1 2.1-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v3h-.2a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
           </div>
+        </div>
+        <!-- v160: multi-select toolbar -->
+        <div id="selection-bar" class="selection-bar hidden" role="toolbar" aria-label="Selected messages">
+          <button id="selection-cancel-btn" class="icon-btn" type="button" aria-label="Cancel selection" title="Cancel selection">✕</button>
+          <span id="selection-count" class="selection-count">0 selected</span>
+          <button id="selection-forward-btn" class="link-btn selection-action" type="button">Forward</button>
+          <button id="selection-delete-btn" class="link-btn selection-action danger" type="button">Delete</button>
         </div>
         <!-- hidden inputs still used by the settings panel actions below -->
         <input id="group-photo-input" type="file" accept="image/*" class="hidden" />
@@ -467,6 +474,16 @@
           <span class="chat-settings-row-label">Search messages</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
+        <button id="media-gallery-btn" class="chat-settings-row" title="Media, links and docs">
+          <span class="chat-settings-row-icon">🖼</span>
+          <span class="chat-settings-row-label">Media, links &amp; docs</span>
+          <span class="chat-settings-row-arrow">›</span>
+        </button>
+        <button id="date-jump-btn" class="chat-settings-row" title="Jump to a date">
+          <span class="chat-settings-row-icon">📅</span>
+          <span class="chat-settings-row-label">Jump to date</span>
+          <span class="chat-settings-row-arrow">›</span>
+        </button>
         <button id="members-btn" class="chat-settings-row" title="View members">
           <span class="chat-settings-row-icon">👥</span>
           <span id="chat-settings-members-label" class="chat-settings-row-label">Members</span>
@@ -543,9 +560,47 @@
   <div id="modal-forward-backdrop" class="modal-backdrop hidden">
     <div class="modal forward-modal">
       <div class="modal-header"><div class="modal-title">Forward message</div><button id="forward-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
-      <div class="forward-copy">Choose a conversation to receive this message.</div>
+      <div id="forward-copy" class="forward-copy">Choose a conversation to receive this message.</div>
       <div id="forward-chat-list" class="forward-chat-list"></div>
       <div class="modal-gap"></div><button id="forward-send-btn" class="button full" disabled>Forward</button>
+    </div>
+  </div>
+
+  <!-- DELETE CHOICE MODAL (v160) -->
+  <div id="modal-delete-choice-backdrop" class="modal-backdrop hidden">
+    <div class="modal confirm-modal delete-choice-modal">
+      <div id="delete-choice-title" class="modal-title">Delete message?</div>
+      <div id="delete-choice-text" class="confirm-text">Choose who this is removed for.</div>
+      <div class="delete-choice-actions">
+        <button id="delete-for-me-btn" class="button full ghost" type="button">Delete for me</button>
+        <button id="delete-for-everyone-btn" class="button full danger-button" type="button">Delete for everyone</button>
+        <button id="delete-choice-cancel-btn" class="button full ghost" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MEDIA GALLERY MODAL (v160) -->
+  <div id="modal-media-gallery-backdrop" class="modal-backdrop hidden">
+    <div class="modal media-gallery-modal">
+      <div class="modal-header"><div class="modal-title">Media, links &amp; docs</div><button id="media-gallery-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
+      <div class="media-gallery-tabs" role="tablist" aria-label="Media gallery">
+        <button type="button" class="media-gallery-tab active" data-gallery-tab="photos" role="tab" aria-selected="true">Photos</button>
+        <button type="button" class="media-gallery-tab" data-gallery-tab="files" role="tab" aria-selected="false">Files</button>
+        <button type="button" class="media-gallery-tab" data-gallery-tab="links" role="tab" aria-selected="false">Links</button>
+      </div>
+      <div id="media-gallery-content" class="media-gallery-content"></div>
+      <div class="media-gallery-hint">Showing items from loaded messages.</div>
+    </div>
+  </div>
+
+  <!-- JUMP TO DATE MODAL (v160) -->
+  <div id="modal-date-jump-backdrop" class="modal-backdrop hidden">
+    <div class="modal date-jump-modal">
+      <div class="modal-header"><div class="modal-title">Jump to date</div><button id="date-jump-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
+      <input id="date-jump-input" class="input" type="date" aria-label="Pick a date" />
+      <div id="date-jump-error" class="error hidden" role="alert" aria-live="polite"></div>
+      <div class="modal-gap"></div>
+      <button id="date-jump-go-btn" class="button full" type="button">Go to date</button>
     </div>
   </div>
 
@@ -1532,16 +1587,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=159.0.0"></script>
-  <script src="js/audit-log.js?v=159.0.0"></script>
-  <script src="js/notify.js?v=159.0.0"></script>
-  <script src="js/sparkline.js?v=159.0.0"></script>
-  <script src="js/birthdays.js?v=159.0.0"></script>
-  <script src="js/anniversaries.js?v=159.0.0"></script>
-  <script src="js/voicenotes.js?v=159.0.0"></script>
-  <script src="js/sanitize.js?v=159.0.0"></script>
-  <script src="js/app.js?v=159.0.0"></script>
-  <script src="js/ui.js?v=159.0.0"></script>
+  <script src="js/permissions.js?v=160.0.0"></script>
+  <script src="js/audit-log.js?v=160.0.0"></script>
+  <script src="js/notify.js?v=160.0.0"></script>
+  <script src="js/sparkline.js?v=160.0.0"></script>
+  <script src="js/birthdays.js?v=160.0.0"></script>
+  <script src="js/anniversaries.js?v=160.0.0"></script>
+  <script src="js/voicenotes.js?v=160.0.0"></script>
+  <script src="js/sanitize.js?v=160.0.0"></script>
+  <script src="js/app.js?v=160.0.0"></script>
+  <script src="js/ui.js?v=160.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>
