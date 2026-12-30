@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v155 · 30 December 2026 |
+| **Source snapshot** | v156 · 30 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=155.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=156.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -140,9 +140,9 @@ together so a new release never reuses an old immutable URL.
 - **Chat archive:** archive any chat from chat settings; it leaves the main list and its count and sits under an expandable `Archived (N)` heading at the bottom of the list. "Unarchive chat" restores it. Archived state is per account and per device (localStorage).
 - **Per-chat password lock:** set a password (4+ characters, confirmed) from chat settings. A locked chat shows only the header and lock screen until the password is verified: messages are not loaded, no draft is restored, nothing is marked read, and sending, forwarding, queued sends, bot attachments and notifications are blocked while locked. Changing or removing the lock requires the current password. Only a salted PBKDF2-SHA256 hash (150,000 iterations, with an iterated SHA-256 fallback when WebCrypto is unavailable) is stored; the unlocked state is in memory only and relocks after reload or sign-out. Web 153.0.0 / cache `betachat-shell-v153`; Android 153.0.0 / versionCode 15.
 
-### Private folder for locked chats (v155)
+### Private folder for locked chats (v156)
 
-- **Private folder:** locked chats (those still behind their password gate) leave the main chat list entirely and collect under an expandable `Private (N)` heading at the bottom of the list, next to `Archived`. A phone-picker never sees the private chats, their names, previews, timestamps, unread dots or pending-request badges; they are hidden from the dm/group/unread/stories filters too. Unlocking a chat with its password brings it back into the main list for that session; reload or sign-out sends it back to the Private folder. The app badge counts no unread or pending-request signals from locked chats. Web 155.0.0 / cache `betachat-shell-v155`; Android 155.0.0 / versionCode 16.
+- **Private folder:** locked chats (those still behind their password gate) leave the main chat list entirely and collect under an expandable `Private (N)` heading at the bottom of the list, next to `Archived`. A phone-picker never sees the private chats, their names, previews, timestamps, unread dots or pending-request badges; they are hidden from the dm/group/unread/stories filters too. Unlocking a chat with its password brings it back into the main list for that session; reload or sign-out sends it back to the Private folder. The app badge counts no unread or pending-request signals from locked chats. Web 156.0.0 / cache `betachat-shell-v156`; Android 156.0.0 / versionCode 16.
 
 ## Run it locally
 

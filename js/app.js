@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "155.0.0";
-const BETACHAT_RELEASE = "v155";
+const BETACHAT_VERSION = "156.0.0";
+const BETACHAT_RELEASE = "v156";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3350,7 +3350,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v155 (" + (d.swNamespace || "betachat-shell-v155") + ")");
+    diagSet("owner-diag-version", "v156 (" + (d.swNamespace || "betachat-shell-v156") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -6365,7 +6365,7 @@ function renderChatList() {
     (a, b) => (b.lastActivity || 0) - (a.lastActivity || 0)
   );
   // v153: archived chats leave the main list and collect under an "Archived" heading.
-  // v155: locked chats (lock gate active) leave the main list too and collect under a
+  // v156: locked chats (lock gate active) leave the main list too and collect under a
   // "Private" heading — hidden from phone-pickers until the per-chat password unlocks
   // them for this session.
   const groups = sortedGroups.filter((g) => !isArchivedSafe(g.code) && !isPrivateSafe(g.code));
@@ -6397,7 +6397,7 @@ function renderChatList() {
   // badge drop to zero whenever a chat search hid every row.
   let unreadCount = 0;
   Object.values(currentGroupsCache).forEach((g) => {
-    // v155: locked chats must not leak an unread signal to a phone-picker, so they
+    // v156: locked chats must not leak an unread signal to a phone-picker, so they
     // never count toward the app badge or the Unread filter.
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
     const lastRead = myReadsCache[g.code] || 0;
@@ -6427,7 +6427,7 @@ function renderChatList() {
       const privateNow = isPrivateSafe(g.code);
       const memberCount = g.members ? Object.keys(g.members).length : 0;
       const lastRead = myReadsCache[g.code] || 0;
-      // v155: a locked chat inside the Private folder must not leak activity — no
+      // v156: a locked chat inside the Private folder must not leak activity — no
       // unread dot, no timestamp, no pending-request badge for a phone-picker.
       const unread = !privateNow && (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
       const pendingRequests = privateNow ? 0 : (joinRequestCounts[g.code] || 0);
@@ -6623,7 +6623,7 @@ function renderChatList() {
     cursor.remove();
     cursor = next;
   }
-  // v155: pending requests inside locked chats must not leak either — they never
+  // v156: pending requests inside locked chats must not leak either — they never
   // count toward the app badge while the chat is lock-gated.
   const totalPendingRequests = Object.entries(joinRequestCounts).reduce((sum, [code, n]) => {
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) return sum;
@@ -9466,7 +9466,7 @@ async function submitChatLockPassword() {
     unlockedChats.add(code);
     hideChatLockScreen();
     enterOpenChatSession(code);
-    // v155: the chat just left the Private folder, so repaint the list.
+    // v156: the chat just left the Private folder, so repaint the list.
     if (typeof renderChatList === "function") renderChatList();
     if (chatSettingsBackdrop && !chatSettingsBackdrop.classList.contains("hidden")) refreshChatSettingsPanel();
   } finally {
@@ -10294,6 +10294,15 @@ function loadOlderMessages() {
     if (msgs.some((m) => m.deleted)) refreshChatListPreview(code);
     // keep the reader at the same message instead of jumping to the bottom
     messagesEl.scrollTop = messagesEl.scrollHeight - keepScroll;
+    // v156: this callback's `keepScroll` is a one-shot snapshot from the moment the
+    // button was tapped. Leaving it subscribed as the live listener made every
+    // LATER message re-run the restore line above (with that stale offset) and
+    // re-set suppressBottomScroll — the "chat suddenly jumps up when the other
+    // side sends a text" bug. The older page is in place now, so hand the live
+    // channel back to the normal listener (which also follows new messages again).
+    ref.off("value", cb);
+    messagesListener = null;
+    listenToMessages(code);
   });
   messagesListener = () => ref.off("value", cb);
 }
