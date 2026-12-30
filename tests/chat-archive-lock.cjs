@@ -13,6 +13,7 @@ const root = path.join(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "js", "app.js"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "css", "style.css"), "utf8");
+const theme = fs.readFileSync(path.join(root, "css", "theme.css"), "utf8");
 
 const start = source.indexOf("// ---------- v153: chat archive + per-chat lock (storage + password hashing) ----------");
 const end = source.indexOf("// Sounds & vibration for the whole app (per-chat muting stays the switch above).");
@@ -132,6 +133,13 @@ function makeContext(options) {
   assert.match(source, /bot-attachment-send[\s\S]*?isChatLockGateActive\(code\)/, "bot attachment send is gated");
   assert.match(source, /function notifyNewMessage\(g\) \{[\s\S]*?isChatLockGateActive\(g\.code\)/, "locked chat notifications are suppressed");
   assert.match(source, /unlockedChats\.clear\(\)/, "sign-out clears session unlocks");
+  assert.match(source, /function renderChatList\(\) \{[\s\S]*?const privateGroups = sortedGroups\.filter\(\(g\) => isPrivateSafe\(g\.code\)\);/, "renderChatList splits lock-gated chats into the Private group");
+  assert.match(source, /const isPrivateSafe = \(code\) => typeof isChatLockGateActive === "function" && isChatLockGateActive\(code\);/, "isPrivateSafe maps to the lock gate");
+  assert.match(source, /privateGroups\.length\) \{[^}]*privateHeadingNode\(privateGroups\.length\)/, "Private heading is rendered after archived");
+  assert.match(source, /function privateHeadingNode\(count\) \{[\s\S]*?chat-private-heading[\s\S]*?renderChatList\.__privateExpanded/, "Private heading node exists with its own expanded state");
+  assert.match(source, /Object\.entries\(joinRequestCounts\)\.reduce[\s\S]*?isChatLockGateActive\(code\)/, "app badge skips pending requests of locked chats");
+  // v154: locked chats never leak an unread signal to the badge.
+  assert.match(source, /unreadCount = 0;[\s\S]*?isChatLockGateActive\(g\.code\)\) return;/, "unread count skips lock-gated chats");
 
   // --- Markup + styles exist ---
   for (const id of ["archive-chat-btn", "archive-chat-label", "lock-chat-btn", "lock-chat-status", "chat-lock-screen", "chat-lock-input", "chat-lock-error", "chat-lock-unlock-btn", "modal-chat-lock-backdrop", "chat-lock-current-input", "chat-lock-new-input", "chat-lock-confirm-input", "chat-lock-save-btn", "chat-lock-remove-btn"]) {
@@ -141,6 +149,11 @@ function makeContext(options) {
   assert.match(html, /id="chat-lock-input"[^>]*type="password"|type="password"[^>]*id="chat-lock-input"/, "unlock input is a password field");
   assert.match(css, /\.chat-view\.chat-locked\s*>\s*:not\(\.chat-header\):not\(\.chat-lock-screen\)\s*\{\s*display:\s*none\s*!important;\s*\}/, "locked chat hides messages and composer");
   assert.match(css, /\.chat-archived-heading\s*\{/, "archived heading style exists");
+  assert.match(css, /\.chat-private-heading\s*\{/, "private heading style exists");
+  assert.match(css, /\.chat-row\.chat-row-private \.chat-row-meta\s*\{/, "private row meta style exists");
+  assert.match(css, /\.chat-row\.chat-row-private \.chat-row-time\s*\{\s*display:\s*none;\s*\}/, "private rows hide their timestamp");
+  assert.match(theme, /\.sidebar\[data-filter="dm"\] \.chat-private-heading[\s\S]*?\.chat-private-heading,/, "private heading is hidden under every chat filter");
+  assert.match(theme, /\.sidebar\[data-filter="unread"\] \.chat-row\.chat-row-private,/, "private rows are hidden under the unread filter");
 
   console.log("PASS: archive + lock helpers, password hashing (PBKDF2 + fallback), storage isolation and source gates");
 })().catch((error) => {

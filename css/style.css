@@ -2500,3 +2500,12 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .chat-archived-heading .chat-archived-count { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--t-surface-3, var(--surface-hover)); color: var(--t-text-2, var(--muted)); font-size: 11px; }
 .chat-archived-heading .chat-archived-chevron { font-size: 12px; }
 .chat-row.archived-row { opacity: .86; }
+/* v154: locked chats collect under a Private heading — hidden from phone-pickers
+   until the per-chat password unlocks them for this session. */
+.chat-private-heading { display: flex; align-items: center; gap: 8px; width: calc(100% - 24px); margin: 8px 12px 4px; padding: 10px 12px; border: 1px solid var(--t-accent, var(--green)); border-radius: 14px; background: var(--t-surface-2, transparent); color: var(--t-accent, var(--green)); font: 700 12.5px 'Inter', system-ui, sans-serif; letter-spacing: .02em; cursor: pointer; text-align: left; }
+.chat-private-heading:hover, .chat-private-heading:focus-visible { background: var(--t-surface-3, var(--surface-hover)); }
+.chat-private-heading .chat-private-label { flex: 1; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+.chat-private-heading .chat-private-count { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--t-accent, var(--green)); color: var(--t-accent-ink, #fff); font-size: 11px; }
+.chat-private-heading .chat-private-chevron { font-size: 12px; }
+.chat-row.chat-row-private .chat-row-meta { font-style: italic; opacity: .78; }
+.chat-row.chat-row-private .chat-row-time { display: none; }

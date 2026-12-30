@@ -268,6 +268,35 @@ const page_html = `<!doctype html><html data-theme="dark"><head><meta charset="u
     assert.match(lockedRow.cls, /chat-row-locked/, "locked row is marked");
     assert.match(await page.locator('#chat-list .chat-row[data-code="c1"]').getAttribute("aria-label"), /\(locked\)/, "locked row announces its state");
 
+    // ---------- 4b. v154: locked chats leave the main list for the Private folder ----------
+    await state(() => {
+      unlockedChats.clear(); window.listenCalls = 0; window.markReadCalls = 0; window.restoreDraftCalls = 0; window.badgeValue = null;
+      document.getElementById("modal-chat-settings-backdrop").classList.add("hidden");
+      closeActiveChat();
+      renderChatList();
+    });
+    rows = await listRows();
+    assert.deepEqual(rows.map((r) => r.code), ["c2"], "lock-gated chat leaves the main list entirely");
+    assert.equal(await page.locator("#chat-list-count").textContent(), "1", "main list count excludes the private chat");
+    assert.equal(await page.locator(".chat-private-heading .chat-private-count").textContent(), "1", "Private heading shows one hidden chat");
+    assert.equal(await isHidden(".chat-private-heading"), false, "Private heading is visible in the unfiltered list");
+    assert.equal(await state(() => window.badgeValue), 1, "unread badge does not count the locked chat (only c2's unread)");
+    // expanding the Private heading reveals the locked row with no timestamp and no unread dot
+    await page.locator(".chat-private-heading").click();
+    rows = await listRows();
+    assert.deepEqual(rows.map((r) => r.code), ["c2", "c1"], "expanding Private reveals the locked row after the main list");
+    assert.match(rows[1].cls, /chat-row-private/, "private row is marked");
+    assert.match(rows[1].cls, /chat-row-locked/, "private row still carries the locked mark");
+    assert.equal(rows[1].meta, "Locked chat", "private row shows no message preview");
+    assert.equal(await page.locator('#chat-list .chat-row[data-code="c1"] .chat-row-time').isVisible(), false, "private row hides its timestamp");
+    assert.equal(await page.locator('.chat-row[data-code="c1"] .chat-row-unread-dot').count(), 0, "private row shows no unread dot");
+    assert.equal(await page.locator(".chat-private-heading").getAttribute("aria-expanded"), "true", "Private heading reports expanded state");
+    // opening the private chat still requires its password (existing lock gate)
+    await page.locator('#chat-list .chat-row[data-code="c1"]').click();
+    assert.equal(await state(() => document.getElementById("chat-view").classList.contains("chat-locked")), true, "private chat opens gated");
+    assert.equal(await isHidden("#chat-lock-screen"), false, "lock screen is shown for the private chat");
+    await state(() => closeActiveChat());
+
     // ---------- 5. reload relocks; wrong password rejected; correct unlocks ----------
     await state(() => {
       unlockedChats.clear(); window.listenCalls = 0; window.markReadCalls = 0; window.restoreDraftCalls = 0;
@@ -275,6 +304,8 @@ const page_html = `<!doctype html><html data-theme="dark"><head><meta charset="u
       closeActiveChat();
     });
     await state(() => { draftInput.value = "typing before opening"; });
+    // Private folder is still expanded from 4b (state persists on the render fn),
+    // so the locked row is already in the list.
     await page.locator('#chat-list .chat-row[data-code="c1"]').click();
     assert.equal(await state(() => document.getElementById("chat-view").classList.contains("chat-locked")), true, "locked chat opens gated");
     assert.equal(await isHidden("#chat-lock-screen"), false, "lock screen is shown");

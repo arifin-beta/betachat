@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "153.0.0";
-const BETACHAT_RELEASE = "v153";
+const BETACHAT_VERSION = "154.0.0";
+const BETACHAT_RELEASE = "v154";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3350,7 +3350,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v153 (" + (d.swNamespace || "betachat-shell-v153") + ")");
+    diagSet("owner-diag-version", "v154 (" + (d.swNamespace || "betachat-shell-v154") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -6352,9 +6352,11 @@ function notifyNewJoinRequest(g) {
 
 function renderChatList() {
   const archivedExpanded = !!renderChatList.__archivedExpanded;
+  const privateExpanded = !!renderChatList.__privateExpanded;
   const chatQuery = (chatListSearch && chatListSearch.value || "").trim().toLowerCase();
   const isArchivedSafe = (code) => typeof isChatArchived === "function" && isChatArchived(code);
   const isLockedSafe = (code) => typeof isChatLocked === "function" && isChatLocked(code);
+  const isPrivateSafe = (code) => typeof isChatLockGateActive === "function" && isChatLockGateActive(code);
   const sortedGroups = Object.values(currentGroupsCache).filter((g) => {
     if (!chatQuery) return true;
     const other = g.isDirect ? otherMemberKeys(g).map((k) => profileFor(k, (g.members || {})[k]).name).join(" ") : "";
@@ -6363,8 +6365,12 @@ function renderChatList() {
     (a, b) => (b.lastActivity || 0) - (a.lastActivity || 0)
   );
   // v153: archived chats leave the main list and collect under an "Archived" heading.
-  const groups = sortedGroups.filter((g) => !isArchivedSafe(g.code));
-  const archivedGroups = sortedGroups.filter((g) => isArchivedSafe(g.code));
+  // v154: locked chats (lock gate active) leave the main list too and collect under a
+  // "Private" heading — hidden from phone-pickers until the per-chat password unlocks
+  // them for this session.
+  const groups = sortedGroups.filter((g) => !isArchivedSafe(g.code) && !isPrivateSafe(g.code));
+  const archivedGroups = sortedGroups.filter((g) => isArchivedSafe(g.code) && !isPrivateSafe(g.code));
+  const privateGroups = sortedGroups.filter((g) => isPrivateSafe(g.code));
   renderAnnouncementBanner();
   renderBirthdayBanner();
   renderAnniversaryBanner();
@@ -6391,10 +6397,13 @@ function renderChatList() {
   // badge drop to zero whenever a chat search hid every row.
   let unreadCount = 0;
   Object.values(currentGroupsCache).forEach((g) => {
+    // v154: locked chats must not leak an unread signal to a phone-picker, so they
+    // never count toward the app badge or the Unread filter.
+    if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
     const lastRead = myReadsCache[g.code] || 0;
     if ((g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username) unreadCount++;
   });
-  if (groups.length === 0 && archivedGroups.length === 0) {
+  if (groups.length === 0 && archivedGroups.length === 0 && privateGroups.length === 0) {
     let empty = chatListEl.querySelector(".empty-list-msg");
     const emptyClass = "empty-list-msg" + (chatQuery ? " search-empty-list no-results" : "");
     const emptyHtml = chatQuery ? noResultsInnerHtml(chatQuery)
@@ -6415,10 +6424,13 @@ function renderChatList() {
     const renderRow = (g) => {
       const archived = isArchivedSafe(g.code);
       const lockedNow = isLockedSafe(g.code);
+      const privateNow = isPrivateSafe(g.code);
       const memberCount = g.members ? Object.keys(g.members).length : 0;
       const lastRead = myReadsCache[g.code] || 0;
-      const unread = (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
-      const pendingRequests = joinRequestCounts[g.code] || 0;
+      // v154: a locked chat inside the Private folder must not leak activity — no
+      // unread dot, no timestamp, no pending-request badge for a phone-picker.
+      const unread = !privateNow && (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
+      const pendingRequests = privateNow ? 0 : (joinRequestCounts[g.code] || 0);
 
       // For DMs, show the other person's live display name + photo instead of
       // the raw "you & them" group name / a name-colored initials circle.
@@ -6441,7 +6453,7 @@ function renderChatList() {
       }
       const nameHtml = escapeHtml(rowName) + bdayTag + (g.isDirect && otherMemberKeys(g)[0] ? sweetheartNameHtml(otherMemberKeys(g)[0]) : "");
       const metaText = lockedNow ? "Locked chat" : (g.lastMessage || (g.isDirect ? "Start a conversation" : memberCount + " member" + (memberCount !== 1 ? "s" : "")));
-      const timeText = g.lastActivity ? timeLabel(g.lastActivity) : "";
+      const timeText = privateNow ? "" : (g.lastActivity ? timeLabel(g.lastActivity) : "");
       const active = activeChatCode === g.code;
       const kind = g.isDirect ? (g.isBotChat ? "bot" : "dm") : "group";
       const ariaLabel = "Open chat: " + rowName + (lockedNow ? " (locked)" : "");
@@ -6450,7 +6462,7 @@ function renderChatList() {
       let row = existingRows.get(g.code);
       if (!row) {
         row = document.createElement("div");
-        row.className = "chat-row" + (active ? " active" : "") + (archived ? " archived-row" : "") + (lockedNow ? " chat-row-locked" : "");
+        row.className = "chat-row" + (active ? " active" : "") + (archived ? " archived-row" : "") + (lockedNow ? " chat-row-locked" : "") + (privateNow ? " chat-row-private" : "");
         row.setAttribute("role", "button");
         row.tabIndex = 0;
         row.setAttribute("aria-label", ariaLabel);
@@ -6483,6 +6495,7 @@ function renderChatList() {
         if (row.classList.contains("active") !== active) row.classList.toggle("active", active);
         if (row.classList.contains("archived-row") !== archived) row.classList.toggle("archived-row", archived);
         if (row.classList.contains("chat-row-locked") !== lockedNow) row.classList.toggle("chat-row-locked", lockedNow);
+        if (row.classList.contains("chat-row-private") !== privateNow) row.classList.toggle("chat-row-private", privateNow);
         if (row.dataset.kind !== kind) row.dataset.kind = kind;
         if (row.getAttribute("aria-label") !== ariaLabel) row.setAttribute("aria-label", ariaLabel);
         if (prev.avatarHtml !== avatarHtml) {
@@ -6564,10 +6577,38 @@ function renderChatList() {
       heading.setAttribute("aria-label", label + " chats (" + count + ")");
       return heading;
     }
+    function privateHeadingNode(count) {
+      let heading = renderChatList.__privateHeadingEl;
+      if (!heading) {
+        heading = document.createElement("button");
+        heading.type = "button";
+        heading.className = "chat-private-heading";
+        const togglePrivate = () => { renderChatList.__privateExpanded = !renderChatList.__privateExpanded; renderChatList(); };
+        heading.addEventListener("click", togglePrivate);
+        heading.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          togglePrivate();
+        });
+        renderChatList.__privateHeadingEl = heading;
+      }
+      const label = privateExpanded ? "Hide private chats" : "Private";
+      const html = '<span class="chat-private-label">' + label + '</span>' +
+        '<span class="chat-private-count">' + count + '</span>' +
+        '<span class="chat-private-chevron" aria-hidden="true">' + (privateExpanded ? "▾" : "▸") + "</span>";
+      if (heading.__bcSig !== html) { heading.__bcSig = html; heading.innerHTML = html; }
+      heading.setAttribute("aria-expanded", privateExpanded ? "true" : "false");
+      heading.setAttribute("aria-label", label + " chats (" + count + ")");
+      return heading;
+    }
     groups.forEach(renderRow);
     if (archivedGroups.length) {
       desiredNodes.push(archivedHeadingNode(archivedGroups.length));
       if (archivedExpanded) archivedGroups.forEach(renderRow);
+    }
+    if (privateGroups.length) {
+      desiredNodes.push(privateHeadingNode(privateGroups.length));
+      if (privateExpanded) privateGroups.forEach(renderRow);
     }
   }
   // Keep existing rows (and their avatars/images) in place — only move, add, or
@@ -6582,7 +6623,12 @@ function renderChatList() {
     cursor.remove();
     cursor = next;
   }
-  const totalPendingRequests = Object.values(joinRequestCounts).reduce((sum, n) => sum + n, 0);
+  // v154: pending requests inside locked chats must not leak either — they never
+  // count toward the app badge while the chat is lock-gated.
+  const totalPendingRequests = Object.entries(joinRequestCounts).reduce((sum, [code, n]) => {
+    if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) return sum;
+    return sum + n;
+  }, 0);
   updateAppBadge(Object.keys(currentGroupsCache).length === 0 ? 0 : unreadCount + totalPendingRequests);
 }
 
@@ -9420,6 +9466,8 @@ async function submitChatLockPassword() {
     unlockedChats.add(code);
     hideChatLockScreen();
     enterOpenChatSession(code);
+    // v154: the chat just left the Private folder, so repaint the list.
+    if (typeof renderChatList === "function") renderChatList();
     if (chatSettingsBackdrop && !chatSettingsBackdrop.classList.contains("hidden")) refreshChatSettingsPanel();
   } finally {
     chatLockVerifyBusy = false;
