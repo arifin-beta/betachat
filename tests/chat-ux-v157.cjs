@@ -25,7 +25,7 @@ function between(source, startText, endText, label) {
 // ---------- 1. pin + draft preview helpers (real source in a VM) ----------
 const helperSource = between(
   app,
-  "// v157: pinned chats — per-account, per-device (localStorage only, like archive).",
+  "function pinnedStorageKey()",
   "function chatLockStorageKey(code)",
   "v157 pin/draft helpers",
 );
@@ -99,20 +99,20 @@ assert.match(app, /if \(pinChatLabel\) pinChatLabel\.textContent = \(typeof isCh
 assert.match(app, /if \(pinChatBtn\) pinChatBtn\.addEventListener\("click", \(\) => \{[\s\S]*?setChatPinned\(code, next\);[\s\S]*?showToast\(next \? "Chat pinned" : "Chat unpinned", "success"\);/, "pin row toggles pin state with a toast");
 
 // ---------- 5. new messages divider + open-chat anchor ----------
-assert.match(app, /listenToMessages\(code\);\s*\n\s*\/\/ v157: capture the last-read stamp BEFORE markRead\(\) advances it[\s\S]*?newMessagesAnchorChat = code;\s*\n\s*newMessagesAnchorTs = Number\(myReadsCache\[code\] \|\| 0\);\s*\n\s*markRead\(code\);/, "open chat captures the read anchor before markRead advances it");
+assert.match(app, /listenToMessages\(code\);\s*\n\s*\/\/ v\d+: capture the last-read stamp BEFORE markRead\(\) advances it[\s\S]*?newMessagesAnchorChat = code;\s*\n\s*newMessagesAnchorTs = Number\(myReadsCache\[code\] \|\| 0\);\s*\n\s*markRead\(code\);/, "open chat captures the read anchor before markRead advances it");
 const renderSource = between(app, "function renderMessages(rawMsgs, arrivingMessageIds) {", "\n// ---------- reactions ----------", "renderMessages");
 assert.match(renderSource, /else if \(child\.classList\.contains\("new-messages-divider"\)\) existingNodes\.set\("newdivider", child\);/, "existing New messages divider is reused");
 assert.match(renderSource, /const newAnchorTs = \(typeof newMessagesAnchorTs === "number" && newMessagesAnchorChat === activeChatCode\) \? newMessagesAnchorTs : 0;/, "divider anchor is scoped to the open chat");
 assert.match(renderSource, /if \(hasIncomingNew\) newDividerBeforeIndex = firstNew;/, "divider only appears when an incoming message is newer than the anchor");
 assert.match(renderSource, /if \(messageIndex === newDividerBeforeIndex\) \{[\s\S]*?new-messages-divider" data-new-divider="1"[\s\S]*?<span>New messages<\/span>/, "divider is inserted before the first new message");
 assert.match(renderSource, /if \(typeof bumpJumpLatestUnseen === "function"\) bumpJumpLatestUnseen\(arrivingMessageIds, wasNearBottom, msgs\);/, "new arrivals update the jump-to-latest unread count");
-assert.match(app, /draftInput\.value = "";\s*\n\s*\/\/ v157: sending your own message dismisses the "New messages" divider\.\s*\n\s*newMessagesAnchorTs = 0;\s*\n\s*newMessagesAnchorChat = "";/, "sending clears the New messages divider");
+assert.match(app, /draftInput\.value = "";\s*\n\s*\/\/ v\d+: sending your own message dismisses the "New messages" divider\.\s*\n\s*newMessagesAnchorTs = 0;\s*\n\s*newMessagesAnchorChat = "";/, "sending clears the New messages divider");
 assert.match(app, /function closeActiveChat\(\) \{[\s\S]*?newMessagesAnchorTs = 0;\s*\n\s*newMessagesAnchorChat = "";/, "closing the chat clears the divider anchor");
 
 // ---------- 6. auto-load older on scroll-top + jump-latest count ----------
 const scrollBlock = between(
   app,
-  '// v157: "New messages" divider anchor (last-read ts captured when the chat opened)',
+  "let newMessagesAnchorTs = 0;",
   "// When the list gets shorter (software keyboard opening on Android",
   "scroll block",
 );

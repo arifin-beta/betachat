@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v157 · 30 December 2026 |
+| **Source snapshot** | v158 · 30 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=157.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=158.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -152,6 +152,10 @@ together so a new release never reuses an old immutable URL.
 - **Draft preview:** the chat list shows "Draft: …" for chats with a saved draft, refreshed shortly after typing.
 - **Jump-to-latest count:** the jump button shows how many incoming messages arrived while scrolled up.
 - **Long-chat rendering:** message rows use CSS `content-visibility: auto`, images stay lazy/async. Web 157.0.0 / cache `betachat-shell-v157`; Android 157.0.0 / versionCode 19.
+
+### Reaction picker position fix (v158)
+
+- **Fix:** the reaction emoji bar no longer opens in the top-left corner of the screen. The message click handler was hiding the action row before the picker measured the React button (rect 0x0), so the picker clamped to the screen margin. The row now stays visible until the picker has its position, and a zero-size anchor falls back to a centred position above the bottom of the screen. Web 158.0.0 / cache `betachat-shell-v158`; Android 158.0.0 / versionCode 20.
 
 ## Run it locally
 
