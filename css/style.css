@@ -2509,3 +2509,14 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .chat-private-heading .chat-private-chevron { font-size: 12px; }
 .chat-row.chat-row-private .chat-row-meta { font-style: italic; opacity: .78; }
 .chat-row.chat-row-private .chat-row-time { display: none; }
+
+/* ==================== v157: pin, draft preview, new-messages divider, long-chat perf ==================== */
+.chat-row.chat-row-pinned { background: var(--t-surface-2, transparent); }
+.chat-row-pin { font-size: 11px; opacity: .85; }
+.chat-row.chat-row-draft .chat-row-meta { color: var(--t-accent, var(--green)); font-style: italic; }
+.new-messages-divider { align-self: stretch; display: flex; align-items: center; gap: 10px; margin: 8px 2px 4px; color: var(--t-accent, var(--green)); font: 700 11px 'Inter', system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.new-messages-divider::before, .new-messages-divider::after { content: ""; flex: 1; height: 1px; background: var(--t-border, var(--border-solid, rgba(0, 0, 0, .12))); }
+.new-messages-divider span { padding: 3px 10px; border-radius: 999px; background: var(--t-surface-2, var(--surface)); }
+.jump-latest-btn .jump-latest-count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--t-accent, var(--green)); color: #fff; font-size: 10px; line-height: 1; }
+/* Long chats: let the browser skip layout/paint for message rows that are far off-screen. */
+.msg-row { content-visibility: auto; contain-intrinsic-size: auto 72px; }

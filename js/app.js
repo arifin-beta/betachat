@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "156.0.0";
-const BETACHAT_RELEASE = "v156";
+const BETACHAT_VERSION = "157.0.0";
+const BETACHAT_RELEASE = "v157";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -728,6 +728,8 @@ const muteChatBtn = el("mute-chat-btn");
 const muteChatStatus = el("mute-chat-status");
 const archiveChatBtn = el("archive-chat-btn");
 const archiveChatLabel = el("archive-chat-label");
+const pinChatBtn = el("pin-chat-btn");
+const pinChatLabel = el("pin-chat-label");
 const lockChatBtn = el("lock-chat-btn");
 const lockChatStatus = el("lock-chat-status");
 const disappearingModalBackdrop = el("modal-disappearing-backdrop");
@@ -792,6 +794,7 @@ const chatSettingsMembersLabel = el("chat-settings-members-label");
 const disappearingStatusEl = el("disappearing-status");
 const messagesEl = el("messages");
 const jumpLatestBtn = el("jump-latest-btn");
+const jumpLatestCount = el("jump-latest-count");
 const imageInput = el("image-input");
 const fileInput = el("file-input");
 const draftInput = el("draft-input");
@@ -3350,7 +3353,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v156 (" + (d.swNamespace || "betachat-shell-v156") + ")");
+    diagSet("owner-diag-version", "v157 (" + (d.swNamespace || "betachat-shell-v157") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -5572,6 +5575,29 @@ function setChatArchived(code, archived) {
   if (archived) next.add(code); else next.delete(code);
   try { localStorage.setItem(archivedStorageKey(), JSON.stringify(Array.from(next))); } catch (_) {}
 }
+// v157: pinned chats — per-account, per-device (localStorage only, like archive).
+// Pinned chats sort to the top of the main list; their own order stays lastActivity.
+function pinnedStorageKey() { return "betachat-pinned-" + myKey(); }
+function pinnedChatCodes() {
+  try {
+    const raw = JSON.parse(safeStorageGet(pinnedStorageKey()) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
+  } catch (_) { return []; }
+}
+function isChatPinned(code) { return !!code && pinnedChatCodes().indexOf(code) >= 0; }
+function setChatPinned(code, pinned) {
+  if (!code) return;
+  const next = new Set(pinnedChatCodes());
+  if (pinned) next.add(code); else next.delete(code);
+  try { localStorage.setItem(pinnedStorageKey(), JSON.stringify(Array.from(next))); } catch (_) {}
+}
+// v157: a short "Draft: …" preview for the chat list (draft text lives in localStorage).
+function draftPreviewFor(code) {
+  try {
+    const text = (safeStorageGet(draftStorageKey(code)) || "").replace(/\s+/g, " ").trim();
+    return text ? text.slice(0, 60) : "";
+  } catch (_) { return ""; }
+}
 function chatLockStorageKey(code) { return "betachat-lock-" + myKey() + "-" + code; }
 function getChatLockRecord(code) {
   if (!code) return null;
@@ -6357,6 +6383,8 @@ function renderChatList() {
   const isArchivedSafe = (code) => typeof isChatArchived === "function" && isChatArchived(code);
   const isLockedSafe = (code) => typeof isChatLocked === "function" && isChatLocked(code);
   const isPrivateSafe = (code) => typeof isChatLockGateActive === "function" && isChatLockGateActive(code);
+  const isPinnedSafe = (code) => typeof isChatPinned === "function" && isChatPinned(code);
+  const draftPreviewSafe = (code) => typeof draftPreviewFor === "function" ? draftPreviewFor(code) : "";
   const sortedGroups = Object.values(currentGroupsCache).filter((g) => {
     if (!chatQuery) return true;
     const other = g.isDirect ? otherMemberKeys(g).map((k) => profileFor(k, (g.members || {})[k]).name).join(" ") : "";
@@ -6365,10 +6393,14 @@ function renderChatList() {
     (a, b) => (b.lastActivity || 0) - (a.lastActivity || 0)
   );
   // v153: archived chats leave the main list and collect under an "Archived" heading.
-  // v156: locked chats (lock gate active) leave the main list too and collect under a
+  // v157: locked chats (lock gate active) leave the main list too and collect under a
   // "Private" heading — hidden from phone-pickers until the per-chat password unlocks
   // them for this session.
-  const groups = sortedGroups.filter((g) => !isArchivedSafe(g.code) && !isPrivateSafe(g.code));
+  // v157: pinned chats (localStorage) sort to the top of the main list, keeping
+  // lastActivity order among themselves.
+  const groups = sortedGroups.filter((g) => !isArchivedSafe(g.code) && !isPrivateSafe(g.code)).sort(
+    (a, b) => (isPinnedSafe(b.code) ? 1 : 0) - (isPinnedSafe(a.code) ? 1 : 0)
+  );
   const archivedGroups = sortedGroups.filter((g) => isArchivedSafe(g.code) && !isPrivateSafe(g.code));
   const privateGroups = sortedGroups.filter((g) => isPrivateSafe(g.code));
   renderAnnouncementBanner();
@@ -6397,7 +6429,7 @@ function renderChatList() {
   // badge drop to zero whenever a chat search hid every row.
   let unreadCount = 0;
   Object.values(currentGroupsCache).forEach((g) => {
-    // v156: locked chats must not leak an unread signal to a phone-picker, so they
+    // v157: locked chats must not leak an unread signal to a phone-picker, so they
     // never count toward the app badge or the Unread filter.
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
     const lastRead = myReadsCache[g.code] || 0;
@@ -6425,9 +6457,10 @@ function renderChatList() {
       const archived = isArchivedSafe(g.code);
       const lockedNow = isLockedSafe(g.code);
       const privateNow = isPrivateSafe(g.code);
+      const pinnedNow = isPinnedSafe(g.code);
       const memberCount = g.members ? Object.keys(g.members).length : 0;
       const lastRead = myReadsCache[g.code] || 0;
-      // v156: a locked chat inside the Private folder must not leak activity — no
+      // v157: a locked chat inside the Private folder must not leak activity — no
       // unread dot, no timestamp, no pending-request badge for a phone-picker.
       const unread = !privateNow && (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
       const pendingRequests = privateNow ? 0 : (joinRequestCounts[g.code] || 0);
@@ -6451,18 +6484,19 @@ function renderChatList() {
         // always drew a name-colored initials circle — show the photo instead.
         avatarHtml = `<div class="avatar large" style="background:transparent"><img src="${safeImageSrc(g.photo, "avatar")}" class="avatar-img" alt="" /></div>`;
       }
-      const nameHtml = escapeHtml(rowName) + bdayTag + (g.isDirect && otherMemberKeys(g)[0] ? sweetheartNameHtml(otherMemberKeys(g)[0]) : "");
-      const metaText = lockedNow ? "Locked chat" : (g.lastMessage || (g.isDirect ? "Start a conversation" : memberCount + " member" + (memberCount !== 1 ? "s" : "")));
+      const draftPreview = !lockedNow && !privateNow ? draftPreviewSafe(g.code) : "";
+      const nameHtml = escapeHtml(rowName) + bdayTag + (g.isDirect && otherMemberKeys(g)[0] ? sweetheartNameHtml(otherMemberKeys(g)[0]) : "") + (pinnedNow ? ' <span class="chat-row-pin" title="Pinned" aria-label="Pinned">📌</span>' : "");
+      const metaText = lockedNow ? "Locked chat" : (draftPreview ? "Draft: " + draftPreview : (g.lastMessage || (g.isDirect ? "Start a conversation" : memberCount + " member" + (memberCount !== 1 ? "s" : ""))));
       const timeText = privateNow ? "" : (g.lastActivity ? timeLabel(g.lastActivity) : "");
       const active = activeChatCode === g.code;
       const kind = g.isDirect ? (g.isBotChat ? "bot" : "dm") : "group";
-      const ariaLabel = "Open chat: " + rowName + (lockedNow ? " (locked)" : "");
-      const nextParts = { avatarHtml, nameHtml, metaText, pendingRequests, timeText, unread: !!unread, active, kind, ariaLabel };
+      const ariaLabel = "Open chat: " + rowName + (lockedNow ? " (locked)" : "") + (pinnedNow ? " (pinned)" : "");
+      const nextParts = { avatarHtml, nameHtml, metaText, pendingRequests, timeText, unread: !!unread, active, kind, ariaLabel, pinned: pinnedNow, hasDraft: !!draftPreview };
 
       let row = existingRows.get(g.code);
       if (!row) {
         row = document.createElement("div");
-        row.className = "chat-row" + (active ? " active" : "") + (archived ? " archived-row" : "") + (lockedNow ? " chat-row-locked" : "") + (privateNow ? " chat-row-private" : "");
+        row.className = "chat-row" + (active ? " active" : "") + (archived ? " archived-row" : "") + (lockedNow ? " chat-row-locked" : "") + (privateNow ? " chat-row-private" : "") + (pinnedNow ? " chat-row-pinned" : "") + (draftPreview ? " chat-row-draft" : "");
         row.setAttribute("role", "button");
         row.tabIndex = 0;
         row.setAttribute("aria-label", ariaLabel);
@@ -6496,6 +6530,8 @@ function renderChatList() {
         if (row.classList.contains("archived-row") !== archived) row.classList.toggle("archived-row", archived);
         if (row.classList.contains("chat-row-locked") !== lockedNow) row.classList.toggle("chat-row-locked", lockedNow);
         if (row.classList.contains("chat-row-private") !== privateNow) row.classList.toggle("chat-row-private", privateNow);
+        if (row.classList.contains("chat-row-pinned") !== pinnedNow) row.classList.toggle("chat-row-pinned", pinnedNow);
+        if (row.classList.contains("chat-row-draft") !== !!draftPreview) row.classList.toggle("chat-row-draft", !!draftPreview);
         if (row.dataset.kind !== kind) row.dataset.kind = kind;
         if (row.getAttribute("aria-label") !== ariaLabel) row.setAttribute("aria-label", ariaLabel);
         if (prev.avatarHtml !== avatarHtml) {
@@ -6623,7 +6659,7 @@ function renderChatList() {
     cursor.remove();
     cursor = next;
   }
-  // v156: pending requests inside locked chats must not leak either — they never
+  // v157: pending requests inside locked chats must not leak either — they never
   // count toward the app badge while the chat is lock-gated.
   const totalPendingRequests = Object.entries(joinRequestCounts).reduce((sum, [code, n]) => {
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) return sum;
@@ -8714,6 +8750,7 @@ function clearSentDraft(code, snapshot) {
     autosizeDraft();
     showDraftSaveStatus("", 0);
   }
+  if (storageCleared || (activeChatCode === code && !draftInput.value)) scheduleDraftListRefresh();
   return storageCleared;
 }
 function restoreFailedMessageDraft(code, text) {
@@ -8722,6 +8759,7 @@ function restoreFailedMessageDraft(code, text) {
   autosizeDraft();
   markDraftChanged(code);
   saveDraft();
+  scheduleDraftListRefresh();
   return captureDraftSnapshot(code);
 }
 let draftSaveStatusTimer = null;
@@ -8746,6 +8784,16 @@ function saveDraft() {
   } catch (_) {
     showDraftSaveStatus("Draft could not be saved on this device.", 600);
   }
+}
+// v157: refresh the chat-list "Draft: …" preview shortly after the draft changes,
+// without repainting the list on every keystroke.
+let draftListRefreshTimer = null;
+function scheduleDraftListRefresh() {
+  if (draftListRefreshTimer) clearTimeout(draftListRefreshTimer);
+  draftListRefreshTimer = setTimeout(() => {
+    draftListRefreshTimer = null;
+    if (typeof renderChatList === "function") renderChatList();
+  }, 180);
 }
 // The counter appears once a message gets close to the 4,000 characters the rules allow.
 function restoreDraft(code) {
@@ -8898,6 +8946,13 @@ function openChat(code) {
   searchBar.classList.add("hidden");
   emptyState.classList.add("hidden");
   chatView.classList.remove("hidden");
+  // v157: clear the previous chat's paging / divider state before the first render
+  // of the new chat so an early scroll event cannot auto-load into the wrong chat.
+  messagesMayHaveOlder = false;
+  loadingOlder = false;
+  olderScrollRestorePending = false;
+  newMessagesAnchorTs = 0;
+  newMessagesAnchorChat = "";
   messagesEl.innerHTML = ""; // don't show the previous chat's messages while the new ones load
   parkedMessageRows.clear();
   justOpenedChat = true;
@@ -8940,6 +8995,10 @@ function enterOpenChatSession(code) {
     if (!openGroup?.members || !(meNow in openGroup.members)) ensureBotDm();
   }
   listenToMessages(code);
+  // v157: capture the last-read stamp BEFORE markRead() advances it, so the first
+  // render can place a "New messages" divider above everything newer.
+  newMessagesAnchorChat = code;
+  newMessagesAnchorTs = Number(myReadsCache[code] || 0);
   markRead(code);
   // v106: a group may already carry a deletion request — show it on first open,
   // not only after some other listener happens to fire.
@@ -8974,6 +9033,8 @@ function resetChatChrome(code) {
 function closeActiveChat() {
   clearTyping(activeChatCode);
   activeChatCode = null;
+  newMessagesAnchorTs = 0;
+  newMessagesAnchorChat = "";
   hideChatLockScreen();
   hideDeletionBanner();
   closeMessageInfo();
@@ -9264,6 +9325,7 @@ function refreshChatSettingsPanel() {
   }
   disappearingStatusEl.textContent = disappearingLabel(g.disappearingSeconds || 0);
   refreshMuteChatUi();
+  if (pinChatLabel) pinChatLabel.textContent = (typeof isChatPinned === "function" && isChatPinned(activeChatCode)) ? "Unpin chat" : "Pin chat";
   if (archiveChatLabel) archiveChatLabel.textContent = isChatArchived(activeChatCode) ? "Unarchive chat" : "Archive chat";
   if (lockChatStatus) lockChatStatus.textContent = isChatLocked(activeChatCode) ? "On" : "Off";
   // v55: adding members (and the database rules that back it) is a group-admin
@@ -9295,6 +9357,16 @@ chatSettingsBackdrop.addEventListener("click", (e) => {
   btn.addEventListener("click", () => chatSettingsBackdrop.classList.add("hidden"));
 });
 // v153: archive / lock rows and the lock screen + password modal.
+// v157: pin / unpin row (localStorage only, per account + device).
+if (pinChatBtn) pinChatBtn.addEventListener("click", () => {
+  const code = activeChatCode;
+  if (!code) return;
+  const next = !isChatPinned(code);
+  setChatPinned(code, next);
+  chatSettingsBackdrop.classList.add("hidden");
+  renderChatList();
+  showToast(next ? "Chat pinned" : "Chat unpinned", "success");
+});
 archiveChatBtn.addEventListener("click", () => {
   const code = activeChatCode;
   if (!code) return;
@@ -9466,7 +9538,7 @@ async function submitChatLockPassword() {
     unlockedChats.add(code);
     hideChatLockScreen();
     enterOpenChatSession(code);
-    // v156: the chat just left the Private folder, so repaint the list.
+    // v157: the chat just left the Private folder, so repaint the list.
     if (typeof renderChatList === "function") renderChatList();
     if (chatSettingsBackdrop && !chatSettingsBackdrop.classList.contains("hidden")) refreshChatSettingsPanel();
   } finally {
@@ -10252,6 +10324,7 @@ function listenToMessages(code) {
   messagesListener = () => ref.off("value", cb);
 }
 let loadingOlder = false;   // guard against double-clicking "Load earlier messages"
+let olderScrollRestorePending = false; // v157: true while an older page is being prepended + scroll restored
 function loadOlderMessages() {
   if (!activeChatCode || loadingOlder) return;
   loadingOlder = true;
@@ -10285,6 +10358,7 @@ function loadOlderMessages() {
       if (sender && sender !== myKey()) pendingOlderDeliveries.push(recordDelivery(code, m.id));
     });
     suppressBottomScroll = true; // keep the reader where they are, not at the bottom
+    olderScrollRestorePending = true;
     renderMessages(msgs, arrivingMessageIds);
     // Loading an older page REPLACES the live listener, so this callback has to do everything
     // the live one does. It used to stop at rendering, which silently froze the read receipt
@@ -10294,7 +10368,7 @@ function loadOlderMessages() {
     if (msgs.some((m) => m.deleted)) refreshChatListPreview(code);
     // keep the reader at the same message instead of jumping to the bottom
     messagesEl.scrollTop = messagesEl.scrollHeight - keepScroll;
-    // v156: this callback's `keepScroll` is a one-shot snapshot from the moment the
+    // v157: this callback's `keepScroll` is a one-shot snapshot from the moment the
     // button was tapped. Leaving it subscribed as the live listener made every
     // LATER message re-run the restore line above (with that stale offset) and
     // re-set suppressBottomScroll — the "chat suddenly jumps up when the other
@@ -10303,6 +10377,8 @@ function loadOlderMessages() {
     ref.off("value", cb);
     messagesListener = null;
     listenToMessages(code);
+    olderScrollRestorePending = false;
+    if (typeof updateJumpLatestButton === "function") updateJumpLatestButton();
   });
   messagesListener = () => ref.off("value", cb);
 }
@@ -10380,12 +10456,48 @@ let suppressBottomScroll = false;
 // True while the user is reading the newest messages. Sampled on every scroll
 // so that it reflects the state *before* a resize.
 let readingLatest = true;
+// v157: "New messages" divider anchor (last-read ts captured when the chat opened)
+// and the count of messages that arrived while the reader was scrolled up.
+let newMessagesAnchorTs = 0;
+let newMessagesAnchorChat = "";
+let jumpLatestUnseen = 0;
+function renderJumpLatestCount() {
+  if (!jumpLatestCount) return;
+  const text = jumpLatestUnseen > 0 ? String(jumpLatestUnseen) : "";
+  if (jumpLatestCount.textContent !== text) jumpLatestCount.textContent = text;
+  jumpLatestCount.classList.toggle("hidden", jumpLatestUnseen <= 0);
+  jumpLatestBtn.setAttribute("aria-label", jumpLatestUnseen > 0 ? "Jump to latest messages (" + jumpLatestUnseen + " new)" : "Jump to latest messages");
+}
+function bumpJumpLatestUnseen(arrivingMessageIds, wasNearBottom, msgs) {
+  if (!arrivingMessageIds || !arrivingMessageIds.size || wasNearBottom) return;
+  let added = 0;
+  msgs.forEach((m) => {
+    if (!arrivingMessageIds.has(m.id) || m.system || m.deleted) return;
+    if (messageSenderKey(m) === myKey()) return;
+    added++;
+  });
+  if (!added) return;
+  jumpLatestUnseen += added;
+  renderJumpLatestCount();
+}
+// v157: scrolling to the very top of a long chat pulls in the next older page
+// automatically (the "Load earlier messages" button still works too).
+function maybeAutoLoadOlderMessages() {
+  if (!activeChatCode || searchActive() || loadingOlder || olderScrollRestorePending || !messagesMayHaveOlder) return;
+  if (messagesEl.scrollHeight <= messagesEl.clientHeight) return;
+  if (messagesEl.scrollTop <= 60) loadOlderMessages();
+}
 function updateJumpLatestButton() {
   const gap = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
   readingLatest = gap < 120;
+  if (readingLatest && jumpLatestUnseen) {
+    jumpLatestUnseen = 0;
+    renderJumpLatestCount();
+  }
   // Hide when there's nothing to scroll past (empty/short chats) as well as when
   // we're already near the bottom.
   jumpLatestBtn.classList.toggle("hidden", gap <= 180 || messagesEl.scrollHeight <= messagesEl.clientHeight);
+  maybeAutoLoadOlderMessages();
 }
 messagesEl.addEventListener("scroll", updateJumpLatestButton, { passive: true });
 // When the list gets shorter (software keyboard opening on Android, the
@@ -10397,7 +10509,12 @@ if (window.ResizeObserver) {
     if (readingLatest && !chatView.classList.contains("hidden")) messagesEl.scrollTop = messagesEl.scrollHeight;
   }).observe(messagesEl);
 }
-jumpLatestBtn.addEventListener("click", () => { messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: "smooth" }); jumpLatestBtn.classList.add("hidden"); });
+jumpLatestBtn.addEventListener("click", () => {
+  jumpLatestUnseen = 0;
+  renderJumpLatestCount();
+  messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: "smooth" });
+  jumpLatestBtn.classList.add("hidden");
+});
 
 function messageTimestampMs(message) {
   return message ? (validTimestampMs(message.ts) || 0) : 0;
@@ -10586,6 +10703,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
     if (child.classList.contains("msg-row") && child.dataset.msgId) existingNodes.set("msg:" + child.dataset.msgId, child);
     else if (child.classList.contains("system-msg-row") && child.dataset.sysId) existingNodes.set("sys:" + child.dataset.sysId, child);
     else if (child.classList.contains("date-divider") && child.dataset.dateKey) existingNodes.set("divider:" + child.dataset.dateKey, child);
+    else if (child.classList.contains("new-messages-divider")) existingNodes.set("newdivider", child);
     else if (child.classList.contains("search-older-btn")) existingNodes.set("control:search-older", child);
     else if (child.classList.contains("load-older-btn")) existingNodes.set("control:older", child);
     else if (child.classList.contains("empty-messages") || child.classList.contains("search-no-results")) existingNodes.set("control:empty", child);
@@ -10643,6 +10761,21 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   let lastDateStr = null;
   let prevMsg = null;
   const GROUP_WINDOW_MS = 5 * 60 * 1000;
+  // v157: "New messages" divider — placed above the first message newer than the
+  // last-read stamp captured when this chat was opened (never during search).
+  const newAnchorTs = (typeof newMessagesAnchorTs === "number" && newMessagesAnchorChat === activeChatCode) ? newMessagesAnchorTs : 0;
+  let newDividerBeforeIndex = -1;
+  if (!searchActive() && newAnchorTs > 0) {
+    let firstNew = -1;
+    let hasIncomingNew = false;
+    for (let i = 0; i < msgs.length; i++) {
+      if (messageTimestampMs(msgs[i]) > newAnchorTs) {
+        if (firstNew < 0) firstNew = i;
+        if (!msgs[i].system && messageSenderKey(msgs[i]) !== myKey()) hasIncomingNew = true;
+      }
+    }
+    if (hasIncomingNew) newDividerBeforeIndex = firstNew;
+  }
 
   msgs.forEach((m, messageIndex) => {
     const dStr = new Date(m.ts).toDateString();
@@ -10661,6 +10794,18 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
       }
       lastDateStr = dStr;
       prevMsg = null; // don't group across a date divider
+    }
+    if (messageIndex === newDividerBeforeIndex) {
+      const existingNewDivider = existingNodes.get("newdivider");
+      if (existingNewDivider) {
+        existingNodes.delete("newdivider");
+        orderedItems.push(existingNewDivider);
+      } else {
+        const item = { kind: "newdivider", html: '<div class="new-messages-divider" data-new-divider="1" role="separator" aria-label="New messages"><span>New messages</span></div>' };
+        missingItems.push(item);
+        orderedItems.push(item);
+      }
+      prevMsg = null;
     }
 
     const mine = messageSenderKey(m) === myKey() && messageSenderKey(m) !== "";
@@ -10744,7 +10889,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
       const lpHref = safeLinkHref(lp.url);
       if (lpHref) {
         bubbleInner += `<a class="msg-link-preview" href="${lpHref}" target="_blank" rel="noopener noreferrer">
-          ${lpImgSrc ? `<img class="msg-link-preview-img" src="${lpImgSrc}" alt="" loading="lazy" />` : ""}
+          ${lpImgSrc ? `<img class="msg-link-preview-img" src="${lpImgSrc}" alt="" loading="lazy" decoding="async" />` : ""}
           <div class="msg-link-preview-body">
             <div class="msg-link-preview-site">${escapeHtml(lpHost || lp.siteName || "")}</div>
             <div class="msg-link-preview-title">${escapeHtml(lp.title || "")}</div>
@@ -10887,6 +11032,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   // loadOlderMessages() restores the reading position itself.
   if (!suppressBottomScroll && followBottom && (wasNearBottom || newestIsMine || justOpenedChat)) messagesEl.scrollTop = messagesEl.scrollHeight;
   justOpenedChat = false;
+  if (typeof bumpJumpLatestUnseen === "function") bumpJumpLatestUnseen(arrivingMessageIds, wasNearBottom, msgs);
   renderPinnedBanner();
   updateJumpLatestButton();
   // If we were mid-edit and a repaint rebuilt that message's bubble, re-apply
@@ -11781,6 +11927,7 @@ draftInput.addEventListener("input", () => {
   renderMentionPicker();
   markDraftChanged(activeChatCode);
   saveDraft();
+  scheduleDraftListRefresh();
   if (!activeChatCode) return;
   const typedIn = activeChatCode;
   markTyping(typedIn);
@@ -12040,6 +12187,9 @@ function sendMessage() {
   const draftSnapshot = captureDraftSnapshot(activeChatCode);
   if (navigator.onLine) {
     draftInput.value = "";
+    // v157: sending your own message dismisses the "New messages" divider.
+    newMessagesAnchorTs = 0;
+    newMessagesAnchorChat = "";
     // A pending autosave notice belongs to the text just sent, not the now-empty composer.
     showDraftSaveStatus("", 0);
   }

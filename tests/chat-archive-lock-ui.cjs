@@ -57,6 +57,7 @@ const fixture = `
 window.el = (id) => document.getElementById(id);
 window.myKey = () => window.testUserKey || "alice";
 window.safeStorageGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+window.draftStorageKey = (code) => "betachat-draft-" + myKey() + "-" + code;
 window.showToast = (msg, kind) => { (window.toasts = window.toasts || []).push({ msg, kind }); };
 window.escapeHtml = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 window.profileFor = (key, fallback) => ({ name: fallback || key, color: "#228866", avatar: "" });
@@ -84,6 +85,8 @@ window.chatListEl = document.getElementById("chat-list");
 window.chatListCount = document.getElementById("chat-list-count");
 window.archiveChatBtn = document.getElementById("archive-chat-btn");
 window.archiveChatLabel = document.getElementById("archive-chat-label");
+window.pinChatBtn = document.getElementById("pin-chat-btn");
+window.pinChatLabel = document.getElementById("pin-chat-label");
 window.lockChatBtn = document.getElementById("lock-chat-btn");
 window.lockChatStatus = document.getElementById("lock-chat-status");
 window.chatSettingsBackdrop = document.getElementById("modal-chat-settings-backdrop");
@@ -122,6 +125,7 @@ window.closeMessageInfo = () => {};
 try { history.pushState = function () {}; } catch (_) {}
 window.refreshChatSettingsPanel = function () {
   window.settingsRefreshCount = (window.settingsRefreshCount || 0) + 1;
+  if (window.pinChatLabel) pinChatLabel.textContent = isChatPinned(activeChatCode) ? "Unpin chat" : "Pin chat";
   if (window.archiveChatLabel) archiveChatLabel.textContent = isChatArchived(activeChatCode) ? "Unarchive chat" : "Archive chat";
   if (window.lockChatStatus) lockChatStatus.textContent = isChatLocked(activeChatCode) ? "On" : "Off";
 };
@@ -436,11 +440,35 @@ const page_html = `<!doctype html><html data-theme="dark"><head><meta charset="u
     assert.equal(rows.find((r) => r.code === "c1").meta, "secret preview", "row preview returns after lock removal");
     assert.doesNotMatch(rows.find((r) => r.code === "c1").cls, /chat-row-locked/, "locked row mark is removed");
 
+    // ---------- 7b. v157: pin chat to top + draft preview in chat list ----------
+    await state(() => {
+      localStorage.setItem("betachat-draft-alice-c2", "hello draft");
+      renderChatList();
+    });
+    rows = await listRows();
+    assert.equal(rows.find((r) => r.code === "c2").meta, "Draft: hello draft", "chat list shows a draft preview instead of the last message");
+    assert.match(rows.find((r) => r.code === "c2").cls, /chat-row-draft/, "draft row carries its own class");
+    await state(() => { activeChatCode = "c2"; refreshChatSettingsPanel(); document.getElementById("modal-chat-settings-backdrop").classList.remove("hidden"); });
+    assert.equal(await page.locator("#pin-chat-label").textContent(), "Pin chat", "pin row starts as Pin chat");
+    await page.locator("#pin-chat-btn").click();
+    assert.deepEqual((await listRows()).map((r) => r.code), ["c2", "c1"], "pinned chat sorts to the top of the main list");
+    assert.match((await listRows())[0].cls, /chat-row-pinned/, "pinned row is marked");
+    assert.equal(await state(() => isChatPinned("c2")), true, "pin state is saved");
+    assert.deepEqual(JSON.parse(await state(() => localStorage.getItem("betachat-pinned-alice"))), ["c2"], "pin list is stored per account");
+    assert.ok((await state(() => window.toasts.slice(-1)[0].msg)) === "Chat pinned", "pinning shows a toast");
+    await state(() => { refreshChatSettingsPanel(); document.getElementById("modal-chat-settings-backdrop").classList.remove("hidden"); });
+    assert.equal(await page.locator("#pin-chat-label").textContent(), "Unpin chat", "pin row switches to Unpin for a pinned chat");
+    await page.locator("#pin-chat-btn").click();
+    assert.deepEqual((await listRows()).map((r) => r.code), ["c1", "c2"], "unpinning restores activity order");
+    assert.ok((await state(() => window.toasts.slice(-1)[0].msg)) === "Chat unpinned", "unpinning shows a toast");
+    await state(() => { localStorage.setItem("betachat-pinned-alice", JSON.stringify(["c2"])); localStorage.removeItem("betachat-draft-alice-c2"); });
+
     // ---------- 8. per-account isolation ----------
     await state(() => { localStorage.setItem("betachat-lock-alice-c2", JSON.stringify({ v: 1, alg: "iter-sha256", salt: "c2FsdA==", iterations: 2, hash: "x" })); });
     await state(() => { window.testUserKey = "bob"; unlockedChats.clear(); });
     assert.equal(await state(() => isChatLocked("c2")), false, "bob does not see alice's lock");
     assert.equal(await state(() => isChatArchived("c1")), false, "bob does not see alice's archive state");
+    assert.equal(await state(() => isChatPinned("c2")), false, "bob does not see alice's pinned chat");
     assert.equal(await state(() => localStorage.getItem(chatLockStorageKey("c2"))), null, "bob's lock key is namespaced to bob");
     await state(() => { window.testUserKey = "alice"; });
     assert.equal(await state(() => isChatLocked("c2")), true, "alice's own lock is still there");

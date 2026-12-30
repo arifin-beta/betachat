@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v156 · 30 December 2026 |
+| **Source snapshot** | v157 · 30 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=156.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=157.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -143,6 +143,15 @@ together so a new release never reuses an old immutable URL.
 ### Private folder for locked chats (v156)
 
 - **Private folder:** locked chats (those still behind their password gate) leave the main chat list entirely and collect under an expandable `Private (N)` heading at the bottom of the list, next to `Archived`. A phone-picker never sees the private chats, their names, previews, timestamps, unread dots or pending-request badges; they are hidden from the dm/group/unread/stories filters too. Unlocking a chat with its password brings it back into the main list for that session; reload or sign-out sends it back to the Private folder. The app badge counts no unread or pending-request signals from locked chats. Web 156.0.0 / cache `betachat-shell-v156`; Android 156.0.0 / versionCode 16.
+
+### Long-chat UX bundle (v157)
+
+- **Auto-load older:** scrolling to the top of a long chat pulls in the next older page automatically (guarded against double loads and scroll-restore re-entry); the "Load earlier messages" button still works.
+- **New messages divider:** a "New messages" line sits above the first incoming message newer than the last-read stamp captured when the chat opened; sending your own message or closing the chat clears it.
+- **Pinned chats:** pin/unpin any chat from chat settings; pinned chats sort to the top of the main list with a pin marker. Stored per account and per device in localStorage (no Firebase change).
+- **Draft preview:** the chat list shows "Draft: …" for chats with a saved draft, refreshed shortly after typing.
+- **Jump-to-latest count:** the jump button shows how many incoming messages arrived while scrolled up.
+- **Long-chat rendering:** message rows use CSS `content-visibility: auto`, images stay lazy/async. Web 157.0.0 / cache `betachat-shell-v157`; Android 157.0.0 / versionCode 19.
 
 ## Run it locally
 

@@ -19,7 +19,7 @@ assert(start >= 0 && end > start, "loadOlderMessages block exists");
 // Static guard: the callback must unsubscribe itself and re-enter the normal
 // listener right after restoring the reading position.
 const block = app.slice(start, end);
-assert.match(block, /messagesEl\.scrollTop = messagesEl\.scrollHeight - keepScroll;\s*\n\s*\/\/ v156:[\s\S]*?ref\.off\("value", cb\);\s*\n\s*messagesListener = null;\s*\n\s*listenToMessages\(code\);/,
+assert.match(block, /messagesEl\.scrollTop = messagesEl\.scrollHeight - keepScroll;\s*\n\s*\/\/ v157:[\s\S]*?ref\.off\("value", cb\);\s*\n\s*messagesListener = null;\s*\n\s*listenToMessages\(code\);/,
   "older-page callback hands the live channel back to listenToMessages");
 assert.equal((block.match(/messagesEl\.scrollTop = messagesEl\.scrollHeight - keepScroll/g) || []).length, 1,
   "the restore line appears once — only for the older-page batch");
