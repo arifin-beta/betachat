@@ -311,6 +311,11 @@ html[data-theme] .chat-filters .chip { min-height: 44px; }
 html[data-theme] .sidebar[data-filter="dm"] .chat-row:not([data-kind="dm"]):not([data-kind="bot"]),
 html[data-theme] .sidebar[data-filter="group"] .chat-row:not([data-kind="group"]),
 html[data-theme] .sidebar[data-filter="unread"] .chat-row:not(:has(.chat-row-unread-dot)),
+/* v153: archived chats live under their own heading — visible only in the unfiltered list */
+html[data-theme] .sidebar[data-filter="dm"] .chat-archived-heading,
+html[data-theme] .sidebar[data-filter="group"] .chat-archived-heading,
+html[data-theme] .sidebar[data-filter="unread"] .chat-archived-heading,
+html[data-theme] .sidebar[data-filter="stories"] .chat-archived-heading,
 html[data-theme] .sidebar[data-filter="stories"] .chat-list,
 html[data-theme] .sidebar[data-filter="stories"] .chat-list-heading,
 html[data-theme] .sidebar[data-filter="stories"] .sidebar-new { display: none; }

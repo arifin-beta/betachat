@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "152.0.0";
-const BETACHAT_RELEASE = "v152";
+const BETACHAT_VERSION = "153.0.0";
+const BETACHAT_RELEASE = "v153";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -726,6 +726,10 @@ const replyPreviewCancel = el("reply-preview-cancel");
 const disappearingBtn = el("disappearing-btn");
 const muteChatBtn = el("mute-chat-btn");
 const muteChatStatus = el("mute-chat-status");
+const archiveChatBtn = el("archive-chat-btn");
+const archiveChatLabel = el("archive-chat-label");
+const lockChatBtn = el("lock-chat-btn");
+const lockChatStatus = el("lock-chat-status");
 const disappearingModalBackdrop = el("modal-disappearing-backdrop");
 const disappearingOptions = document.querySelectorAll(".disappearing-option");
 const disappearingCloseBtn = el("disappearing-close-btn");
@@ -1243,6 +1247,7 @@ function init() {
       outgoingQueue.length = 0;
       failedOutgoing.length = 0;
       pendingOutgoingKeys.clear();
+      if (typeof unlockedChats !== "undefined" && unlockedChats.clear) unlockedChats.clear();
       activeChatCode = null;
       lastRenderedMsgs = [];
       closeMessageInfo();
@@ -3345,7 +3350,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v152 (" + (d.swNamespace || "betachat-shell-v152") + ")");
+    diagSet("owner-diag-version", "v153 (" + (d.swNamespace || "betachat-shell-v153") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -4198,9 +4203,14 @@ function queueOutgoing(code, entry) {
   outgoingQueue.push(entry);
 }
 function drainOutgoingQueue() {
-  if (!navigator.onLine || outgoingMessage || !outgoingQueue.length) return;
-  const next = outgoingQueue.shift();
+  if (!navigator.onLine || outgoingMessage || !outgoingQueue.length) return false;
+  // v153: a locked chat holds its queued messages until it is unlocked, but other
+  // chats' waiting messages still go out.
+  const idx = outgoingQueue.findIndex((item) => !item || !item.code || !(typeof isChatLockGateActive === "function" && isChatLockGateActive(item.code)));
+  if (idx < 0) return false;
+  const next = outgoingQueue.splice(idx, 1)[0];
   pushMessage(undefined, next.code, next);     // .finally() calls back here for the next one
+  return true;
 }
 function setSendStatus(kind, text) {
   if (!sendStatus) return;
@@ -4235,9 +4245,11 @@ window.addEventListener("online", () => {
   // instead of waiting for the person to notice a Retry button.
   if (failedOutgoing.length) outgoingQueue.unshift(...failedOutgoing.splice(0));
   if (outgoingQueue.length) {
-    setSendStatus("sending", outgoingQueue.length === 1 ? "Back online — sending your message…" : "Back online — sending " + outgoingQueue.length + " messages…");
-    drainOutgoingQueue();
-    return;
+    const started = drainOutgoingQueue();
+    if (started) {
+      setSendStatus("sending", outgoingQueue.length === 0 ? "Back online — sending your message…" : "Back online — sending " + (outgoingQueue.length + 1) + " messages…");
+      return;
+    }
   }
   setSendStatus("success", "Back online");
   setTimeout(() => setSendStatus("", ""), 1800);
@@ -4246,7 +4258,7 @@ window.addEventListener("offline", updateConnectionUi);
 connectionRetryBtn.addEventListener("click", () => {
   if (navigator.onLine) {
     if (failedOutgoing.length) outgoingQueue.unshift(...failedOutgoing.splice(0));
-    if (outgoingQueue.length) { setSendStatus("sending", "Sending…"); drainOutgoingQueue(); }
+    if (outgoingQueue.length && drainOutgoingQueue()) setSendStatus("sending", "Sending…");
   }
   updateConnectionUi();
 });
@@ -5541,6 +5553,148 @@ function isChatMuted(code) { return safeStorageGet(muteStorageKey(code)) === "tr
 function refreshMuteChatUi() { if (!activeChatCode) return; muteChatStatus.textContent = isChatMuted(activeChatCode) ? "On" : "Off"; }
 muteChatBtn.addEventListener("click", () => { if (!activeChatCode) return; const next = !isChatMuted(activeChatCode); localStorage.setItem(muteStorageKey(activeChatCode), String(next)); refreshMuteChatUi(); });
 
+// ---------- v153: chat archive + per-chat lock (storage + password hashing) ----------
+// Archive state and lock records are per-account AND per-device: they live in
+// localStorage, never in the shared Firebase group record. A lock stores only a
+// salted hash (never the password). Unlocking lasts for this page session only.
+const unlockedChats = new Set();
+function archivedStorageKey() { return "betachat-archived-" + myKey(); }
+function archivedChatCodes() {
+  try {
+    const raw = JSON.parse(safeStorageGet(archivedStorageKey()) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
+  } catch (_) { return []; }
+}
+function isChatArchived(code) { return !!code && archivedChatCodes().indexOf(code) >= 0; }
+function setChatArchived(code, archived) {
+  if (!code) return;
+  const next = new Set(archivedChatCodes());
+  if (archived) next.add(code); else next.delete(code);
+  try { localStorage.setItem(archivedStorageKey(), JSON.stringify(Array.from(next))); } catch (_) {}
+}
+function chatLockStorageKey(code) { return "betachat-lock-" + myKey() + "-" + code; }
+function getChatLockRecord(code) {
+  if (!code) return null;
+  try {
+    const rec = JSON.parse(safeStorageGet(chatLockStorageKey(code)) || "null");
+    return rec && typeof rec === "object" && typeof rec.hash === "string" && rec.hash && typeof rec.salt === "string" && rec.salt ? rec : null;
+  } catch (_) { return null; }
+}
+function isChatLocked(code) { return !!getChatLockRecord(code); }
+function isChatUnlocked(code) { return unlockedChats.has(code); }
+function isChatLockGateActive(code) { return isChatLocked(code) && !isChatUnlocked(code); }
+// Compact SHA-256 (UTF-8 in, hex out) used only as the non-SubtleCrypto fallback.
+function sha256HexUtf8(text) {
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+  const bytes = [];
+  const str = String(text);
+  for (let i = 0; i < str.length; i++) {
+    let cp = str.charCodeAt(i);
+    if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < str.length) {
+      const lo = str.charCodeAt(i + 1);
+      if (lo >= 0xdc00 && lo <= 0xdfff) { cp = 0x10000 + ((cp - 0xd800) << 10) + (lo - 0xdc00); i++; }
+    }
+    if (cp < 0x80) bytes.push(cp);
+    else if (cp < 0x800) bytes.push(0xc0 | (cp >> 6), 0x80 | (cp & 63));
+    else if (cp < 0x10000) bytes.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+    else bytes.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+  }
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  const hi = Math.floor(bitLen / 0x100000000), lo = bitLen >>> 0;
+  bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255, (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a, h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+  const w = new Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < bytes.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (bytes[off + i * 4] << 24) | (bytes[off + i * 4 + 1] << 16) | (bytes[off + i * 4 + 2] << 8) | bytes[off + i * 4 + 3];
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+    }
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[i] + w[i]) | 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
+    h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
+  }
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((x) => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+function bytesToBase64(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function randomSaltBase64(byteCount) {
+  const buf = new Uint8Array(byteCount);
+  const wc = typeof window !== "undefined" && window.crypto;
+  if (wc && wc.getRandomValues) wc.getRandomValues(buf);
+  else for (let i = 0; i < byteCount; i++) buf[i] = Math.floor(Math.random() * 256);
+  return bytesToBase64(buf);
+}
+function fallbackDeriveChatLockHash(password, saltB64, iterations) {
+  let digest = saltB64 + ":" + String(password);
+  const rounds = Math.max(1, Number(iterations) || 8000);
+  for (let i = 0; i < rounds; i++) digest = sha256HexUtf8(digest + ":" + saltB64 + ":" + i);
+  return digest;
+}
+function chatLockHasSubtle() {
+  const wc = typeof window !== "undefined" && window.crypto;
+  return !!(wc && wc.subtle && typeof wc.subtle.importKey === "function" && typeof wc.subtle.deriveBits === "function");
+}
+async function computeChatLockHash(password, saltB64, iterations, alg) {
+  if (alg === "pbkdf2-sha256" && chatLockHasSubtle()) {
+    const enc = new TextEncoder().encode(String(password));
+    const key = await window.crypto.subtle.importKey("raw", enc, "PBKDF2", false, ["deriveBits"]);
+    const bits = await window.crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: base64ToBytes(saltB64), iterations: Number(iterations) || 150000 }, key, 256);
+    return bytesToBase64(new Uint8Array(bits));
+  }
+  return fallbackDeriveChatLockHash(password, saltB64, iterations);
+}
+async function createChatLockRecord(password) {
+  const subtle = chatLockHasSubtle();
+  const alg = subtle ? "pbkdf2-sha256" : "iter-sha256";
+  const iterations = subtle ? 150000 : 8000;
+  const salt = randomSaltBase64(16);
+  const hash = await computeChatLockHash(password, salt, iterations, alg);
+  return { v: 1, alg, salt, iterations, hash };
+}
+async function verifyChatLockRecord(record, password) {
+  if (!record || typeof record !== "object" || !record.salt || !record.hash) return false;
+  const alg = record.alg === "pbkdf2-sha256" ? "pbkdf2-sha256" : "iter-sha256";
+  const iterations = Number(record.iterations) || (alg === "pbkdf2-sha256" ? 150000 : 8000);
+  const computed = await computeChatLockHash(String(password == null ? "" : password), record.salt, iterations, alg);
+  const expected = String(record.hash);
+  if (computed.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < computed.length; i++) diff |= computed.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
 // Sounds & vibration for the whole app (per-chat muting stays the switch above).
 const soundToggleBtn = el("sound-toggle-btn");
 const soundToggleStatus = el("sound-toggle-status");
@@ -5561,6 +5715,8 @@ if (soundToggleBtn) {
 
 function notifyNewMessage(g) {
   if (g && isChatMuted(g.code)) return;
+  // v153: never show a locked chat's message text in a notification until it is unlocked.
+  if (g && typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
   if (isNativeApp()) return; // native push handles the alert (sound included) instead
   // A soft chime + a short buzz on the web, so a message can be noticed with the
   // app open in the background. Both fail quietly where they aren't supported.
@@ -6195,14 +6351,20 @@ function notifyNewJoinRequest(g) {
 }
 
 function renderChatList() {
+  const archivedExpanded = !!renderChatList.__archivedExpanded;
   const chatQuery = (chatListSearch && chatListSearch.value || "").trim().toLowerCase();
-  const groups = Object.values(currentGroupsCache).filter((g) => {
+  const isArchivedSafe = (code) => typeof isChatArchived === "function" && isChatArchived(code);
+  const isLockedSafe = (code) => typeof isChatLocked === "function" && isChatLocked(code);
+  const sortedGroups = Object.values(currentGroupsCache).filter((g) => {
     if (!chatQuery) return true;
     const other = g.isDirect ? otherMemberKeys(g).map((k) => profileFor(k, (g.members || {})[k]).name).join(" ") : "";
     return (g.name || "").toLowerCase().includes(chatQuery) || other.toLowerCase().includes(chatQuery);
   }).sort(
     (a, b) => (b.lastActivity || 0) - (a.lastActivity || 0)
   );
+  // v153: archived chats leave the main list and collect under an "Archived" heading.
+  const groups = sortedGroups.filter((g) => !isArchivedSafe(g.code));
+  const archivedGroups = sortedGroups.filter((g) => isArchivedSafe(g.code));
   renderAnnouncementBanner();
   renderBirthdayBanner();
   renderAnniversaryBanner();
@@ -6232,7 +6394,7 @@ function renderChatList() {
     const lastRead = myReadsCache[g.code] || 0;
     if ((g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username) unreadCount++;
   });
-  if (groups.length === 0) {
+  if (groups.length === 0 && archivedGroups.length === 0) {
     let empty = chatListEl.querySelector(".empty-list-msg");
     const emptyClass = "empty-list-msg" + (chatQuery ? " search-empty-list no-results" : "");
     const emptyHtml = chatQuery ? noResultsInnerHtml(chatQuery)
@@ -6250,7 +6412,9 @@ function renderChatList() {
     }
     desiredNodes.push(empty);
   } else {
-    groups.forEach((g) => {
+    const renderRow = (g) => {
+      const archived = isArchivedSafe(g.code);
+      const lockedNow = isLockedSafe(g.code);
       const memberCount = g.members ? Object.keys(g.members).length : 0;
       const lastRead = myReadsCache[g.code] || 0;
       const unread = (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
@@ -6276,17 +6440,17 @@ function renderChatList() {
         avatarHtml = `<div class="avatar large" style="background:transparent"><img src="${safeImageSrc(g.photo, "avatar")}" class="avatar-img" alt="" /></div>`;
       }
       const nameHtml = escapeHtml(rowName) + bdayTag + (g.isDirect && otherMemberKeys(g)[0] ? sweetheartNameHtml(otherMemberKeys(g)[0]) : "");
-      const metaText = g.lastMessage || (g.isDirect ? "Start a conversation" : memberCount + " member" + (memberCount !== 1 ? "s" : ""));
+      const metaText = lockedNow ? "Locked chat" : (g.lastMessage || (g.isDirect ? "Start a conversation" : memberCount + " member" + (memberCount !== 1 ? "s" : "")));
       const timeText = g.lastActivity ? timeLabel(g.lastActivity) : "";
       const active = activeChatCode === g.code;
       const kind = g.isDirect ? (g.isBotChat ? "bot" : "dm") : "group";
-      const ariaLabel = "Open chat: " + rowName;
+      const ariaLabel = "Open chat: " + rowName + (lockedNow ? " (locked)" : "");
       const nextParts = { avatarHtml, nameHtml, metaText, pendingRequests, timeText, unread: !!unread, active, kind, ariaLabel };
 
       let row = existingRows.get(g.code);
       if (!row) {
         row = document.createElement("div");
-        row.className = "chat-row" + (active ? " active" : "");
+        row.className = "chat-row" + (active ? " active" : "") + (archived ? " archived-row" : "") + (lockedNow ? " chat-row-locked" : "");
         row.setAttribute("role", "button");
         row.tabIndex = 0;
         row.setAttribute("aria-label", ariaLabel);
@@ -6317,6 +6481,8 @@ function renderChatList() {
       } else {
         const prev = row.__bcChat || {};
         if (row.classList.contains("active") !== active) row.classList.toggle("active", active);
+        if (row.classList.contains("archived-row") !== archived) row.classList.toggle("archived-row", archived);
+        if (row.classList.contains("chat-row-locked") !== lockedNow) row.classList.toggle("chat-row-locked", lockedNow);
         if (row.dataset.kind !== kind) row.dataset.kind = kind;
         if (row.getAttribute("aria-label") !== ariaLabel) row.setAttribute("aria-label", ariaLabel);
         if (prev.avatarHtml !== avatarHtml) {
@@ -6373,7 +6539,36 @@ function renderChatList() {
         row.__bcChat = nextParts;
       }
       desiredNodes.push(row);
-    });
+    };
+    function archivedHeadingNode(count) {
+      let heading = renderChatList.__archivedHeadingEl;
+      if (!heading) {
+        heading = document.createElement("button");
+        heading.type = "button";
+        heading.className = "chat-archived-heading";
+        const toggleArchived = () => { renderChatList.__archivedExpanded = !renderChatList.__archivedExpanded; renderChatList(); };
+        heading.addEventListener("click", toggleArchived);
+        heading.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          toggleArchived();
+        });
+        renderChatList.__archivedHeadingEl = heading;
+      }
+      const label = archivedExpanded ? "Hide archived" : "Archived";
+      const html = '<span class="chat-archived-label">' + label + '</span>' +
+        '<span class="chat-archived-count">' + count + '</span>' +
+        '<span class="chat-archived-chevron" aria-hidden="true">' + (archivedExpanded ? "▾" : "▸") + "</span>";
+      if (heading.__bcSig !== html) { heading.__bcSig = html; heading.innerHTML = html; }
+      heading.setAttribute("aria-expanded", archivedExpanded ? "true" : "false");
+      heading.setAttribute("aria-label", label + " chats (" + count + ")");
+      return heading;
+    }
+    groups.forEach(renderRow);
+    if (archivedGroups.length) {
+      desiredNodes.push(archivedHeadingNode(archivedGroups.length));
+      if (archivedExpanded) archivedGroups.forEach(renderRow);
+    }
   }
   // Keep existing rows (and their avatars/images) in place — only move, add, or
   // remove the nodes whose order or content actually changed.
@@ -7042,6 +7237,7 @@ document.getElementById("bot-attachment-cancel").addEventListener("click", close
 document.getElementById("bot-attachment-send").addEventListener("click", async () => {
   const selection = selectedBotAttachment, user = firebase.auth().currentUser, code = activeChatCode;
   if (!selection || !user || selection.uid !== user.uid || !code || !currentGroupsCache[code]?.isBotChat) return;
+  if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) { showToast("This chat is locked. Unlock it before sending."); return; }
   const question = document.getElementById("bot-attachment-question").value.trim() || "Read the question in this file and show me what you understood. Do not solve it yet.";
   const sendButton = document.getElementById("bot-attachment-send"); sendButton.disabled = true;
   document.getElementById("bot-attachment-status").textContent = "Preparing the selected file…";
@@ -8668,9 +8864,25 @@ function openChat(code) {
   document.getElementById("sidebar").classList.add("hide-mobile");
   backBtn.classList.add("show-mobile");
   clearReplyPreview();
+  hideChatLockScreen();
+  renderChatList();
+  // v153: a locked chat must not load messages, restore its draft, or mark anything
+  // read until the person enters the password. The gate lives inside the open chat.
+  if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) {
+    cleanupChatListeners(); // a locked chat must not keep the previous chat's listeners alive
+    draftInput.value = "";
+    showChatLockScreen(code);
+    return;
+  }
+  enterOpenChatSession(code);
+}
+
+// v153: starts listening/rendering for the open chat. Called directly by openChat for
+// unlocked chats, and again after a locked chat is unlocked (or its lock is removed).
+function enterOpenChatSession(code) {
+  if (!code || activeChatCode !== code) return;
   restoreDraft(code);
   applyWallpaper(code);
-  renderChatList();
   messagePageLimit = MESSAGE_PAGE;
   // Opening your OWN Bot chat re-checks its membership so a missing-members row heals even
   // if the sign-in pass ran before the group listener painted the chat list. Healthy chats
@@ -8686,6 +8898,7 @@ function openChat(code) {
   // v106: a group may already carry a deletion request — show it on first open,
   // not only after some other listener happens to fire.
   refreshDeletionBanner();
+  if (typeof drainOutgoingQueue === "function") drainOutgoingQueue();
 }
 
 // Clear every piece of per-chat chrome that is cached between renders. Called
@@ -8715,6 +8928,7 @@ function resetChatChrome(code) {
 function closeActiveChat() {
   clearTyping(activeChatCode);
   activeChatCode = null;
+  hideChatLockScreen();
   hideDeletionBanner();
   closeMessageInfo();
   try { sessionStorage.removeItem("betachat-open-chat"); } catch (_) {}
@@ -9004,6 +9218,8 @@ function refreshChatSettingsPanel() {
   }
   disappearingStatusEl.textContent = disappearingLabel(g.disappearingSeconds || 0);
   refreshMuteChatUi();
+  if (archiveChatLabel) archiveChatLabel.textContent = isChatArchived(activeChatCode) ? "Unarchive chat" : "Archive chat";
+  if (lockChatStatus) lockChatStatus.textContent = isChatLocked(activeChatCode) ? "On" : "Off";
   // v55: adding members (and the database rules that back it) is a group-admin
   // action now — ordinary members can no longer pull people in or grant admin.
   addMemberBtn.style.display = g.isDirect || !isGroupAdmin(g, myKey()) ? "none" : "flex";
@@ -9029,9 +9245,189 @@ chatSettingsBackdrop.addEventListener("click", (e) => {
 });
 // Any row inside the panel hands off to its own existing modal/action —
 // close this panel first so we don't end up with two stacked on screen.
-[wallpaperBtn, disappearingBtn, searchBtn, membersBtn, addMemberBtn, leaveChatBtn].forEach((btn) => {
+[wallpaperBtn, disappearingBtn, searchBtn, membersBtn, addMemberBtn, leaveChatBtn, lockChatBtn].forEach((btn) => {
   btn.addEventListener("click", () => chatSettingsBackdrop.classList.add("hidden"));
 });
+// v153: archive / lock rows and the lock screen + password modal.
+archiveChatBtn.addEventListener("click", () => {
+  const code = activeChatCode;
+  if (!code) return;
+  const next = !isChatArchived(code);
+  setChatArchived(code, next);
+  chatSettingsBackdrop.classList.add("hidden");
+  if (next) closeActiveChat(); else renderChatList();
+  showToast(next ? "Chat archived" : "Chat restored to your list", "success");
+});
+lockChatBtn.addEventListener("click", () => { openChatLockModal(); });
+
+const chatLockBackdrop = el("modal-chat-lock-backdrop");
+const chatLockTitle = el("chat-lock-modal-title");
+const chatLockHint = el("chat-lock-modal-hint");
+const chatLockCurrentWrap = el("chat-lock-current-wrap");
+const chatLockCurrentInput = el("chat-lock-current-input");
+const chatLockNewInput = el("chat-lock-new-input");
+const chatLockConfirmInput = el("chat-lock-confirm-input");
+const chatLockModalError = el("chat-lock-modal-error");
+const chatLockSaveBtn = el("chat-lock-save-btn");
+const chatLockRemoveBtn = el("chat-lock-remove-btn");
+const chatLockCancelBtn = el("chat-lock-cancel-btn");
+let chatLockModalCode = null;
+let chatLockModalBusy = false;
+
+function setChatLockModalError(message) { if (chatLockModalError) chatLockModalError.textContent = message || ""; }
+function closeChatLockModal() {
+  if (chatLockBackdrop) chatLockBackdrop.classList.add("hidden");
+  chatLockModalCode = null;
+  if (chatLockCurrentInput) chatLockCurrentInput.value = "";
+  if (chatLockNewInput) chatLockNewInput.value = "";
+  if (chatLockConfirmInput) chatLockConfirmInput.value = "";
+  setChatLockModalError("");
+}
+function openChatLockModal() {
+  if (!activeChatCode) return;
+  chatLockModalCode = activeChatCode;
+  const locked = isChatLocked(chatLockModalCode);
+  if (chatLockTitle) chatLockTitle.textContent = locked ? "Chat lock" : "Lock chat";
+  if (chatLockHint) chatLockHint.textContent = locked
+    ? "Enter your current password to change it, or remove the lock. The password stays on this device."
+    : "Set a password for this chat. You will need it to open this chat and to send messages here. The password stays on this device.";
+  if (chatLockCurrentWrap) chatLockCurrentWrap.classList.toggle("hidden", !locked);
+  if (chatLockRemoveBtn) chatLockRemoveBtn.classList.toggle("hidden", !locked);
+  if (chatLockSaveBtn) chatLockSaveBtn.textContent = locked ? "Change password" : "Set lock";
+  if (chatLockCurrentInput) chatLockCurrentInput.value = "";
+  if (chatLockNewInput) chatLockNewInput.value = "";
+  if (chatLockConfirmInput) chatLockConfirmInput.value = "";
+  setChatLockModalError("");
+  if (chatLockBackdrop) chatLockBackdrop.classList.remove("hidden");
+  // Focus synchronously, not on a timer: a delayed focus could steal the caret from
+  // whichever field the person already started typing in.
+  try { (locked ? chatLockCurrentInput : chatLockNewInput).focus(); } catch (_) {}
+}
+if (chatLockCancelBtn) chatLockCancelBtn.addEventListener("click", closeChatLockModal);
+if (chatLockBackdrop) chatLockBackdrop.addEventListener("click", (e) => { if (e.target === chatLockBackdrop) closeChatLockModal(); });
+[chatLockCurrentInput, chatLockNewInput, chatLockConfirmInput].forEach((input) => {
+  if (input) input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (chatLockSaveBtn) chatLockSaveBtn.click(); } });
+});
+if (chatLockSaveBtn) chatLockSaveBtn.addEventListener("click", async () => {
+  const code = chatLockModalCode;
+  if (!code || chatLockModalBusy) return;
+  const existing = getChatLockRecord(code);
+  const current = chatLockCurrentInput.value;
+  const nextPw = chatLockNewInput.value;
+  const confirmPw = chatLockConfirmInput.value;
+  setChatLockModalError("");
+  if (existing && !current) { setChatLockModalError("Enter your current password."); chatLockCurrentInput.focus(); return; }
+  if (nextPw.length < 4) { setChatLockModalError("Use at least 4 characters."); chatLockNewInput.focus(); return; }
+  if (nextPw !== confirmPw) { setChatLockModalError("The new passwords do not match."); chatLockConfirmInput.focus(); return; }
+  chatLockModalBusy = true;
+  chatLockSaveBtn.disabled = true;
+  try {
+    if (existing && !(await verifyChatLockRecord(existing, current))) {
+      if (chatLockModalCode === code) { setChatLockModalError("Current password is wrong."); chatLockCurrentInput.focus(); }
+      return;
+    }
+    const record = await createChatLockRecord(nextPw);
+    try { localStorage.setItem(chatLockStorageKey(code), JSON.stringify(record)); }
+    catch (_) { if (chatLockModalCode === code) setChatLockModalError("Couldn't save the lock on this device."); return; }
+    // Keep the person in the chat they just locked; the password is asked next time it opens.
+    // If the chat was gated and the current password was just proven above, open that session.
+    unlockedChats.add(code);
+    const wasGated = chatView.classList.contains("chat-locked");
+    closeChatLockModal();
+    refreshChatSettingsPanel();
+    renderChatList();
+    if (wasGated && activeChatCode === code) { hideChatLockScreen(); enterOpenChatSession(code); }
+    showToast(existing ? "Chat lock password updated" : "Chat locked", "success");
+  } finally {
+    chatLockModalBusy = false;
+    if (chatLockSaveBtn) chatLockSaveBtn.disabled = false;
+  }
+});
+if (chatLockRemoveBtn) chatLockRemoveBtn.addEventListener("click", async () => {
+  const code = chatLockModalCode;
+  if (!code || chatLockModalBusy) return;
+  const existing = getChatLockRecord(code);
+  if (!existing) return;
+  const current = chatLockCurrentInput.value;
+  setChatLockModalError("");
+  if (!current) { setChatLockModalError("Enter your current password to remove the lock."); chatLockCurrentInput.focus(); return; }
+  chatLockModalBusy = true;
+  chatLockRemoveBtn.disabled = true;
+  try {
+    if (!(await verifyChatLockRecord(existing, current))) {
+      if (chatLockModalCode === code) { setChatLockModalError("Current password is wrong."); chatLockCurrentInput.focus(); }
+      return;
+    }
+    try { localStorage.removeItem(chatLockStorageKey(code)); } catch (_) {}
+    unlockedChats.delete(code);
+    const wasGated = chatView.classList.contains("chat-locked");
+    closeChatLockModal();
+    refreshChatSettingsPanel();
+    renderChatList();
+    if (wasGated && activeChatCode === code) { hideChatLockScreen(); enterOpenChatSession(code); }
+    showToast("Chat lock removed", "success");
+  } finally {
+    chatLockModalBusy = false;
+    if (chatLockRemoveBtn) chatLockRemoveBtn.disabled = false;
+  }
+});
+
+const chatLockScreen = el("chat-lock-screen");
+const chatLockChatName = el("chat-lock-chat-name");
+const chatLockInput = el("chat-lock-input");
+const chatLockError = el("chat-lock-error");
+const chatLockUnlockBtn = el("chat-lock-unlock-btn");
+let chatLockVerifyBusy = false;
+
+function showChatLockScreen(code) {
+  if (!chatView) return;
+  chatView.classList.add("chat-locked");
+  if (chatLockScreen) chatLockScreen.classList.remove("hidden");
+  if (chatLockInput) { chatLockInput.value = ""; chatLockInput.disabled = false; }
+  if (chatLockError) chatLockError.textContent = "";
+  if (chatLockUnlockBtn) chatLockUnlockBtn.disabled = false;
+  if (draftInput) draftInput.value = "";
+  const g = code && currentGroupsCache[code];
+  if (chatLockChatName) chatLockChatName.textContent = g ? (g.name || "") : "";
+  // Focus right away: the field is visible now, and a delayed focus would yank the
+  // caret if the person already moved to another field in those few milliseconds.
+  try { chatLockInput.focus(); } catch (_) {}
+}
+function hideChatLockScreen() {
+  if (chatView) chatView.classList.remove("chat-locked");
+  if (chatLockScreen) chatLockScreen.classList.add("hidden");
+  if (chatLockInput) chatLockInput.value = "";
+  if (chatLockError) chatLockError.textContent = "";
+}
+async function submitChatLockPassword() {
+  const code = activeChatCode;
+  if (!code || chatLockVerifyBusy) return;
+  const record = getChatLockRecord(code);
+  if (!record) { hideChatLockScreen(); enterOpenChatSession(code); return; }
+  const value = chatLockInput ? chatLockInput.value : "";
+  if (!value) { if (chatLockError) chatLockError.textContent = "Enter the chat password."; if (chatLockInput) chatLockInput.focus(); return; }
+  chatLockVerifyBusy = true;
+  if (chatLockUnlockBtn) chatLockUnlockBtn.disabled = true;
+  if (chatLockError) chatLockError.textContent = "";
+  try {
+    const ok = await verifyChatLockRecord(record, value);
+    if (activeChatCode !== code) return;
+    if (!ok) {
+      if (chatLockError) chatLockError.textContent = "Incorrect password. Try again.";
+      if (chatLockInput) { chatLockInput.value = ""; chatLockInput.focus(); }
+      return;
+    }
+    unlockedChats.add(code);
+    hideChatLockScreen();
+    enterOpenChatSession(code);
+    if (chatSettingsBackdrop && !chatSettingsBackdrop.classList.contains("hidden")) refreshChatSettingsPanel();
+  } finally {
+    chatLockVerifyBusy = false;
+    if (chatLockUnlockBtn) chatLockUnlockBtn.disabled = false;
+  }
+}
+if (chatLockUnlockBtn) chatLockUnlockBtn.addEventListener("click", submitChatLockPassword);
+if (chatLockInput) chatLockInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitChatLockPassword(); } });
 
 function openActiveDmProfile() {
   const g = currentGroupsCache[activeChatCode];
@@ -10743,7 +11139,8 @@ function forwardMessage(msgId) {
   choices.sort((a,b)=>(b.lastActivity||0)-(a.lastActivity||0)).forEach((g) => {
     const item=document.createElement("button"); item.className="forward-chat-option";
     const count=g.members?Object.keys(g.members).length:0;
-    item.innerHTML=`<span class="forward-option-avatar">${escapeHtml(initials(g.name))}</span><span><strong>${escapeHtml(g.name)}</strong><small>${g.isDirect?"Direct message":count+" members"}</small></span><span class="forward-option-check">✓</span>`;
+    const subLabel = (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) ? "Locked chat" : (g.isDirect?"Direct message":count+" members");
+    item.innerHTML=`<span class="forward-option-avatar">${escapeHtml(initials(g.name))}</span><span><strong>${escapeHtml(g.name)}</strong><small>${subLabel}</small></span><span class="forward-option-check">✓</span>`;
     item.addEventListener("click",()=>{forwardChatList.querySelectorAll(".forward-chat-option").forEach(x=>x.classList.remove("selected"));item.classList.add("selected");forwardTargetCode=g.code;sendForwardTo(g.code);});
     forwardChatList.appendChild(item);
   });
@@ -10758,6 +11155,7 @@ forwardModalBackdrop.addEventListener("click",(e)=>{if(e.target===forwardModalBa
 // outcome loud now instead.
 function sendForwardTo(code) {
   const m=forwardMessageDraft;const target=currentGroupsCache[code];if(!m||!target)return;
+  if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) { showToast("That chat is locked. Unlock it before forwarding."); return; }
   const copy={sender:myKey(),ts:Date.now(),text:m.text||"",forwarded:true};if(m.image)copy.image=m.image;if(m.video)copy.video=m.video;if(m.file)Object.assign(copy,{file:m.file,fileName:m.fileName,fileSize:m.fileSize});if(m.poll)copy.poll=m.poll;
   const fwdRef=db.ref("messages/"+target.code).push();
   fwdRef.set(copy).then(()=>showToast("Forwarded to "+(target.name||"chat"),"success")).catch(()=>showToast("Couldn't forward there"));
@@ -11580,6 +11978,7 @@ disappearingOptions.forEach((btn) => {
 function sendMessage() {
   const text = draftInput.value.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   if (!text || !activeChatCode) return;
+  if (typeof isChatLockGateActive === "function" && isChatLockGateActive(activeChatCode)) { showChatLockScreen(activeChatCode); return; }
   if (alertIfBlocked() || alertIfSuspended()) return;
   const draftSnapshot = captureDraftSnapshot(activeChatCode);
   if (navigator.onLine) {
@@ -11613,6 +12012,13 @@ function pushMessage(extra, targetCode, queued, draftSnapshotArg) {
   // to THAT chat, whatever is on screen now.
   const code = targetCode || activeChatCode;
   if (!code) { if (queued) outgoingQueue.unshift(queued); return Promise.resolve(); }
+  // v153: a locked chat refuses to send until its password is entered. Queued/offline
+  // messages stay queued (not dropped); unlocking resumes the queue.
+  if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) {
+    if (queued) outgoingQueue.unshift(queued);
+    if (code === activeChatCode && typeof showChatLockScreen === "function") showChatLockScreen(code);
+    return Promise.resolve();
+  }
   if (alertIfBlocked() || alertIfSuspended()) { if (queued) outgoingQueue.unshift(queued); return Promise.resolve(); }
   let draftSnapshot = (queued && queued.draftSnapshot) || draftSnapshotArg || captureDraftSnapshot(code);
   const msg = queued ? queued.msg : prepareMessage(code, extra);

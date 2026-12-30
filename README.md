@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v152 · 30 December 2026 |
+| **Source snapshot** | v153 · 30 December 2026 |
 | **Project page** | https://smarttv4996-dot.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=152.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=153.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -134,6 +134,11 @@ together so a new release never reuses an old immutable URL.
 ### Happy New Year skin (v152)
 
 - **New Year skin:** a new festive skin, user-pickable from Settings and owner-forceable from the dashboard (everyone / selected users / off). Light is champagne cream & gold (`--t-accent #a3720d`, crimson bubbles); dark is New Year's-Eve navy & gold (`--t-accent #f2c14e`), with a party gradient/stripe and confetti in gold, crimson and white. Confetti fires on activation (`newyear` is not in `QUIET_SKINS`); brand suffix ` 🎆`, icons `🎆`/`🥂`. Web 152.0.0 / cache `betachat-shell-v152`; Android 152.0.0 / versionCode 14.
+
+### Chat archive + per-chat password lock (v153)
+
+- **Chat archive:** archive any chat from chat settings; it leaves the main list and its count and sits under an expandable `Archived (N)` heading at the bottom of the list. "Unarchive chat" restores it. Archived state is per account and per device (localStorage).
+- **Per-chat password lock:** set a password (4+ characters, confirmed) from chat settings. A locked chat shows only the header and lock screen until the password is verified: messages are not loaded, no draft is restored, nothing is marked read, and sending, forwarding, queued sends, bot attachments and notifications are blocked while locked. Changing or removing the lock requires the current password. Only a salted PBKDF2-SHA256 hash (150,000 iterations, with an iterated SHA-256 fallback when WebCrypto is unavailable) is stored; the unlocked state is in memory only and relocks after reload or sign-out. Web 153.0.0 / cache `betachat-shell-v153`; Android 153.0.0 / versionCode 15.
 
 ## Run it locally
 

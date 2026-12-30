@@ -7,14 +7,14 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=152.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=152.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=153.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=153.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=152.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=152.0.0" />
+<link rel="stylesheet" href="css/style.css?v=153.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=153.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -223,6 +223,17 @@
         </div>
         <!-- hidden inputs still used by the settings panel actions below -->
         <input id="group-photo-input" type="file" accept="image/*" class="hidden" />
+        <div id="chat-lock-screen" class="chat-lock-screen hidden" role="region" aria-label="Locked chat">
+          <div class="chat-lock-card">
+            <div class="chat-lock-icon" aria-hidden="true">🔒</div>
+            <div class="chat-lock-title">This chat is locked</div>
+            <div id="chat-lock-chat-name" class="chat-lock-chat-name"></div>
+            <div class="chat-lock-sub">Enter your password to view messages and send new ones.</div>
+            <input id="chat-lock-input" class="input" type="password" autocomplete="off" placeholder="Password" aria-label="Chat password" maxlength="128" />
+            <div id="chat-lock-error" class="error" role="alert" aria-live="polite"></div>
+            <button id="chat-lock-unlock-btn" class="button full" type="button">Unlock</button>
+          </div>
+        </div>
         <div id="search-bar" class="search-bar hidden">
           <input id="search-input" class="input" aria-label="Search messages" placeholder="Search messages…" />
           <button id="search-close-btn" class="icon-btn" title="Close search">✕</button>
@@ -437,6 +448,12 @@
         </button>
         <button id="mute-chat-btn" class="chat-settings-row" title="Mute this chat">
           <span class="chat-settings-row-icon">🔕</span><span class="chat-settings-row-label">Mute notifications</span><span id="mute-chat-status" class="chat-settings-row-sub">Off</span>
+        </button>
+        <button id="archive-chat-btn" class="chat-settings-row" title="Archive this chat">
+          <span class="chat-settings-row-icon">🗄</span><span id="archive-chat-label" class="chat-settings-row-label">Archive chat</span><span class="chat-settings-row-arrow">›</span>
+        </button>
+        <button id="lock-chat-btn" class="chat-settings-row" title="Lock this chat with a password">
+          <span class="chat-settings-row-icon">🔒</span><span class="chat-settings-row-label">Lock chat</span><span id="lock-chat-status" class="chat-settings-row-sub">Off</span>
         </button>
         <button id="sound-toggle-btn" class="chat-settings-row" title="Sounds &amp; vibration across the app">
           <span class="chat-settings-row-icon">🔔</span><span class="chat-settings-row-label">Sounds &amp; vibration</span><span id="sound-toggle-status" class="chat-settings-row-sub">On</span>
@@ -741,6 +758,29 @@
       </div>
       <div class="modal-gap"></div>
       <button id="disappearing-close-btn" class="button full ghost">Close</button>
+    </div>
+  </div>
+
+  <!-- CHAT LOCK MODAL (v153) -->
+  <div id="modal-chat-lock-backdrop" class="modal-backdrop hidden">
+    <div class="modal chat-lock-modal">
+      <div id="chat-lock-modal-title" class="modal-title">Lock chat</div>
+      <div id="chat-lock-modal-hint" class="wallpaper-hint">Set a password for this chat. You will need it to open this chat and to send messages here. The password stays on this device.</div>
+      <div id="chat-lock-current-wrap" class="hidden">
+        <div class="profile-field-label">Current password</div>
+        <input id="chat-lock-current-input" class="input" type="password" autocomplete="off" maxlength="128" aria-label="Current password" />
+      </div>
+      <div class="profile-field-label">New password</div>
+      <input id="chat-lock-new-input" class="input" type="password" autocomplete="new-password" maxlength="128" aria-label="New password" />
+      <div class="profile-field-label">Confirm new password</div>
+      <input id="chat-lock-confirm-input" class="input" type="password" autocomplete="new-password" maxlength="128" aria-label="Confirm new password" />
+      <div id="chat-lock-modal-error" class="error" role="alert" aria-live="polite"></div>
+      <div class="modal-gap"></div>
+      <button id="chat-lock-save-btn" class="button full" type="button">Set lock</button>
+      <div class="modal-gap-sm"></div>
+      <button id="chat-lock-remove-btn" class="button full ghost hidden" type="button">Remove lock</button>
+      <div class="modal-gap-sm"></div>
+      <button id="chat-lock-cancel-btn" class="button full ghost" type="button">Cancel</button>
     </div>
   </div>
 
@@ -1489,16 +1529,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=152.0.0"></script>
-  <script src="js/audit-log.js?v=152.0.0"></script>
-  <script src="js/notify.js?v=152.0.0"></script>
-  <script src="js/sparkline.js?v=152.0.0"></script>
-  <script src="js/birthdays.js?v=152.0.0"></script>
-  <script src="js/anniversaries.js?v=152.0.0"></script>
-  <script src="js/voicenotes.js?v=152.0.0"></script>
-  <script src="js/sanitize.js?v=152.0.0"></script>
-  <script src="js/app.js?v=152.0.0"></script>
-  <script src="js/ui.js?v=152.0.0"></script>
+  <script src="js/permissions.js?v=153.0.0"></script>
+  <script src="js/audit-log.js?v=153.0.0"></script>
+  <script src="js/notify.js?v=153.0.0"></script>
+  <script src="js/sparkline.js?v=153.0.0"></script>
+  <script src="js/birthdays.js?v=153.0.0"></script>
+  <script src="js/anniversaries.js?v=153.0.0"></script>
+  <script src="js/voicenotes.js?v=153.0.0"></script>
+  <script src="js/sanitize.js?v=153.0.0"></script>
+  <script src="js/app.js?v=153.0.0"></script>
+  <script src="js/ui.js?v=153.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>
