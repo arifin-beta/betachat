@@ -23,7 +23,7 @@ function between(source, startText, endText, label) {
 }
 
 const helperSource = between(app, "function hiddenMsgsStorageKey(code)", "function chatLockStorageKey(code)", "hidden-message helpers");
-const featureSource = between(app, "let deleteChoiceResolve = null;", "// ---------- polls (groups only) ----------", "v160 feature block");
+const featureSource = between(app, "let deleteChoiceResolve = null;", "let editHistoryMsgId = null;", "v160 feature block");
 const renderSource = between(app, "function renderMessages(rawMsgs, arrivingMessageIds) {", "\n// ---------- reactions ----------", "renderMessages");
 
 // Static markup + source gates

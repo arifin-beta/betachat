@@ -69,8 +69,8 @@ reducedContext.showHeartBurst(10, 20);
 assert.equal(reducedBurstNode.className, "", "reduced motion gets no burst at all");
 
 // --- 3. the click handler wires the shortcut to the real reaction ---
-assert.match(app, /if \(bubbleTapOpensHeart\(msgId, Date\.now\(\)\)\) \{\s*\n\s*toggleReaction\(msgId, "❤️"\);\s*\n\s*showHeartBurst\(e\.clientX, e\.clientY\);\s*\n\s*\}/,
-  "a double tap writes the heart reaction and bursts it at the pointer");
+assert.match(app, /if \(bubbleTapOpensHeart\(msgId, Date\.now\(\)\)\) \{\s*\n\s*const quickEmoji = [^\n]+;\s*\n\s*toggleReaction\(msgId, quickEmoji\);\s*\n\s*showHeartBurst\(e\.clientX, e\.clientY, quickEmoji\);\s*\n\s*\}/,
+  "a double tap writes the quick reaction (default heart) and bursts it at the pointer");
 assert.match(app, /const bubble = e\.target\.closest\("\.msg-bubble"\);\s*\n\s*if \(!bubble \|\| bubble\.classList\.contains\("deleted"\)\) return;/,
   "deleted messages take no double-tap reaction");
 assert.match(app, /button,a,input,textarea,select,\[contenteditable="true"\],\.msg-image,\.msg-file,\.msg-audio,\.msg-video,\.poll-option,\.mention-token,\.msg-quote,\.msg-actions/,

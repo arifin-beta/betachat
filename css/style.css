@@ -2569,3 +2569,39 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .msg-audio .msg-audio-fill { position: relative; z-index: 1; height: 100%; background: color-mix(in srgb, var(--t-accent, var(--green)) 55%, transparent); }
 .msg-audio-thumb { position: absolute; top: 50%; right: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--t-accent, var(--green)); transform: translate(50%, -50%); opacity: .9; }
 .msg-audio-track { cursor: pointer; }
+
+/* ==================== v161: formatting, edit history, export, themes, quick reaction, search ==================== */
+.msg-text strong, .msg-caption strong { font-weight: 800; }
+.msg-text em, .msg-caption em { font-style: italic; }
+.msg-text del, .msg-caption del { text-decoration: line-through; opacity: .85; }
+.msg-code, .msg-text code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; padding: 1px 5px; border-radius: 6px; background: color-mix(in srgb, currentColor 12%, transparent); }
+.format-bar { display: flex; align-items: center; gap: 6px; margin: 0 18px 6px; padding: 5px 8px; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 12px; background: var(--t-surface-2, var(--surface)); }
+.format-bar.hidden { display: none !important; }
+.format-btn { min-width: 34px; height: 30px; padding: 0 8px; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 8px; background: transparent; color: var(--t-text, var(--ivory)); font: 700 13px 'Inter', system-ui, sans-serif; cursor: pointer; }
+.format-btn:hover { background: var(--t-surface-3, var(--surface-hover)); }
+.format-bar #format-close-btn { margin-left: auto; }
+.edited-tag { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.msg-info-edited { margin-top: 4px; font-size: 12px; color: var(--t-text-2, var(--muted)); }
+.edit-history-modal { max-width: 460px; width: min(460px, calc(100vw - 24px)); }
+.edit-history-list { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow: auto; }
+.edit-history-empty { padding: 16px 6px; color: var(--t-text-2, var(--muted)); font-size: 13px; text-align: center; }
+.edit-history-item { padding: 9px 10px; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 12px; background: var(--t-surface-2, var(--surface)); }
+.edit-history-meta { font-size: 11.5px; color: var(--t-text-2, var(--muted)); margin-bottom: 5px; }
+.edit-history-old { font-size: 13px; color: var(--t-text-2, var(--muted)); text-decoration: line-through; white-space: pre-wrap; word-break: break-word; }
+.edit-history-new { font-size: 13.5px; margin-top: 3px; white-space: pre-wrap; word-break: break-word; }
+.quick-react-modal { max-width: 360px; width: min(360px, calc(100vw - 24px)); }
+.quick-react-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: center; }
+.quick-react-option { width: 52px; height: 52px; display: grid; place-items: center; font-size: 26px; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 16px; background: var(--t-surface-2, var(--surface)); cursor: pointer; }
+.quick-react-option:hover { transform: scale(1.06); }
+.quick-react-option.selected { border-color: var(--t-accent, var(--green)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t-accent, var(--green)) 30%, transparent); }
+.chat-theme-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.chat-theme-swatch { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 999px; background: var(--t-surface-2, var(--surface)); color: var(--t-text, var(--ivory)); font: 600 11.5px 'Inter', system-ui, sans-serif; cursor: pointer; }
+.chat-theme-swatch.selected { border-color: var(--t-accent, var(--green)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--t-accent, var(--green)) 28%, transparent); }
+.chat-theme-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.wallpaper-swatch { cursor: pointer; }
+.export-modal { max-width: 400px; width: min(400px, calc(100vw - 24px)); }
+#chat-view[data-chat-theme="emerald"] .preview-bubble.mine,
+.wallpaper-preview .preview-bubble.mine { background: var(--t-bubble-mine, #2fa98c); }
+@media (max-width: 600px) {
+  .format-bar { margin: 0 8px 6px; }
+}

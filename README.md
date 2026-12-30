@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v160 · 30 December 2026 |
+| **Source snapshot** | v161 · 30 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=160.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=161.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -169,6 +169,16 @@ together so a new release never reuses an old immutable URL.
 - **Jump to date:** chat settings row opens a date picker; jumps to the first message on that date (or the next available message after it) with highlight.
 - **Voice message controls:** 1x / 1.5x / 2x speed button, waveform track with draggable seek bar/thumb and live time while playing.
 - **Unread jump:** opening a chat with unread incoming messages scrolls to the "New messages" divider instead of the bottom. Web 160.0.0 / cache `betachat-shell-v160`; Android 160.0.0 / versionCode 22.
+
+### Chat power tools (v161)
+
+- **Chat export / backup:** chat settings **Export chat** or sidebar **Export all chats** downloads a local HTML / JSON / text file (device-only, no upload; inline media is noted, not embedded).
+- **Message formatting:** compose toolbar (**Aa** in the + menu) wraps text as `**bold**`, `*italic*`, `~~strike~~`, `` `code` ``; rendered safely in bubbles.
+- **Edit history:** local per-device record of who edited a message and when (old → new text), via the Edit history action or tapping "edited"; Message info shows the last edit detail.
+- **Wallpaper + chat theme presets:** 12 wallpaper presets with labels/preview and 7 per-chat theme presets (accent + bubble colour), stored per chat.
+- **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
+- **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
+- **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
 
 ## Run it locally
 

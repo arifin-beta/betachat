@@ -164,7 +164,7 @@ assert.match(styleCss, /@media \(prefers-reduced-motion: reduce\) \{ \.lightbox-
 // ---------- 2. on-demand heavy assets ----------
 assert.equal(/<(?:script|link)\b[^>]*(?:qrcode-lib|owner-ui|admin-ui|owner-dashboard\.css)/.test(html), false,
   "index.html no longer blocks on QR / owner / admin scripts or owner CSS");
-assert.match(html, /<script src="js\/app\.js\?v=160\.0\.0"><\/script>/, "core app script still loads upfront");
+assert.match(html, /<script src="js\/app\.js\?v=161\.0\.0"><\/script>/, "core app script still loads upfront");
 for (const fn of ["loadScriptOnce", "loadStyleOnce", "ensureOwnerUi", "ensureAdminUi", "ensureQrLib"]) {
   assert.match(app, new RegExp(`function ${fn}\\(`), `${fn} exists in app.js`);
 }
@@ -173,7 +173,7 @@ assert.match(app, /loadStyleOnce\("css\/owner-dashboard\.css\?v=" \+ BETACHAT_VE
 assert.match(app, /loadScriptOnce\("js\/admin-ui\.js\?v=" \+ BETACHAT_VERSION/, "admin UI loads versioned on demand");
 assert.match(app, /loadScriptOnce\("js\/qrcode-lib\.js\?v=" \+ BETACHAT_VERSION/, "QR library loads versioned on demand");
 assert.match(ownerUi, /window\.__betachatOwnerUiReady = true;/, "owner UI marks itself ready for the loader");
-assert.match(app, /const BETACHAT_VERSION = "160\.0\.0";/, "app carries the release version for lazy URLs");
+assert.match(app, /const BETACHAT_VERSION = "161\.0\.0";/, "app carries the release version for lazy URLs");
 assert.match(app, /ownerDashboardBtn\.addEventListener\("click", \(\) => \{[\s\S]*?ensureOwnerUi\(\)\.then/, "owner dashboard loads its presenter before opening");
 assert.match(app, /adminDashboardBtn\.addEventListener\("click", \(\) => \{[\s\S]*?ensureAdminUi\(\)\.then/, "admin dashboard loads its script on first click");
 assert.match(app, /function openQrModal\(title, link\) \{[\s\S]*?ensureQrLib\(\)\.then/, "QR modal fetches its library on first open");
@@ -199,8 +199,8 @@ assert.match(app, /const reportProblemBtn = el\("report-problem-btn"\);[\s\S]*?r
 const diagSource = extract("function buildDiagnosticsReport() {", "\nfunction reportProblem() {");
 {
   const context = {
-    BETACHAT_RELEASE: "v160",
-    BETACHAT_VERSION: "160.0.0",
+    BETACHAT_RELEASE: "v161",
+    BETACHAT_VERSION: "161.0.0",
     diagErrors: ["12:00:00 console: TypeError: boom (app.js:42)"],
     navigator: { userAgent: "TestAgent/1.0", platform: "TestOS", language: "en-GB", onLine: true, serviceWorker: { controller: {} } },
     window: { matchMedia: () => ({ matches: false }), screen: { width: 390, height: 844 }, devicePixelRatio: 2 },
@@ -211,8 +211,8 @@ const diagSource = extract("function buildDiagnosticsReport() {", "\nfunction re
   vm.runInContext(diagSource, context);
   const report = context.buildDiagnosticsReport();
   assert.match(report, /^BetaChat diagnostics/);
-  assert.match(report, /Version: v160 \(web 160\.0\.0\)/, "report carries the version");
-  assert.match(report, /Shell cache: betachat-shell-v160 · service worker active/, "report carries shell cache + SW state");
+  assert.match(report, /Version: v161 \(web 161\.0\.0\)/, "report carries the version");
+  assert.match(report, /Shell cache: betachat-shell-v161 · service worker active/, "report carries shell cache + SW state");
   assert.match(report, /Device: TestAgent\/1\.0/, "report carries device/user-agent");
   assert.match(report, /Platform: TestOS · 390×844 @2x · browser/, "report carries platform and screen size");
   assert.match(report, /Screen: chat open/, "report names the coarse current screen");
