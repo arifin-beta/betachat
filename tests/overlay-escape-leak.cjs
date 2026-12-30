@@ -161,7 +161,9 @@ runPartnerMoment("backdrop");
 runPartnerMoment("escape");
 
 // Static guard rails so a future refactor keeps the single close path.
-assert.match(app, /function onEsc\(ev\) \{ if \(ev\.key === "Escape"\) close\(\); \}[\s\S]*?backdrop\.addEventListener\("click", close\);/,
+assert.match(app, /function onKey\(ev\) \{[\s\S]*?if \(ev\.key === "Escape"\) close\(\);/, "lightbox Escape path calls the shared close()");
+assert.match(app, /document\.removeEventListener\("keydown", onKey\);\s*\n\s*\};\s*\n\s*function onKey/, "lightbox close() unhooks the Escape listener");
+assert.match(app, /backdrop\.addEventListener\("click", \(ev\) => \{[\s\S]*?close\(\); \}\);/,
   "lightbox click handler and Escape share one close() that unhooks the listener");
 assert.match(app, /dismissed = true;\s*\n\s*document\.removeEventListener\("keydown", onEsc\);/,
   "partner moment dismiss unhooks Escape before fading out");

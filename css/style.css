@@ -2518,8 +2518,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .new-messages-divider::before, .new-messages-divider::after { content: ""; flex: 1; height: 1px; background: var(--t-border, var(--border-solid, rgba(0, 0, 0, .12))); }
 .new-messages-divider span { padding: 3px 10px; border-radius: 999px; background: var(--t-surface-2, var(--surface)); }
 .jump-latest-btn .jump-latest-count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--t-accent, var(--green)); color: #fff; font-size: 10px; line-height: 1; }
-/* Long chats: let the browser skip layout/paint for message rows that are far off-screen. */
-.msg-row { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+/* Long chats: keep every row's real layout height so scrollHeight never shifts
+   under the reader when a new message arrives (content-visibility placeholder
+   heights caused the chat to jump up on incoming messages). */
 
 /* v159: WhatsApp-style tap-and-hold menu. On touch screens suppress the native
    long-press callout/text-selection so holding a message opens the app menu. */
@@ -2605,3 +2606,67 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 @media (max-width: 600px) {
   .format-bar { margin: 0 8px 6px; }
 }
+
+/* ==================== v162: bulk chats, folders, text size, notifications, notes, gallery, crop, lightbox ==================== */
+.folder-filters { display: flex; gap: 6px; padding: 0 12px 8px; overflow-x: auto; }
+.folder-filters.hidden { display: none !important; }
+.folder-chip { flex: 0 0 auto; }
+.chat-bulk-bar { display: flex; align-items: center; gap: 5px; margin: 0 10px 6px; padding: 6px 8px; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 12px; background: var(--t-surface-2, var(--surface)); }
+.chat-bulk-bar.hidden { display: none !important; }
+.chat-bulk-count { flex: 1; font: 700 12px 'Inter', system-ui, sans-serif; white-space: nowrap; }
+.chat-bulk-btn { width: 32px; height: 32px; min-width: 32px; display: grid; place-items: center; padding: 0; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 9px; background: transparent; color: var(--t-text, var(--ivory)); font-size: 15px; cursor: pointer; }
+.chat-bulk-btn:hover { background: var(--t-surface-3, var(--surface-hover)); }
+.chat-bulk-btn.danger { color: var(--danger, #e5484d); }
+.chat-row.bulk-selected { background: color-mix(in srgb, var(--t-accent, var(--green)) 14%, transparent); outline: 1px solid var(--t-accent, var(--green)); }
+.chat-row[draggable="true"] { cursor: grab; }
+.chat-list.bulk-mode .chat-row { cursor: pointer; }
+/* v162: scroll position is managed explicitly (bottom-follow / jump-to-unread); disable
+   browser scroll anchoring so late image/row layout in long chats cannot pull the view up. */
+.messages { overflow-anchor: none; }
+/* v162: text size + compact list accessibility preferences */
+html[data-text-size="small"] .msg-text, html[data-text-size="small"] .msg-caption { font-size: 12.5px; }
+html[data-text-size="large"] .msg-text, html[data-text-size="large"] .msg-caption { font-size: 17.5px; }
+html[data-text-size="small"] .chat-row-meta { font-size: 11.5px; }
+html[data-text-size="large"] .chat-row-meta { font-size: 14px; }
+html[data-density="compact"] .chat-row { padding-top: 4px; padding-bottom: 4px; margin-top: 1px; margin-bottom: 1px; }
+html[data-density="compact"] .chat-row .avatar.large { width: 34px; height: 34px; min-width: 34px; }
+html[data-density="compact"] .chat-row-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search-nav { display: flex; align-items: center; gap: 6px; padding: 4px 10px 6px; }
+.search-nav.hidden { display: none !important; }
+.search-result-count { font: 700 12px 'Inter', system-ui, sans-serif; color: var(--t-text-2, var(--muted)); min-width: 56px; text-align: center; }
+.notif-reply-banner { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 24px)); padding: 9px 12px; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 14px; background: var(--t-surface, var(--surface)); color: var(--t-text, var(--ivory)); box-shadow: 0 12px 30px rgba(0,0,0,.28); }
+.notif-reply-banner.hidden { display: none !important; }
+.notif-reply-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.notif-reply-title { font-size: 13px; }
+.notif-reply-body { font-size: 12px; color: var(--t-text-2, var(--muted)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-reply-btn { padding: 6px 11px; border: 0; border-radius: 9px; background: var(--t-accent, var(--green)); color: #fff; font: 700 12px 'Inter', system-ui, sans-serif; cursor: pointer; }
+.notif-reply-close { background: none; border: 0; color: inherit; cursor: pointer; font-size: 13px; padding: 4px; }
+.note-banner { border-color: color-mix(in srgb, #eab308 45%, transparent); }
+.announce-banner { border-color: color-mix(in srgb, #3b82f6 45%, transparent); }
+.msg-quote-time { opacity: .75; font-weight: 400; }
+.msg-quote-view { float: right; margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--t-accent, var(--green)); }
+.member-activity-modal { max-width: 460px; width: min(460px, calc(100vw - 24px)); }
+.member-activity-list { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow: auto; }
+.member-activity-row { padding: 8px 10px; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 12px; background: var(--t-surface-2, var(--surface)); }
+.member-activity-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-bottom: 5px; }
+.member-activity-head span { color: var(--t-text-2, var(--muted)); font-size: 11.5px; }
+.member-activity-bar { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--t-text-3) 25%, transparent); overflow: hidden; }
+.member-activity-bar span { display: block; height: 100%; border-radius: 999px; background: var(--t-accent, var(--green)); }
+.media-gallery-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.wallpaper-crop-modal { max-width: 420px; width: min(420px, calc(100vw - 24px)); }
+.wallpaper-crop-frame { width: 100%; height: 220px; overflow: hidden; border-radius: 14px; border: 1px solid var(--t-border, var(--border-solid)); background: var(--t-surface-2, var(--surface)); display: grid; place-items: center; margin: 8px 0 10px; }
+.wallpaper-crop-frame img { width: 100%; height: 100%; object-fit: cover; transition: transform .12s ease; }
+.wallpaper-crop-label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--t-text-2, var(--muted)); }
+.wallpaper-crop-label input[type="range"] { flex: 1; }
+.wallpaper-crop-positions { display: flex; gap: 6px; margin-top: 8px; }
+.wallpaper-crop-positions .button.active { border-color: var(--t-accent, var(--green)); color: var(--t-accent, var(--green)); }
+.chat-custom-accent-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.chat-custom-accent-label { flex: 1; font-size: 12.5px; color: var(--t-text-2, var(--muted)); }
+.chat-custom-accent-row input[type="color"] { width: 38px; height: 30px; padding: 0; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 8px; background: transparent; }
+.lightbox-nav { position: fixed; top: 50%; transform: translateY(-50%); z-index: 3; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; font-size: 28px; line-height: 1; cursor: pointer; }
+.lightbox-nav:hover { background: rgba(0,0,0,.7); }
+.lightbox-prev { left: 14px; }
+.lightbox-next { right: 14px; }
+.lightbox-counter { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font: 600 12px 'Inter', system-ui, sans-serif; }
+.approve-all-requests-btn { margin-left: 8px; padding: 4px 9px; border: 0; border-radius: 8px; background: var(--green, #2fa98c); color: #fff; font: 700 11.5px 'Inter', system-ui, sans-serif; cursor: pointer; }
+.approve-all-requests-btn:disabled { opacity: .6; }

@@ -79,7 +79,7 @@ assert.equal(ctx.draftPreviewFor("chat-ws"), "", "whitespace-only draft has no p
 const renderListSource = between(app, "function renderChatList() {", "\n// ---------- create / join ----------", "renderChatList");
 assert.match(renderListSource, /const isPinnedSafe = \(code\) => typeof isChatPinned === "function" && isChatPinned\(code\);/, "chat list guards the pin helper");
 assert.match(renderListSource, /const draftPreviewSafe = \(code\) => typeof draftPreviewFor === "function" \? draftPreviewFor\(code\) : "";/, "chat list guards the draft preview helper");
-assert.match(renderListSource, /\.sort\(\s*\(a, b\) => \(isPinnedSafe\(b\.code\) \? 1 : 0\) - \(isPinnedSafe\(a\.code\) \? 1 : 0\)\s*\);/, "main list sorts pinned chats to the top");
+assert.match(renderListSource, /const ap = isPinnedSafe\(a\.code\), bp = isPinnedSafe\(b\.code\);\s*\n\s*if \(ap !== bp\) return ap \? -1 : 1;/, "main list sorts pinned chats to the top (manual pin order, fallback lastActivity)");
 assert.match(renderListSource, /draftPreview \? "Draft: " \+ draftPreview :/, "chat row meta shows the draft preview");
 assert.match(renderListSource, /chat-row-pinned/, "pinned row gets its own class");
 assert.match(renderListSource, /chat-row-draft/, "draft row gets its own class");
@@ -125,8 +125,8 @@ assert.match(loadBlock, /listenToMessages\(code\);\s*\n\s*olderScrollRestorePend
 assert.match(loadBlock, /ref\.off\("value", cb\);\s*\n\s*messagesListener = null;\s*\n\s*listenToMessages\(code\);/, "v156 listener handoff is preserved");
 assert.match(scrollBlock, /if \(!activeChatCode \|\| searchActive\(\) \|\| loadingOlder \|\| olderScrollRestorePending \|\| !messagesMayHaveOlder\) return;/, "auto-load is guarded by chat, search, in-flight load, restore and page state");
 assert.match(scrollBlock, /if \(messagesEl\.scrollHeight <= messagesEl\.clientHeight\) return;/, "auto-load skips chats that cannot scroll");
-assert.match(scrollBlock, /if \(messagesEl\.scrollTop <= 60\) loadOlderMessages\(\);/, "reaching the top triggers loadOlderMessages");
-assert.match(scrollBlock, /jumpLatestBtn\.classList\.toggle\("hidden", gap <= 180 \|\| messagesEl\.scrollHeight <= messagesEl\.clientHeight\);\s*\n\s*maybeAutoLoadOlderMessages\(\);/, "scroll handler still updates the button and auto-loads older");
+assert.match(scrollBlock, /if \(!readingLatest && messagesEl\.scrollTop <= 60\) loadOlderMessages\(\);/, "reaching the top triggers loadOlderMessages");
+assert.match(scrollBlock, /if \(fromScrollEvent\) maybeAutoLoadOlderMessages\(\);/, "scroll handler still updates the button and auto-loads older only on a real scroll event");
 assert.match(scrollBlock, /jumpLatestUnseen \+= added;/, "unseen count accumulates arrivals");
 assert.match(scrollBlock, /jumpLatestCount\.textContent = text;/, "jump-to-latest badge shows the count");
 
@@ -156,6 +156,7 @@ const scrollCtx = {
 vm.createContext(scrollCtx);
 vm.runInContext(scrollBlock, scrollCtx, { filename: "app.js v157 scroll block" });
 
+vm.runInContext("readingLatest = false", scrollCtx);
 scrollCtx.maybeAutoLoadOlderMessages();
 assert.equal(scrollCtx.loadCalls, 1, "scroll-top auto-loads the next older page");
 scrollCtx.messagesEl.scrollTop = 200;
@@ -194,7 +195,7 @@ assert.match(css, /\.new-messages-divider::before,\s*\.new-messages-divider::aft
 assert.match(css, /\.jump-latest-btn \.jump-latest-count\s*\{/, "jump-to-latest count badge style exists");
 assert.match(css, /\.chat-row\.chat-row-pinned\s*\{/, "pinned row style exists");
 assert.match(css, /\.chat-row\.chat-row-draft \.chat-row-meta\s*\{/, "draft row meta style exists");
-assert.match(css, /\.msg-row\s*\{\s*content-visibility:\s*auto;\s*contain-intrinsic-size:\s*auto 72px;\s*\}/, "long chats skip off-screen message layout/paint");
+assert.doesNotMatch(css, /\.msg-row\s*\{[^}]*content-visibility:\s*auto/, "message rows keep real layout heights (no content-visibility placeholder jump)");
 assert.match(app, /loading="lazy" decoding="async"/, "chat images keep lazy loading and async decoding");
 
 console.log("PASS: v157 chat UX — pin sort, draft preview, auto-load older, New messages divider, jump-to-latest count, long-chat perf");

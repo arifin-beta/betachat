@@ -24,20 +24,20 @@ function between(source, startText, endText, label) {
 const formatRenderSource = between(app, "function linkifyEscaped(safe, mentionFn) {", "// Repainting the list is the most expensive", "message formatting renderer");
 const draftFormatSource = between(app, "const FORMAT_MARKERS = {", "if (formatToggleBtn) formatToggleBtn.addEventListener", "format toolbar");
 const editHelpersSource = between(app, "function editHistoryStorageKey(code)", "function chatLockStorageKey(code)", "edit history helpers");
-const editModalSource = between(app, "let editHistoryMsgId = null;", "// ---------- v161: double-tap reaction customization ----------", "edit history modal");
+const editModalSource = between(app, "let editHistoryMsgId = null;", "function renderQuickReactOptions() {", "edit history modal");
 const quickHelpersSource = between(app, "function quickReactStorageKey()", "function bubbleTapOpensHeart(msgId, now) {", "quick react helpers");
-const quickModalSource = between(app, "// ---------- v161: double-tap reaction customization ----------", "// ---------- v161: per-chat notification controls ----------", "quick react modal");
+const quickModalSource = between(app, "function renderQuickReactOptions() {", 'if (chatNotifyModeBtn) chatNotifyModeBtn.addEventListener("click", () => {', "quick react modal");
 const notifyHelpersSource = between(app, "function chatNotifyModeStorageKey(code)", "muteChatBtn.addEventListener", "notification helpers");
 const notifyFnSource = between(app, "function notifyNewMessage(g) {", "// ---------- edit profile ----------", "notifyNewMessage");
 const themeSource = between(app, "// ---------- chat wallpaper (works on web + native", "// ---------- app lock (native only", "wallpaper + chat themes");
-const exportSource = between(app, "// ---------- v161: chat export / backup (local-only, privacy-safe) ----------", "// ---------- polls (groups only) ----------", "export/backup block");
+const exportSource = between(app, "let exportScope = \"chat\";", "let chatBulkMode = false;", "export/backup block");
 const hasFilterSource = between(app, "function messageHasFilterMatch(m, has) {", "// The sender dropdown is filled", "has filter helper");
 
 // Static gates
 for (const id of ["format-bar", "format-toggle-btn", "format-close-btn", "chat-theme-grid", "chat-theme-current", "modal-edit-history-backdrop", "edit-history-list", "modal-quick-react-backdrop", "quick-react-options", "quick-react-btn", "quick-react-status", "export-chat-btn", "export-all-btn", "modal-export-backdrop", "export-format", "export-download-btn", "chat-notify-mode-btn", "chat-sound-btn", "chat-vibrate-btn", "search-has", "search-date-to"]) {
   assert.ok(html.includes('id="' + id + '"'), "index.html has #" + id);
 }
-assert.match(app, /const WALLPAPER_THEME_IDS = \[[^\]]*"theme-12"\]/, "wallpaper preset gallery has 12 presets");
+assert.match(app, /const WALLPAPER_THEME_IDS = \[[^\]]*"theme-18"\]/, "wallpaper preset gallery has 18 presets");
 assert.match(app, /const CHAT_THEME_PRESETS = \[[\s\S]*?"mono"/, "chat theme presets exist");
 assert.match(app, /function applyChatTheme\(code\) \{/, "chat theme apply function exists");
 assert.match(app, /function recordEditHistory\(code, msgId, entry\) \{/, "edit history recorder exists");
@@ -106,6 +106,8 @@ assert.match(style, /\.chat-theme-swatch \{/, "chat theme swatch style exists");
       window.BetaNotify = { chime: (k) => { window.__chimes = (window.__chimes || 0) + 1; }, buzz: () => { window.__buzzes = (window.__buzzes || 0) + 1; } };
       window.safeCssUrl = (u) => "url(\\"" + String(u || "").replace(/[\\r\\n"']/g, "") + "\\")";
       window.muteStorageKey = (code) => "betachat-muted-" + code;
+      window.wallpaperCropBackdrop = null; window.wallpaperCropCloseBtn = null; window.wallpaperCropImg = null;
+      window.wallpaperCropZoom = null; window.wallpaperCropSaveBtn = null; window.chatAccentInput = null; window.chatAccentResetBtn = null;
       for (const [name, id] of [
         ["editHistoryList", "edit-history-list"], ["editHistoryBackdrop", "modal-edit-history-backdrop"], ["editHistoryCloseBtn", "edit-history-close-btn"],
         ["quickReactBtn", "quick-react-btn"], ["quickReactStatus", "quick-react-status"], ["quickReactBackdrop", "modal-quick-react-backdrop"], ["quickReactCloseBtn", "quick-react-close-btn"], ["quickReactOptions", "quick-react-options"],
@@ -272,9 +274,9 @@ assert.match(style, /\.chat-theme-swatch \{/, "chat theme swatch style exists");
         themeButtons: document.querySelectorAll("#chat-theme-grid .chat-theme-swatch").length,
       };
     });
-    assert.equal(themeResult.presetCount, 12);
-    assert.equal(themeResult.labels, 12);
-    assert.equal(themeResult.swatches, 13, "default + 12 wallpaper presets");
+    assert.equal(themeResult.presetCount, 18);
+    assert.equal(themeResult.labels, 18);
+    assert.equal(themeResult.swatches, 19, "default + 18 wallpaper presets");
     assert.deepEqual(themeResult.savedWall, { type: "theme", value: "theme-8" }, "clicking a gallery preset saves the wallpaper");
     assert.match(themeResult.previewBg, /gradient/i, "wallpaper preview reflects the selected preset");
     assert.equal(themeResult.themeSaved, "ocean", "chat theme preset persists per chat");

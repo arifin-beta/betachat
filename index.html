@@ -7,14 +7,14 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=161.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=161.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=162.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=162.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=161.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=161.0.0" />
+<link rel="stylesheet" href="css/style.css?v=162.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=162.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -183,6 +183,7 @@
         <button type="button" class="chip" id="chat-filter-unread" role="tab" data-filter="unread" aria-controls="chat-list" aria-selected="false" tabindex="-1">Unread<span id="unread-chip-count" class="chip-count" hidden></span></button>
         <button type="button" class="chip" id="chat-filter-stories" role="tab" data-filter="stories" aria-controls="stories-bar" aria-selected="false" tabindex="-1">Stories</button>
       </div>
+      <div id="folder-filters" class="folder-filters hidden" aria-label="Chat folders"></div>
         <div id="stories-bar" class="stories-bar" role="region" aria-label="Stories"></div>
       <input id="story-photo-input" type="file" accept="image/*" class="hidden" />
       <div class="sidebar-new">
@@ -195,6 +196,14 @@
       <div id="install-banner" class="install-banner hidden" aria-live="polite"></div>
       <div id="update-banner" class="install-banner update-banner hidden" aria-live="polite"></div>
       <div class="chat-list-heading"><span>Recent chats</span><span id="chat-list-count"></span></div>
+      <div id="chat-bulk-bar" class="chat-bulk-bar hidden" role="toolbar" aria-label="Selected chats">
+        <span id="chat-bulk-count" class="chat-bulk-count">0 selected</span>
+        <button type="button" id="chat-bulk-pin" class="chat-bulk-btn" title="Pin selected">📌</button>
+        <button type="button" id="chat-bulk-archive" class="chat-bulk-btn" title="Archive selected">🗄</button>
+        <button type="button" id="chat-bulk-mute" class="chat-bulk-btn" title="Mute selected">🔕</button>
+        <button type="button" id="chat-bulk-delete" class="chat-bulk-btn danger" title="Delete for me">🗑</button>
+        <button type="button" id="chat-bulk-cancel" class="chat-bulk-btn" title="Cancel">✕</button>
+      </div>
       <div id="chat-list" class="chat-list" role="tabpanel" aria-labelledby="chat-filter-all" tabindex="0"></div>
       <div id="chat-filter-empty" class="chat-filter-empty hidden"></div>
     </div>
@@ -258,6 +267,11 @@
             <input id="search-date" type="date" class="input search-filter-input" aria-label="From date" title="From date" />
             <input id="search-date-to" type="date" class="input search-filter-input" aria-label="To date" title="To date" />
           </div>
+          <div id="search-nav" class="search-nav hidden">
+            <button type="button" id="search-prev-btn" class="icon-btn" title="Previous result" aria-label="Previous result">‹</button>
+            <span id="search-result-count" class="search-result-count">0 / 0</span>
+            <button type="button" id="search-next-btn" class="icon-btn" title="Next result" aria-label="Next result">›</button>
+          </div>
         </div>
         <div id="pinned-banner" class="pinned-banner hidden">
           <span class="pinned-icon">📌</span>
@@ -270,6 +284,15 @@
           <button id="deletion-banner-approve" class="link-btn deletion-banner-approve hidden">Delete</button>
           <button id="deletion-banner-keep" class="link-btn deletion-banner-keep hidden">Keep</button>
           <button id="deletion-banner-withdraw" class="link-btn deletion-banner-withdraw hidden">Withdraw</button>
+        </div>
+        <div id="group-announce-banner" class="pinned-banner announce-banner hidden">
+          <span class="pinned-icon">📢</span>
+          <div id="group-announce-text" class="pinned-banner-text"></div>
+        </div>
+        <div id="chat-note-banner" class="pinned-banner note-banner hidden">
+          <span class="pinned-icon">📝</span>
+          <div id="chat-note-text" class="pinned-banner-text"></div>
+          <button id="chat-note-clear" class="link-btn">Clear</button>
         </div>
         <div id="messages" class="messages"></div>
         <button id="jump-latest-btn" class="jump-latest-btn hidden" aria-label="Jump to latest messages">↓ <span>Latest</span><span id="jump-latest-count" class="jump-latest-count hidden"></span></button>
@@ -301,13 +324,15 @@
           <input id="bot-attachment-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="hidden" />
           <button type="button" id="poll-btn" class="icon-btn attach-btn" title="Create a poll" aria-label="Create a poll"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="12" width="3.4" height="8" rx="1"/><rect x="10.3" y="7" width="3.4" height="13" rx="1"/><rect x="16.6" y="4" width="3.4" height="16" rx="1"/></svg></button>
           <button type="button" id="format-toggle-btn" class="icon-btn attach-btn" title="Text formatting" aria-label="Text formatting"><b>Aa</b></button>
+          <button type="button" id="schedule-btn" class="icon-btn attach-btn" title="Schedule message" aria-label="Schedule message">⏰</button>
           <button type="button" id="voice-btn" class="icon-btn attach-btn hidden" title="Record a voice message" aria-label="Record a voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg></button>
             </div>
           </div>
           <div id="voice-strip" class="voice-strip hidden">
             <span id="voice-dot" class="voice-dot" aria-hidden="true"></span>
             <span id="voice-time" class="voice-time">0:00</span>
-            <span id="voice-hint" class="voice-hint">Recording…</span>
+            <span id="voice-hint" class="voice-hint">Recording… (swipe up to cancel)</span>
+            <button type="button" id="voice-pause" class="icon-btn" title="Pause recording" aria-label="Pause recording">⏸</button>
             <button type="button" id="voice-cancel" class="icon-btn" title="Cancel recording">✕</button>
             <button type="button" id="voice-send" class="button small">Send</button>
           </div>
@@ -412,6 +437,36 @@
           <span class="chat-settings-row-label">Export all chats</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
+        <button id="font-size-btn" class="chat-settings-row" title="Message text size">
+          <span class="chat-settings-row-icon">🔠</span>
+          <span class="chat-settings-row-label">Text size</span>
+          <span id="font-size-status" class="chat-settings-row-sub">Medium</span>
+        </button>
+        <button id="density-btn" class="chat-settings-row" title="Compact chat list">
+          <span class="chat-settings-row-icon">📏</span>
+          <span class="chat-settings-row-label">Compact chat list</span>
+          <span id="density-status" class="chat-settings-row-sub">Off</span>
+        </button>
+        <button id="theme-auto-btn" class="chat-settings-row" title="Dark/light automatic by time of day">
+          <span class="chat-settings-row-icon">🌗</span>
+          <span class="chat-settings-row-label">Auto dark mode (7 PM–7 AM)</span>
+          <span id="theme-auto-status" class="chat-settings-row-sub">Off</span>
+        </button>
+        <button id="mention-keywords-btn" class="chat-settings-row" title="Custom mention keywords for notifications">
+          <span class="chat-settings-row-icon">🔑</span>
+          <span class="chat-settings-row-label">Mention keywords</span>
+          <span id="mention-keywords-status" class="chat-settings-row-sub">None</span>
+        </button>
+        <button id="lock-timeout-btn" class="chat-settings-row" title="Auto-lock locked chats after the app goes to the background">
+          <span class="chat-settings-row-icon">⏲</span>
+          <span class="chat-settings-row-label">Auto-lock timeout</span>
+          <span id="lock-timeout-status" class="chat-settings-row-sub">Off</span>
+        </button>
+        <button id="lock-all-btn" class="chat-settings-row" title="Lock every locked chat now">
+          <span class="chat-settings-row-icon">🔒</span>
+          <span class="chat-settings-row-label">Lock all chats now</span>
+          <span class="chat-settings-row-arrow">›</span>
+        </button>
       </div>
       <div class="chat-settings-list settings-danger-zone">
         <div class="settings-section-label">Account actions</div>
@@ -495,6 +550,24 @@
         </button>
         <button id="chat-vibrate-btn" class="chat-settings-row" title="Vibration for this chat">
           <span class="chat-settings-row-icon">📳</span><span class="chat-settings-row-label">Vibration</span><span id="chat-vibrate-status" class="chat-settings-row-sub">On</span>
+        </button>
+        <button id="chat-silent-btn" class="chat-settings-row" title="Silent hours for this chat (e.g. 22:00-07:00)">
+          <span class="chat-settings-row-icon">🌙</span><span class="chat-settings-row-label">Silent hours</span><span id="chat-silent-status" class="chat-settings-row-sub">Off</span>
+        </button>
+        <button id="chat-folder-btn" class="chat-settings-row" title="Assign this chat to a folder">
+          <span class="chat-settings-row-icon">📁</span><span class="chat-settings-row-label">Folder</span><span id="chat-folder-status" class="chat-settings-row-sub">None</span>
+        </button>
+        <button id="new-folder-btn" class="chat-settings-row" title="Create a new chat folder">
+          <span class="chat-settings-row-icon">➕</span><span class="chat-settings-row-label">New folder…</span><span class="chat-settings-row-arrow">›</span>
+        </button>
+        <button id="chat-note-btn" class="chat-settings-row" title="Pin a local note at the top of this chat">
+          <span class="chat-settings-row-icon">📝</span><span class="chat-settings-row-label">Pinned note</span><span id="chat-note-status" class="chat-settings-row-sub">None</span>
+        </button>
+        <button id="group-announce-btn" class="chat-settings-row" title="Local group announcement banner">
+          <span class="chat-settings-row-icon">📢</span><span class="chat-settings-row-label">Group announcement</span><span id="group-announce-status" class="chat-settings-row-sub">None</span>
+        </button>
+        <button id="member-activity-btn" class="chat-settings-row" title="Member activity summary">
+          <span class="chat-settings-row-icon">📊</span><span class="chat-settings-row-label">Member activity</span><span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="sound-toggle-btn" class="chat-settings-row" title="Sounds &amp; vibration across the app">
           <span class="chat-settings-row-icon">🔔</span><span class="chat-settings-row-label">Sounds &amp; vibration</span><span id="sound-toggle-status" class="chat-settings-row-sub">On</span>
@@ -630,7 +703,11 @@
         <button type="button" class="media-gallery-tab" data-gallery-tab="links" role="tab" aria-selected="false">Links</button>
       </div>
       <div id="media-gallery-content" class="media-gallery-content"></div>
-      <div class="media-gallery-hint">Showing items from loaded messages.</div>
+      <div class="media-gallery-actions">
+        <button type="button" id="gallery-load-all-btn" class="button ghost small hidden">Load full history</button>
+        <button type="button" id="gallery-download-all-btn" class="button ghost small hidden">Download all</button>
+      </div>
+      <div id="media-gallery-hint" class="media-gallery-hint">Showing items from loaded messages.</div>
     </div>
   </div>
 
@@ -674,6 +751,31 @@
       </select>
       <div class="modal-gap"></div>
       <button id="export-download-btn" class="button full" type="button">Download</button>
+    </div>
+  </div>
+
+  <!-- MEMBER ACTIVITY MODAL (v162) -->
+  <div id="modal-member-activity-backdrop" class="modal-backdrop hidden">
+    <div class="modal member-activity-modal">
+      <div class="modal-header"><div class="modal-title">Member activity</div><button id="member-activity-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
+      <div id="member-activity-list" class="member-activity-list"></div>
+      <div class="media-gallery-hint">Based on loaded messages in this chat.</div>
+    </div>
+  </div>
+
+  <!-- WALLPAPER UPLOAD CROP MODAL (v162) -->
+  <div id="modal-wallpaper-crop-backdrop" class="modal-backdrop hidden">
+    <div class="modal wallpaper-crop-modal">
+      <div class="modal-header"><div class="modal-title">Crop wallpaper</div><button id="wallpaper-crop-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
+      <div class="wallpaper-crop-frame"><img id="wallpaper-crop-img" alt="Wallpaper preview" /></div>
+      <label class="wallpaper-crop-label">Zoom <input id="wallpaper-crop-zoom" type="range" min="100" max="200" value="100" /></label>
+      <div class="wallpaper-crop-positions">
+        <button type="button" class="button ghost small" data-crop-pos="top">Top</button>
+        <button type="button" class="button ghost small active" data-crop-pos="center">Center</button>
+        <button type="button" class="button ghost small" data-crop-pos="bottom">Bottom</button>
+      </div>
+      <div class="modal-gap"></div>
+      <button id="wallpaper-crop-save-btn" class="button full" type="button">Use this wallpaper</button>
     </div>
   </div>
 
@@ -925,6 +1027,11 @@
       <div class="settings-section-label">Chat theme</div>
       <div id="chat-theme-current" class="wallpaper-hint">Theme: Default</div>
       <div id="chat-theme-grid" class="chat-theme-grid"></div>
+      <div class="chat-custom-accent-row">
+        <label for="chat-accent-input" class="chat-custom-accent-label">Custom accent for this chat</label>
+        <input id="chat-accent-input" type="color" value="#2fa98c" aria-label="Custom accent colour for this chat" />
+        <button type="button" id="chat-accent-reset-btn" class="button ghost small">Reset</button>
+      </div>
       <div class="modal-gap-sm"></div>
       <label for="wallpaper-upload-input" class="button ghost full">Upload your own image</label>
       <input id="wallpaper-upload-input" type="file" accept="image/*" class="hidden" />
@@ -1663,16 +1770,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=161.0.0"></script>
-  <script src="js/audit-log.js?v=161.0.0"></script>
-  <script src="js/notify.js?v=161.0.0"></script>
-  <script src="js/sparkline.js?v=161.0.0"></script>
-  <script src="js/birthdays.js?v=161.0.0"></script>
-  <script src="js/anniversaries.js?v=161.0.0"></script>
-  <script src="js/voicenotes.js?v=161.0.0"></script>
-  <script src="js/sanitize.js?v=161.0.0"></script>
-  <script src="js/app.js?v=161.0.0"></script>
-  <script src="js/ui.js?v=161.0.0"></script>
+  <script src="js/permissions.js?v=162.0.0"></script>
+  <script src="js/audit-log.js?v=162.0.0"></script>
+  <script src="js/notify.js?v=162.0.0"></script>
+  <script src="js/sparkline.js?v=162.0.0"></script>
+  <script src="js/birthdays.js?v=162.0.0"></script>
+  <script src="js/anniversaries.js?v=162.0.0"></script>
+  <script src="js/voicenotes.js?v=162.0.0"></script>
+  <script src="js/sanitize.js?v=162.0.0"></script>
+  <script src="js/app.js?v=162.0.0"></script>
+  <script src="js/ui.js?v=162.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>

@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "161.0.0";
-const BETACHAT_RELEASE = "v161";
+const BETACHAT_VERSION = "162.0.0";
+const BETACHAT_RELEASE = "v162";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -834,6 +834,59 @@ const exportCloseBtn = el("export-close-btn");
 const exportModalTitle = el("export-modal-title");
 const exportFormatSelect = el("export-format");
 const exportDownloadBtn = el("export-download-btn");
+const folderFilters = el("folder-filters");
+const chatBulkBar = el("chat-bulk-bar");
+const chatBulkCount = el("chat-bulk-count");
+const chatBulkPin = el("chat-bulk-pin");
+const chatBulkArchive = el("chat-bulk-archive");
+const chatBulkMute = el("chat-bulk-mute");
+const chatBulkDelete = el("chat-bulk-delete");
+const chatBulkCancel = el("chat-bulk-cancel");
+const fontSizeBtn = el("font-size-btn");
+const fontSizeStatus = el("font-size-status");
+const densityBtn = el("density-btn");
+const densityStatus = el("density-status");
+const themeAutoBtn = el("theme-auto-btn");
+const themeAutoStatus = el("theme-auto-status");
+const mentionKeywordsBtn = el("mention-keywords-btn");
+const mentionKeywordsStatus = el("mention-keywords-status");
+const lockTimeoutBtn = el("lock-timeout-btn");
+const lockTimeoutStatus = el("lock-timeout-status");
+const lockAllBtn = el("lock-all-btn");
+const searchNav = el("search-nav");
+const searchPrevBtn = el("search-prev-btn");
+const searchNextBtn = el("search-next-btn");
+const searchResultCount = el("search-result-count");
+const chatSilentBtn = el("chat-silent-btn");
+const chatSilentStatus = el("chat-silent-status");
+const chatFolderBtn = el("chat-folder-btn");
+const chatFolderStatus = el("chat-folder-status");
+const newFolderBtn = el("new-folder-btn");
+const chatNoteBtn = el("chat-note-btn");
+const chatNoteStatus = el("chat-note-status");
+const groupAnnounceBtn = el("group-announce-btn");
+const groupAnnounceStatus = el("group-announce-status");
+const memberActivityBtn = el("member-activity-btn");
+const chatNoteBanner = el("chat-note-banner");
+const chatNoteText = el("chat-note-text");
+const chatNoteClear = el("chat-note-clear");
+const groupAnnounceBanner = el("group-announce-banner");
+const groupAnnounceText = el("group-announce-text");
+const scheduleBtn = el("schedule-btn");
+const voicePause = el("voice-pause");
+const memberActivityBackdrop = el("modal-member-activity-backdrop");
+const memberActivityCloseBtn = el("member-activity-close-btn");
+const memberActivityList = el("member-activity-list");
+const wallpaperCropBackdrop = el("modal-wallpaper-crop-backdrop");
+const wallpaperCropCloseBtn = el("wallpaper-crop-close-btn");
+const wallpaperCropImg = el("wallpaper-crop-img");
+const wallpaperCropZoom = el("wallpaper-crop-zoom");
+const wallpaperCropSaveBtn = el("wallpaper-crop-save-btn");
+const chatAccentInput = el("chat-accent-input");
+const chatAccentResetBtn = el("chat-accent-reset-btn");
+const galleryLoadAllBtn = el("gallery-load-all-btn");
+const galleryDownloadAllBtn = el("gallery-download-all-btn");
+const mediaGalleryHint = el("media-gallery-hint");
 const chatSettingsAvatar = el("chat-settings-avatar");
 const chatSettingsName = el("chat-settings-name");
 const chatSettingsMeta = el("chat-settings-meta");
@@ -3401,7 +3454,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v161 (" + (d.swNamespace || "betachat-shell-v161") + ")");
+    diagSet("owner-diag-version", "v162 (" + (d.swNamespace || "betachat-shell-v162") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -3934,8 +3987,8 @@ initAppUpdateCheck();
 // ---------- end v149: in-app update check ----------
 
 // ---------- chat wallpaper (works on web + native — purely local/device-side) ----------
-// v161: expanded preset gallery with labels + per-chat theme presets.
-const WALLPAPER_THEME_IDS = ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6", "theme-7", "theme-8", "theme-9", "theme-10", "theme-11", "theme-12"];
+// v162: expanded preset gallery with labels + per-chat theme presets.
+const WALLPAPER_THEME_IDS = ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6", "theme-7", "theme-8", "theme-9", "theme-10", "theme-11", "theme-12", "theme-13", "theme-14", "theme-15", "theme-16", "theme-17", "theme-18"];
 
 function wallpaperStorageKey(code) { return "wallpaper_" + code; }
 
@@ -3961,11 +4014,18 @@ const WALLPAPER_THEME_BACKGROUNDS = {
   "theme-10": "linear-gradient(135deg, #ffe7d6 0%, #f6c7b5 50%, #d8a7ca 100%)",
   "theme-11": "radial-gradient(#3e8fd1 1.6px, transparent 1.6px) 0 0 / 18px 18px, linear-gradient(135deg, #102b33, #1a3c44)",
   "theme-12": "repeating-linear-gradient(-45deg, #2a1e3f 0 14px, #38285a 14px 28px)",
+  "theme-13": "radial-gradient(circle at 50% 0%, #3e8fd1 0, transparent 55%), linear-gradient(180deg, #0f172a, #1e293b)",
+  "theme-14": "repeating-linear-gradient(90deg, #14332e 0 22px, #1b443d 22px 44px)",
+  "theme-15": "radial-gradient(circle at 15% 20%, #ffd6a5 0 12%, transparent 13%), radial-gradient(circle at 80% 70%, #f4a261 0 16%, transparent 17%), linear-gradient(135deg, #264653, #2a9d8f)",
+  "theme-16": "linear-gradient(45deg, #1f1c2c 25%, #35314f 25% 50%, #1f1c2c 50% 75%, #35314f 75%) 0 0 / 28px 28px",
+  "theme-17": "radial-gradient(#8ab6d6 1.2px, transparent 1.2px) 0 0 / 14px 14px, linear-gradient(160deg, #dceefb, #b6d8f0)",
+  "theme-18": "linear-gradient(120deg, #1a2a6c, #b21f1f, #fdbb2d)",
 };
 const WALLPAPER_THEME_LABELS = {
   "theme-1": "Mint blue", "theme-2": "Midnight", "theme-3": "Violet", "theme-4": "Sunset", "theme-5": "Fresh mint",
   "theme-6": "Carbon stripes", "theme-7": "Aurora", "theme-8": "Peach sunset", "theme-9": "Ocean", "theme-10": "Blossom",
-  "theme-11": "Blue dots", "theme-12": "Plum stripes",
+  "theme-11": "Blue dots", "theme-12": "Plum stripes", "theme-13": "Deep blue", "theme-14": "Forest stripes",
+  "theme-15": "Sand circles", "theme-16": "Checkers", "theme-17": "Ice dots", "theme-18": "Sunset blend",
 };
 const CHAT_THEME_PRESETS = [
   { id: "default", label: "Default", accent: "", bubble: "" },
@@ -3977,6 +4037,15 @@ const CHAT_THEME_PRESETS = [
   { id: "mono", label: "Mono", accent: "#4b5563", bubble: "#4b5563" },
 ];
 function chatThemeStorageKey(code) { return "betachat-chat-theme-" + code; }
+function chatCustomAccentKey(code) { return "betachat-chat-accent-" + code; }
+function getChatCustomAccent(code) {
+  const v = safeStorageGet(chatCustomAccentKey(code));
+  return /^#[0-9a-fA-F]{6}$/.test(v || "") ? v : "";
+}
+function setChatCustomAccent(code, color) {
+  if (!code) return;
+  try { if (color) localStorage.setItem(chatCustomAccentKey(code), color); else localStorage.removeItem(chatCustomAccentKey(code)); } catch (_) {}
+}
 function getChatThemeFor(code) {
   const saved = safeStorageGet(chatThemeStorageKey(code)) || "default";
   return CHAT_THEME_PRESETS.some((t) => t.id === saved) ? saved : "default";
@@ -3984,21 +4053,25 @@ function getChatThemeFor(code) {
 function applyChatTheme(code) {
   const id = getChatThemeFor(code);
   const preset = CHAT_THEME_PRESETS.find((t) => t.id === id) || CHAT_THEME_PRESETS[0];
+  const custom = getChatCustomAccent(code);
+  const accent = custom || preset.accent;
+  const bubble = custom || preset.bubble;
   if (typeof chatView !== "undefined" && chatView) {
     chatView.setAttribute("data-chat-theme", id);
-    if (preset.accent) {
-      chatView.style.setProperty("--t-accent", preset.accent);
-      chatView.style.setProperty("--t-bubble-mine", preset.bubble);
+    if (accent) {
+      chatView.style.setProperty("--t-accent", accent);
+      chatView.style.setProperty("--t-bubble-mine", bubble);
     } else {
       chatView.style.removeProperty("--t-accent");
       chatView.style.removeProperty("--t-bubble-mine");
     }
   }
-  if (chatThemeCurrent) chatThemeCurrent.textContent = "Theme: " + preset.label;
+  if (chatThemeCurrent) chatThemeCurrent.textContent = "Theme: " + preset.label + (custom ? " · custom " + custom : "");
+  if (typeof chatAccentInput !== "undefined" && chatAccentInput) chatAccentInput.value = custom || preset.accent || "#2fa98c";
   if (typeof wallpaperPreview !== "undefined" && wallpaperPreview) {
-    if (preset.accent) {
-      wallpaperPreview.style.setProperty("--t-accent", preset.accent);
-      wallpaperPreview.style.setProperty("--t-bubble-mine", preset.bubble);
+    if (accent) {
+      wallpaperPreview.style.setProperty("--t-accent", accent);
+      wallpaperPreview.style.setProperty("--t-bubble-mine", bubble);
     } else {
       wallpaperPreview.style.removeProperty("--t-accent");
       wallpaperPreview.style.removeProperty("--t-bubble-mine");
@@ -4030,21 +4103,32 @@ function renderChatThemeGrid(code) {
 function applyWallpaper(code) {
   const w = getWallpaperFor(code);
   messagesEl.style.backgroundImage = "";
+  messagesEl.style.backgroundSize = "";
+  messagesEl.style.backgroundPosition = "";
   if (w) {
     if (w.type === "theme" && WALLPAPER_THEME_BACKGROUNDS[w.value]) {
       messagesEl.style.backgroundImage = WALLPAPER_THEME_BACKGROUNDS[w.value];
     } else if (w.type === "custom") {
       messagesEl.style.backgroundImage = safeCssUrl(w.value);
+      if (w.zoom) messagesEl.style.backgroundSize = w.zoom + "% auto";
+      if (w.pos) messagesEl.style.backgroundPosition = w.pos === "top" ? "center top" : w.pos === "bottom" ? "center bottom" : "center center";
     }
   }
   applyChatTheme(code);
+  if (typeof refreshChatBanners === "function") refreshChatBanners();
 }
 
 function renderWallpaperGrid(code) {
   const current = getWallpaperFor(code);
   wallpaperPreview.style.backgroundImage = "";
+  wallpaperPreview.style.backgroundSize = "";
+  wallpaperPreview.style.backgroundPosition = "";
   if (current && current.type === "theme" && WALLPAPER_THEME_BACKGROUNDS[current.value]) wallpaperPreview.style.backgroundImage = WALLPAPER_THEME_BACKGROUNDS[current.value];
-  else if (current && current.type === "custom") wallpaperPreview.style.backgroundImage = safeCssUrl(current.value);
+  else if (current && current.type === "custom") {
+    wallpaperPreview.style.backgroundImage = safeCssUrl(current.value);
+    if (current.zoom) wallpaperPreview.style.backgroundSize = current.zoom + "% auto";
+    if (current.pos) wallpaperPreview.style.backgroundPosition = current.pos === "top" ? "center top" : current.pos === "bottom" ? "center bottom" : "center center";
+  }
   wallpaperGrid.innerHTML = "";
   const defaultSwatch = document.createElement("div");
   defaultSwatch.className = "wallpaper-swatch theme-default" + (!current ? " selected" : "");
@@ -4089,16 +4173,64 @@ wallpaperResetBtn.addEventListener("click", () => {
   applyWallpaper(activeChatCode);
   renderWallpaperGrid(activeChatCode);
 });
+// v162: upload preview + crop (zoom + position) before applying the custom wallpaper.
+let pendingWallpaperDataUrl = "";
+let wallpaperCropPos = "center";
+function closeWallpaperCrop() {
+  pendingWallpaperDataUrl = "";
+  if (wallpaperCropBackdrop) wallpaperCropBackdrop.classList.add("hidden");
+}
+function openWallpaperCrop(dataUrl) {
+  pendingWallpaperDataUrl = dataUrl;
+  wallpaperCropPos = "center";
+  if (wallpaperCropImg) wallpaperCropImg.src = dataUrl;
+  if (wallpaperCropZoom) wallpaperCropZoom.value = "100";
+  if (wallpaperCropImg) { wallpaperCropImg.style.transformOrigin = "center center"; }
+  document.querySelectorAll(".wallpaper-crop-positions [data-crop-pos]").forEach((btn) => btn.classList.toggle("active", btn.dataset.cropPos === "center"));
+  if (wallpaperCropBackdrop) wallpaperCropBackdrop.classList.remove("hidden");
+}
+function updateWallpaperCropPreview() {
+  if (!wallpaperCropImg) return;
+  const zoom = wallpaperCropZoom ? Math.max(100, Math.min(200, Number(wallpaperCropZoom.value) || 100)) : 100;
+  wallpaperCropImg.style.transformOrigin = wallpaperCropPos === "top" ? "center top" : wallpaperCropPos === "bottom" ? "center bottom" : "center center";
+  wallpaperCropImg.style.transform = "scale(" + (zoom / 100) + ")";
+}
+if (wallpaperCropZoom) wallpaperCropZoom.addEventListener("input", updateWallpaperCropPreview);
+document.querySelectorAll(".wallpaper-crop-positions [data-crop-pos]").forEach((btn) => btn.addEventListener("click", () => {
+  wallpaperCropPos = btn.dataset.cropPos || "center";
+  document.querySelectorAll(".wallpaper-crop-positions [data-crop-pos]").forEach((b) => b.classList.toggle("active", b === btn));
+  updateWallpaperCropPreview();
+}));
+if (wallpaperCropCloseBtn) wallpaperCropCloseBtn.addEventListener("click", closeWallpaperCrop);
+if (wallpaperCropBackdrop) wallpaperCropBackdrop.addEventListener("click", (e) => { if (e.target === wallpaperCropBackdrop) closeWallpaperCrop(); });
+if (wallpaperCropSaveBtn) wallpaperCropSaveBtn.addEventListener("click", () => {
+  if (!pendingWallpaperDataUrl || !activeChatCode) { closeWallpaperCrop(); return; }
+  const zoom = wallpaperCropZoom ? Math.max(100, Math.min(200, Number(wallpaperCropZoom.value) || 100)) : 100;
+  localStorage.setItem(wallpaperStorageKey(activeChatCode), JSON.stringify({ type: "custom", value: pendingWallpaperDataUrl, zoom, pos: wallpaperCropPos }));
+  const code = activeChatCode;
+  closeWallpaperCrop();
+  applyWallpaper(code);
+  renderWallpaperGrid(code);
+});
 wallpaperUploadInput.addEventListener("change", () => {
   const file = wallpaperUploadInput.files[0];
   if (!file || !activeChatCode) return;
   resizeFitDataUrl(file, 1000, 0.6).then((dataUrl) => {
     if (dataUrl.length > 900000) { window.alert("That image is too large — try a smaller photo."); return; }
-    localStorage.setItem(wallpaperStorageKey(activeChatCode), JSON.stringify({ type: "custom", value: dataUrl }));
-    applyWallpaper(activeChatCode);
-    renderWallpaperGrid(activeChatCode);
+    openWallpaperCrop(dataUrl);
   });
   wallpaperUploadInput.value = "";
+});
+if (chatAccentInput) chatAccentInput.addEventListener("input", () => {
+  if (!activeChatCode) return;
+  setChatCustomAccent(activeChatCode, chatAccentInput.value);
+  applyChatTheme(activeChatCode);
+});
+if (chatAccentResetBtn) chatAccentResetBtn.addEventListener("click", () => {
+  if (!activeChatCode) return;
+  setChatCustomAccent(activeChatCode, "");
+  applyChatTheme(activeChatCode);
+  renderChatThemeGrid(activeChatCode);
 });
 
 // ---------- app lock (native only — fingerprint/face unlock) ----------
@@ -5681,7 +5813,7 @@ notifyToggleBtn.addEventListener("click", () => {
   Notification.requestPermission().then(updateNotifyBtn);
 });
 function muteStorageKey(code) { return "betachat-muted-" + code; }
-// v161: per-chat notification controls: mode (all / mentions / muted), sound, vibration.
+// v162: per-chat notification controls: mode (all / mentions / muted), sound, vibration.
 function chatNotifyModeStorageKey(code) { return "betachat-notify-mode-" + code; }
 function chatNotifySoundStorageKey(code) { return "betachat-notify-sound-" + code; }
 function chatNotifyVibrateStorageKey(code) { return "betachat-notify-vibrate-" + code; }
@@ -5708,7 +5840,13 @@ function messageMentionsMe(g) {
     const p = profileFor(myKey(), username);
     if (p && p.name) names.push(String(p.name).toLowerCase());
   } catch (_) {}
-  return names.some((n) => n.length >= 2 && text.includes("@" + n));
+  if (names.some((n) => n.length >= 2 && text.includes("@" + n))) return true;
+  // v162: custom mention keywords also count as mentions.
+  try {
+    const keywords = typeof getMentionKeywords === "function" ? getMentionKeywords() : [];
+    if (keywords.some((k) => k.length >= 2 && text.includes(k.toLowerCase()))) return true;
+  } catch (_) {}
+  return false;
 }
 function refreshMuteChatUi() {
   if (!activeChatCode) return;
@@ -5741,7 +5879,7 @@ function setChatArchived(code, archived) {
   if (archived) next.add(code); else next.delete(code);
   try { localStorage.setItem(archivedStorageKey(), JSON.stringify(Array.from(next))); } catch (_) {}
 }
-// v161: pinned chats — per-account, per-device (localStorage only, like archive).
+// v162: pinned chats — per-account, per-device (localStorage only, like archive).
 // Pinned chats sort to the top of the main list; their own order stays lastActivity.
 function pinnedStorageKey() { return "betachat-pinned-" + myKey(); }
 function pinnedChatCodes() {
@@ -5757,14 +5895,14 @@ function setChatPinned(code, pinned) {
   if (pinned) next.add(code); else next.delete(code);
   try { localStorage.setItem(pinnedStorageKey(), JSON.stringify(Array.from(next))); } catch (_) {}
 }
-// v161: a short "Draft: …" preview for the chat list (draft text lives in localStorage).
+// v162: a short "Draft: …" preview for the chat list (draft text lives in localStorage).
 function draftPreviewFor(code) {
   try {
     const text = (safeStorageGet(draftStorageKey(code)) || "").replace(/\s+/g, " ").trim();
     return text ? text.slice(0, 60) : "";
   } catch (_) { return ""; }
 }
-// v161: "Delete for me" — hidden message ids live in localStorage per account + chat,
+// v162: "Delete for me" — hidden message ids live in localStorage per account + chat,
 // so hiding a message never touches the shared Firebase record.
 function hiddenMsgsStorageKey(code) { return "betachat-hidden-msgs-" + myKey() + "-" + code; }
 function hiddenMsgIds(code) {
@@ -5780,7 +5918,7 @@ function hideMessageForMe(code, id) {
   next.add(id);
   try { localStorage.setItem(hiddenMsgsStorageKey(code), JSON.stringify(Array.from(next))); } catch (_) {}
 }
-// v161: local edit history per account + chat (rules only allow edited:true, so the
+// v162: local edit history per account + chat (rules only allow edited:true, so the
 // timestamp / editor / old text are remembered on this device whenever an edit is seen).
 function editHistoryStorageKey(code) { return "betachat-edit-history-" + myKey() + "-" + code; }
 function editHistoryMap(code) {
@@ -5806,6 +5944,81 @@ function recordEditHistory(code, msgId, entry) {
   if (arr.length > 20) arr.splice(0, arr.length - 20);
   map[msgId] = arr;
   try { localStorage.setItem(editHistoryStorageKey(code), JSON.stringify(map)); } catch (_) {}
+}
+// v162: hidden chats (delete-for-me from the chat list), pinned order, folders.
+function hiddenChatsStorageKey() { return "betachat-hidden-chats-" + myKey(); }
+function hiddenChatCodes() {
+  try {
+    const raw = JSON.parse(safeStorageGet(hiddenChatsStorageKey()) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
+  } catch (_) { return []; }
+}
+function isChatHiddenForMe(code) { return !!code && hiddenChatCodes().indexOf(code) >= 0; }
+function hideChatForMe(code) {
+  if (!code) return;
+  const next = new Set(hiddenChatCodes());
+  next.add(code);
+  try { localStorage.setItem(hiddenChatsStorageKey(), JSON.stringify(Array.from(next))); } catch (_) {}
+}
+function pinnedOrderStorageKey() { return "betachat-pinned-order-" + myKey(); }
+function pinnedOrderList() {
+  try {
+    const raw = JSON.parse(safeStorageGet(pinnedOrderStorageKey()) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
+  } catch (_) { return []; }
+}
+function savePinnedOrderList(list) {
+  try { localStorage.setItem(pinnedOrderStorageKey(), JSON.stringify(list.filter((x) => typeof x === "string"))); } catch (_) {}
+}
+function setPinnedOrder(list) { savePinnedOrderList(list); }
+function movePinnedBefore(dragCode, targetCode) {
+  if (!dragCode || !targetCode || dragCode === targetCode) return;
+  const current = pinnedOrderList().filter((c) => c !== dragCode);
+  const idx = current.indexOf(targetCode);
+  if (idx < 0) current.push(dragCode); else current.splice(idx, 0, dragCode);
+  savePinnedOrderList(current);
+}
+const DEFAULT_CHAT_FOLDERS = [{ id: "family", name: "Family" }, { id: "study", name: "Study" }, { id: "work", name: "Work" }];
+function chatFoldersStorageKey() { return "betachat-folders-" + myKey(); }
+function getChatFolders() {
+  try {
+    const raw = JSON.parse(safeStorageGet(chatFoldersStorageKey()) || "null");
+    if (Array.isArray(raw) && raw.length) return raw.filter((f) => f && typeof f.id === "string" && typeof f.name === "string");
+  } catch (_) {}
+  return DEFAULT_CHAT_FOLDERS.map((f) => Object.assign({}, f));
+}
+function saveChatFolders(list) {
+  try { localStorage.setItem(chatFoldersStorageKey(), JSON.stringify(list)); } catch (_) {}
+}
+function addChatFolder(name) {
+  const clean = String(name || "").trim().slice(0, 30);
+  if (!clean) return null;
+  const folders = getChatFolders();
+  const id = "f_" + clean.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") + "_" + Date.now().toString(36);
+  if (folders.some((f) => f.name.toLowerCase() === clean.toLowerCase())) return folders.find((f) => f.name.toLowerCase() === clean.toLowerCase());
+  const folder = { id, name: clean };
+  folders.push(folder);
+  saveChatFolders(folders);
+  return folder;
+}
+function chatFolderMapStorageKey() { return "betachat-chat-folder-" + myKey(); }
+function chatFolderMap() {
+  try {
+    const raw = JSON.parse(safeStorageGet(chatFolderMapStorageKey()) || "{}");
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch (_) { return {}; }
+}
+function folderForChat(code) { return code ? (chatFolderMap()[code] || "") : ""; }
+function setFolderForChat(code, folderId) {
+  if (!code) return;
+  const map = chatFolderMap();
+  if (folderId) map[code] = folderId; else delete map[code];
+  try { localStorage.setItem(chatFolderMapStorageKey(), JSON.stringify(map)); } catch (_) {}
+}
+function chatFolderName(id) {
+  if (!id) return "None";
+  const f = getChatFolders().find((x) => x.id === id);
+  return f ? f.name : "None";
 }
 function popLastEditHistory(code, msgId) {
   if (!code || !msgId) return;
@@ -5959,7 +6172,9 @@ if (soundToggleBtn) {
 
 function notifyNewMessage(g) {
   if (g && isChatMuted(g.code)) return;
-  // v161: mention-only mode skips alerts for messages that don't mention me.
+  // v162: per-chat silent hours (e.g. 22:00-07:00) suppress alerts locally.
+  if (g && typeof isWithinSilentHours === "function" && isWithinSilentHours(g.code)) return;
+  // v162: mention-only mode skips alerts for messages that don't mention me.
   if (g && chatNotifyModeFor(g.code) === "mentions" && !messageMentionsMe(g)) return;
   // v153: never show a locked chat's message text in a notification until it is unlocked.
   if (g && typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
@@ -5970,15 +6185,20 @@ function notifyNewMessage(g) {
     if (!g || isChatSoundOn(g.code)) BetaNotify.chime("receive");
     if (!g || isChatVibrateOn(g.code)) BetaNotify.buzz();
   }
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
   let title = g.name;
   if (g.isDirect) {
     const otherKey = otherMemberKeys(g)[0];
     if (otherKey) title = profileFor(otherKey, g.members[otherKey]).name;
   }
+  const body = (g.lastSender || "Someone") + " sent a new message";
+  // v162: in-app Reply banner while the app is open in another chat.
+  if (g && typeof document !== "undefined" && document.visibilityState !== "hidden" && activeChatCode !== g.code && typeof showNotificationReplyBanner === "function") {
+    showNotificationReplyBanner(title, body, g);
+  }
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
   try {
-    const n = new Notification(title, { body: (g.lastSender || "Someone") + " sent a new message" });
-    n.onclick = () => { window.focus(); openChat(g.code); n.close(); };
+    const n = new Notification(title, { body });
+    n.onclick = () => { window.focus(); openChat(g.code); try { draftInput.focus(); } catch (_) {} n.close(); };
   } catch (e) { /* some browsers restrict Notification outside a user gesture in odd ways — fail quietly */ }
 }
 
@@ -6608,7 +6828,13 @@ function renderChatList() {
   const isPrivateSafe = (code) => typeof isChatLockGateActive === "function" && isChatLockGateActive(code);
   const isPinnedSafe = (code) => typeof isChatPinned === "function" && isChatPinned(code);
   const draftPreviewSafe = (code) => typeof draftPreviewFor === "function" ? draftPreviewFor(code) : "";
+  const isHiddenChatSafe = (code) => typeof isChatHiddenForMe === "function" && isChatHiddenForMe(code);
+  const pinOrderSafe = typeof pinnedOrderList === "function" ? pinnedOrderList() : [];
+  const folderFilter = (typeof activeFolderFilter !== "undefined" && activeFolderFilter) ? activeFolderFilter : "";
+  const folderOfSafe = (code) => (typeof folderForChat === "function" ? folderForChat(code) : "");
   const sortedGroups = Object.values(currentGroupsCache).filter((g) => {
+    if (isHiddenChatSafe(g.code)) return false;
+    if (folderFilter && folderOfSafe(g.code) !== folderFilter) return false;
     if (!chatQuery) return true;
     const other = g.isDirect ? otherMemberKeys(g).map((k) => profileFor(k, (g.members || {})[k]).name).join(" ") : "";
     return (g.name || "").toLowerCase().includes(chatQuery) || other.toLowerCase().includes(chatQuery);
@@ -6616,13 +6842,21 @@ function renderChatList() {
     (a, b) => (b.lastActivity || 0) - (a.lastActivity || 0)
   );
   // v153: archived chats leave the main list and collect under an "Archived" heading.
-  // v161: locked chats (lock gate active) leave the main list too and collect under a
+  // v162: locked chats (lock gate active) leave the main list too and collect under a
   // "Private" heading — hidden from phone-pickers until the per-chat password unlocks
   // them for this session.
-  // v161: pinned chats (localStorage) sort to the top of the main list, keeping
-  // lastActivity order among themselves.
+  // v162: pinned chats sort to the top using the saved manual pin order (fallback lastActivity).
   const groups = sortedGroups.filter((g) => !isArchivedSafe(g.code) && !isPrivateSafe(g.code)).sort(
-    (a, b) => (isPinnedSafe(b.code) ? 1 : 0) - (isPinnedSafe(a.code) ? 1 : 0)
+    (a, b) => {
+      const ap = isPinnedSafe(a.code), bp = isPinnedSafe(b.code);
+      if (ap !== bp) return ap ? -1 : 1;
+      if (ap && bp) {
+        const ai = pinOrderSafe.indexOf(a.code), bi = pinOrderSafe.indexOf(b.code);
+        const av = ai < 0 ? 9999 : ai, bv = bi < 0 ? 9999 : bi;
+        if (av !== bv) return av - bv;
+      }
+      return (b.lastActivity || 0) - (a.lastActivity || 0);
+    }
   );
   const archivedGroups = sortedGroups.filter((g) => isArchivedSafe(g.code) && !isPrivateSafe(g.code));
   const privateGroups = sortedGroups.filter((g) => isPrivateSafe(g.code));
@@ -6652,7 +6886,7 @@ function renderChatList() {
   // badge drop to zero whenever a chat search hid every row.
   let unreadCount = 0;
   Object.values(currentGroupsCache).forEach((g) => {
-    // v161: locked chats must not leak an unread signal to a phone-picker, so they
+    // v162: locked chats must not leak an unread signal to a phone-picker, so they
     // never count toward the app badge or the Unread filter.
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
     const lastRead = myReadsCache[g.code] || 0;
@@ -6683,7 +6917,7 @@ function renderChatList() {
       const pinnedNow = isPinnedSafe(g.code);
       const memberCount = g.members ? Object.keys(g.members).length : 0;
       const lastRead = myReadsCache[g.code] || 0;
-      // v161: a locked chat inside the Private folder must not leak activity — no
+      // v162: a locked chat inside the Private folder must not leak activity — no
       // unread dot, no timestamp, no pending-request badge for a phone-picker.
       const unread = !privateNow && (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
       const pendingRequests = privateNow ? 0 : (joinRequestCounts[g.code] || 0);
@@ -6714,17 +6948,19 @@ function renderChatList() {
       const active = activeChatCode === g.code;
       const kind = g.isDirect ? (g.isBotChat ? "bot" : "dm") : "group";
       const ariaLabel = "Open chat: " + rowName + (lockedNow ? " (locked)" : "") + (pinnedNow ? " (pinned)" : "");
-      const nextParts = { avatarHtml, nameHtml, metaText, pendingRequests, timeText, unread: !!unread, active, kind, ariaLabel, pinned: pinnedNow, hasDraft: !!draftPreview };
+      const bulkSelected = typeof isChatBulkSelected === "function" && isChatBulkSelected(g.code);
+      const nextParts = { avatarHtml, nameHtml, metaText, pendingRequests, timeText, unread: !!unread, active, kind, ariaLabel, pinned: pinnedNow, hasDraft: !!draftPreview, bulkSelected };
 
       let row = existingRows.get(g.code);
       if (!row) {
         row = document.createElement("div");
-        row.className = "chat-row" + (active ? " active" : "") + (archived ? " archived-row" : "") + (lockedNow ? " chat-row-locked" : "") + (privateNow ? " chat-row-private" : "") + (pinnedNow ? " chat-row-pinned" : "") + (draftPreview ? " chat-row-draft" : "");
+        row.className = "chat-row" + (active ? " active" : "") + (archived ? " archived-row" : "") + (lockedNow ? " chat-row-locked" : "") + (privateNow ? " chat-row-private" : "") + (pinnedNow ? " chat-row-pinned" : "") + (draftPreview ? " chat-row-draft" : "") + (bulkSelected ? " bulk-selected" : "");
         row.setAttribute("role", "button");
         row.tabIndex = 0;
         row.setAttribute("aria-label", ariaLabel);
         row.dataset.code = g.code;
         row.dataset.kind = kind;
+        if (pinnedNow) row.setAttribute("draggable", "true");
         row.innerHTML = `
       ${avatarHtml}
       <div class="chat-row-info">
@@ -6736,6 +6972,10 @@ function renderChatList() {
     `;
         const activateRow = () => {
           const code = row.dataset.code;
+          if (typeof isChatBulkSelectionActive === "function" && isChatBulkSelectionActive()) {
+            toggleChatBulkSelection(code);
+            return;
+          }
           openChat(code);
           if ((joinRequestCounts[code] || 0) > 0) membersBtn.click();
         };
@@ -6751,6 +6991,8 @@ function renderChatList() {
         const prev = row.__bcChat || {};
         if (row.classList.contains("active") !== active) row.classList.toggle("active", active);
         if (row.classList.contains("archived-row") !== archived) row.classList.toggle("archived-row", archived);
+        if (row.classList.contains("bulk-selected") !== !!bulkSelected) row.classList.toggle("bulk-selected", !!bulkSelected);
+        if (pinnedNow) row.setAttribute("draggable", "true"); else row.removeAttribute("draggable");
         if (row.classList.contains("chat-row-locked") !== lockedNow) row.classList.toggle("chat-row-locked", lockedNow);
         if (row.classList.contains("chat-row-private") !== privateNow) row.classList.toggle("chat-row-private", privateNow);
         if (row.classList.contains("chat-row-pinned") !== pinnedNow) row.classList.toggle("chat-row-pinned", pinnedNow);
@@ -6882,7 +7124,7 @@ function renderChatList() {
     cursor.remove();
     cursor = next;
   }
-  // v161: pending requests inside locked chats must not leak either — they never
+  // v162: pending requests inside locked chats must not leak either — they never
   // count toward the app badge while the chat is lock-gated.
   const totalPendingRequests = Object.entries(joinRequestCounts).reduce((sum, [code, n]) => {
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) return sum;
@@ -8902,7 +9144,7 @@ searchInput.addEventListener("input", () => {
 const searchMediaOnlyInput = el("search-media-only");
 const searchSenderSelect = el("search-sender");
 const searchDateInput = el("search-date");
-// v161: date range (from/to) + has:link/image/file/audio/video + jump-to-first-result highlight.
+// v162: date range (from/to) + has:link/image/file/audio/video + jump-to-first-result highlight.
 const searchHasSelect = el("search-has");
 const searchDateToInput = el("search-date-to");
 let searchMediaOnly = false, searchSenderFilter = "", searchDateFilter = "", searchDateToFilter = "", searchHasFilter = "";
@@ -9030,7 +9272,7 @@ function saveDraft() {
     showDraftSaveStatus("Draft could not be saved on this device.", 600);
   }
 }
-// v161: refresh the chat-list "Draft: …" preview shortly after the draft changes,
+// v162: refresh the chat-list "Draft: …" preview shortly after the draft changes,
 // without repainting the list on every keystroke.
 let draftListRefreshTimer = null;
 function scheduleDraftListRefresh() {
@@ -9191,7 +9433,7 @@ function openChat(code) {
   searchBar.classList.add("hidden");
   emptyState.classList.add("hidden");
   chatView.classList.remove("hidden");
-  // v161: clear the previous chat's paging / divider state before the first render
+  // v162: clear the previous chat's paging / divider state before the first render
   // of the new chat so an early scroll event cannot auto-load into the wrong chat.
   messagesMayHaveOlder = false;
   loadingOlder = false;
@@ -9241,7 +9483,7 @@ function enterOpenChatSession(code) {
     if (!openGroup?.members || !(meNow in openGroup.members)) ensureBotDm();
   }
   listenToMessages(code);
-  // v161: capture the last-read stamp BEFORE markRead() advances it, so the first
+  // v162: capture the last-read stamp BEFORE markRead() advances it, so the first
   // render can place a "New messages" divider above everything newer.
   newMessagesAnchorChat = code;
   newMessagesAnchorTs = Number(myReadsCache[code] || 0);
@@ -9573,6 +9815,16 @@ function refreshChatSettingsPanel() {
   disappearingStatusEl.textContent = disappearingLabel(g.disappearingSeconds || 0);
   refreshMuteChatUi();
   if (quickReactStatus) quickReactStatus.textContent = (typeof getQuickReactEmoji === "function" ? getQuickReactEmoji() : "❤️");
+  if (chatSilentStatus) {
+    const sh = typeof getChatSilentHours === "function" ? getChatSilentHours(activeChatCode) : "";
+    chatSilentStatus.textContent = sh || "Off";
+  }
+  if (chatFolderStatus) chatFolderStatus.textContent = typeof chatFolderName === "function" ? chatFolderName(folderForChat(activeChatCode)) : "None";
+  if (chatNoteStatus) chatNoteStatus.textContent = (safeStorageGet("betachat-note-" + activeChatCode) || "").trim() ? "Set" : "None";
+  if (groupAnnounceStatus) groupAnnounceStatus.textContent = (safeStorageGet("betachat-announce-" + activeChatCode) || "").trim() ? "Set" : "None";
+  if (groupAnnounceBtn) groupAnnounceBtn.style.display = g.isDirect ? "none" : "flex";
+  if (memberActivityBtn) memberActivityBtn.style.display = g.isDirect ? "none" : "flex";
+  if (newFolderBtn) newFolderBtn.style.display = "flex";
   if (pinChatLabel) pinChatLabel.textContent = (typeof isChatPinned === "function" && isChatPinned(activeChatCode)) ? "Unpin chat" : "Pin chat";
   if (archiveChatLabel) archiveChatLabel.textContent = isChatArchived(activeChatCode) ? "Unarchive chat" : "Archive chat";
   if (lockChatStatus) lockChatStatus.textContent = isChatLocked(activeChatCode) ? "On" : "Off";
@@ -9605,7 +9857,7 @@ chatSettingsBackdrop.addEventListener("click", (e) => {
   btn.addEventListener("click", () => chatSettingsBackdrop.classList.add("hidden"));
 });
 // v153: archive / lock rows and the lock screen + password modal.
-// v161: pin / unpin row (localStorage only, per account + device).
+// v162: pin / unpin row (localStorage only, per account + device).
 if (pinChatBtn) pinChatBtn.addEventListener("click", () => {
   const code = activeChatCode;
   if (!code) return;
@@ -9786,7 +10038,7 @@ async function submitChatLockPassword() {
     unlockedChats.add(code);
     hideChatLockScreen();
     enterOpenChatSession(code);
-    // v161: the chat just left the Private folder, so repaint the list.
+    // v162: the chat just left the Private folder, so repaint the list.
     if (typeof renderChatList === "function") renderChatList();
     if (chatSettingsBackdrop && !chatSettingsBackdrop.classList.contains("hidden")) refreshChatSettingsPanel();
   } finally {
@@ -10328,9 +10580,11 @@ function renderJoinRequests(code) {
     if (!keys.length) return;
     const section = document.createElement("div");
     section.className = "join-requests-section";
+    section.dataset.requests = JSON.stringify(keys.map((k) => ({ key: k, name: (reqs[k] && reqs[k].name) || k })));
     const heading = document.createElement("div");
     heading.className = "join-requests-heading";
-    heading.innerHTML = `🆕 <span class="join-requests-count">${keys.length}</span> <strong>join request${keys.length !== 1 ? "s" : ""} waiting</strong><span class="join-requests-hint">Approve or deny below — only group admins see this.</span>`;
+    heading.innerHTML = `🆕 <span class="join-requests-count">${keys.length}</span> <strong>join request${keys.length !== 1 ? "s" : ""} waiting</strong><span class="join-requests-hint">Approve or deny below — only group admins see this.</span>` +
+      (keys.length > 1 ? ` <button type="button" class="approve-all-requests-btn">Approve all (${keys.length})</button>` : "");
     section.appendChild(heading);
     keys.forEach((key) => {
       const req = reqs[key] || {};
@@ -10353,6 +10607,26 @@ function renderJoinRequests(code) {
 }
 
 membersListEl.addEventListener("click", (e) => {
+  const approveAllBtn = e.target.closest(".approve-all-requests-btn");
+  if (approveAllBtn) {
+    const code = activeChatCode;
+    if (!code || !isGroupAdmin(currentGroupsCache[code], myKey())) { window.alert("Only a group admin can approve requests."); return; }
+    const section = approveAllBtn.closest(".join-requests-section");
+    let list = [];
+    try { list = JSON.parse((section && section.dataset.requests) || "[]"); } catch (_) { list = []; }
+    if (!list.length) return;
+    approveAllBtn.disabled = true;
+    approveAllBtn.textContent = "Approving…";
+    let chain = Promise.resolve();
+    list.forEach((item) => {
+      chain = chain.then(() => db.ref(`groups/${code}/members/${item.key}`).set(item.name)
+        .then(() => db.ref(`usergroups/${item.key}/${code}`).set(true))
+        .then(() => db.ref(`joinRequests/${code}/${item.key}`).remove()));
+    });
+    chain.then(() => { membersBtn.click(); showToast("Approved " + list.length + " requests", "success"); })
+      .catch((err) => { approveAllBtn.disabled = false; approveAllBtn.textContent = "Approve all"; window.alert("Couldn't approve all: " + (err && err.message || err)); });
+    return;
+  }
   const approveBtn = e.target.closest(".approve-request-btn");
   if (approveBtn) {
     const code = activeChatCode;
@@ -10547,7 +10821,7 @@ function listenToMessages(code) {
       .sort((a, b) => messageTimestampMs(a) - messageTimestampMs(b));
     const firstBatch = !receivedMessages;
     const arrivingMessageIds = messageIdsArriving(lastRenderedMsgs, msgs, firstBatch);
-    // v161: remember edits that happened on another device (old -> new text + time).
+    // v162: remember edits that happened on another device (old -> new text + time).
     if (!firstBatch && typeof recordEditHistory === "function") {
       const prevById = new Map((lastRenderedMsgs || []).map((x) => [x.id, x]));
       msgs.forEach((m) => {
@@ -10582,7 +10856,7 @@ function listenToMessages(code) {
   messagesListener = () => ref.off("value", cb);
 }
 let loadingOlder = false;   // guard against double-clicking "Load earlier messages"
-let olderScrollRestorePending = false; // v161: true while an older page is being prepended + scroll restored
+let olderScrollRestorePending = false; // v162: true while an older page is being prepended + scroll restored
 function loadOlderMessages() {
   if (!activeChatCode || loadingOlder) return;
   loadingOlder = true;
@@ -10626,7 +10900,7 @@ function loadOlderMessages() {
     if (msgs.some((m) => m.deleted)) refreshChatListPreview(code);
     // keep the reader at the same message instead of jumping to the bottom
     messagesEl.scrollTop = messagesEl.scrollHeight - keepScroll;
-    // v161: this callback's `keepScroll` is a one-shot snapshot from the moment the
+    // v162: this callback's `keepScroll` is a one-shot snapshot from the moment the
     // button was tapped. Leaving it subscribed as the live listener made every
     // LATER message re-run the restore line above (with that stale offset) and
     // re-set suppressBottomScroll — the "chat suddenly jumps up when the other
@@ -10714,7 +10988,7 @@ let suppressBottomScroll = false;
 // True while the user is reading the newest messages. Sampled on every scroll
 // so that it reflects the state *before* a resize.
 let readingLatest = true;
-// v161: "New messages" divider anchor (last-read ts captured when the chat opened)
+// v162: "New messages" divider anchor (last-read ts captured when the chat opened)
 // and the count of messages that arrived while the reader was scrolled up.
 let newMessagesAnchorTs = 0;
 let newMessagesAnchorChat = "";
@@ -10738,14 +11012,14 @@ function bumpJumpLatestUnseen(arrivingMessageIds, wasNearBottom, msgs) {
   jumpLatestUnseen += added;
   renderJumpLatestCount();
 }
-// v161: scrolling to the very top of a long chat pulls in the next older page
+// v162: scrolling to the very top of a long chat pulls in the next older page
 // automatically (the "Load earlier messages" button still works too).
 function maybeAutoLoadOlderMessages() {
   if (!activeChatCode || searchActive() || loadingOlder || olderScrollRestorePending || !messagesMayHaveOlder) return;
   if (messagesEl.scrollHeight <= messagesEl.clientHeight) return;
-  if (messagesEl.scrollTop <= 60) loadOlderMessages();
+  if (!readingLatest && messagesEl.scrollTop <= 60) loadOlderMessages();
 }
-function updateJumpLatestButton() {
+function updateJumpLatestButton(fromScrollEvent) {
   const gap = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
   readingLatest = gap < 120;
   if (readingLatest && jumpLatestUnseen) {
@@ -10755,7 +11029,10 @@ function updateJumpLatestButton() {
   // Hide when there's nothing to scroll past (empty/short chats) as well as when
   // we're already near the bottom.
   jumpLatestBtn.classList.toggle("hidden", gap <= 180 || messagesEl.scrollHeight <= messagesEl.clientHeight);
-  maybeAutoLoadOlderMessages();
+  // v162: auto-load older pages only for a real user scroll (never from a render
+  // triggered by an incoming message — that could prepend an older page and move
+  // the reader upward in a long chat).
+  if (fromScrollEvent) maybeAutoLoadOlderMessages();
 }
 messagesEl.addEventListener("scroll", updateJumpLatestButton, { passive: true });
 // When the list gets shorter (software keyboard opening on Android, the
@@ -10882,7 +11159,7 @@ function messageSegmentHtml(text, g) {
 }
 function messageTextHtml(text, g) {
   const raw = String(text || "");
-  // v161 formatting: `code`, **bold** / __bold__, *italic* / _italic_, ~~strike~~.
+  // v162 formatting: `code`, **bold** / __bold__, *italic* / _italic_, ~~strike~~.
   const pattern = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|\*([^*\n]+)\*|(^|[\s(])_([^_\n]+)_(?=$|[\s).,!?;:])/g;
   let out = "";
   let last = 0;
@@ -10927,7 +11204,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   const followBottom = !suppressBottomScroll;
   suppressBottomScroll = false;
   if (searchActive()) populateSearchSenders();
-  // v161: "Delete for me" hides messages locally without touching the shared chat.
+  // v162: "Delete for me" hides messages locally without touching the shared chat.
   const visibleRawMsgs = rawMsgs.filter((m) => !(typeof isMessageHiddenForMe === "function" && isMessageHiddenForMe(activeChatCode, m.id)));
   const msgs = searchActive()
     ? visibleRawMsgs.filter((m) => {
@@ -11052,7 +11329,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   let lastDateStr = null;
   let prevMsg = null;
   const GROUP_WINDOW_MS = 5 * 60 * 1000;
-  // v161: "New messages" divider — placed above the first message newer than the
+  // v162: "New messages" divider — placed above the first message newer than the
   // last-read stamp captured when this chat was opened (never during search).
   const newAnchorTs = (typeof newMessagesAnchorTs === "number" && newMessagesAnchorChat === activeChatCode) ? newMessagesAnchorTs : 0;
   let newDividerBeforeIndex = -1;
@@ -11190,8 +11467,11 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
       }
     }
     if (m.replyTo && !m.deleted) {
+      const origMsg = (typeof lastRenderedMsgs !== "undefined" && Array.isArray(lastRenderedMsgs))
+        ? lastRenderedMsgs.find((x) => x && x.id === m.replyTo.id) : null;
+      const origTime = origMsg && origMsg.ts ? clockLabel(origMsg.ts) : "";
       bubbleInner = `<div class="msg-quote" data-quote-id="${escapeAttr(m.replyTo.id)}">
-        <div class="msg-quote-sender">${escapeHtml(messageSenderLabel({ sender: m.replyTo.sender }, g))}</div>
+        <div class="msg-quote-sender">${escapeHtml(messageSenderLabel({ sender: m.replyTo.sender }, g))}${origTime ? ` <span class="msg-quote-time">· ${escapeHtml(origTime)}</span>` : ""}<span class="msg-quote-view">View in chat</span></div>
         <div class="msg-quote-text">${escapeHtml(m.replyTo.preview || "")}</div>
       </div>` + bubbleInner;
     }
@@ -11319,7 +11599,8 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   }
   bcReconcileChildren(messagesEl, finalNodes);
   if (typeof updateSelectionUi === "function") updateSelectionUi();
-  // v161: when search/filters change, jump to and highlight the first matching result.
+  if (typeof syncVoiceSpeedButtons === "function") syncVoiceSpeedButtons();
+  // v162: when search/filters change, jump to and highlight the first matching result.
   if (searchActive() && typeof searchJumpPending !== "undefined" && searchJumpPending) {
     searchJumpPending = false;
     const firstResult = messagesEl.querySelector(".msg-row");
@@ -11329,15 +11610,25 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
       void firstResult.offsetWidth;
       firstResult.classList.add("highlight-flash");
     }
+    if (typeof resetSearchResultNavigation === "function") resetSearchResultNavigation();
   }
+  if (typeof updateSearchNav === "function") updateSearchNav();
+  if (typeof refreshChatBanners === "function") refreshChatBanners();
   const newest = msgs[msgs.length - 1];
   const newestIsMine = !!(newest && messageSenderKey(newest) === myKey() && messageSenderKey(newest) !== "");
   // Follow the newest message only when the reader was already at the bottom,
   // when they just sent this message, or when the chat view just opened.
   // Loading an older page while scrolled up must not yank them to the bottom —
   // loadOlderMessages() restores the reading position itself.
-  if (!suppressBottomScroll && followBottom && (wasNearBottom || newestIsMine || justOpenedChat)) messagesEl.scrollTop = messagesEl.scrollHeight;
-  // v161: opening a chat with unread incoming messages lands on the "New messages"
+  let jumpedToUnread = false;
+  const stickToBottom = !suppressBottomScroll && followBottom && (wasNearBottom || readingLatest || newestIsMine || justOpenedChat);
+  if (stickToBottom) {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    // v162: re-pin once after layout so late row/image sizing cannot leave the
+    // reader slightly (or far) above the newest message.
+    requestAnimationFrame(() => { if (!jumpedToUnread && readingLatest) messagesEl.scrollTop = messagesEl.scrollHeight; });
+  }
+  // v162: opening a chat with unread incoming messages lands on the "New messages"
   // divider instead of the very bottom, so the first unread message is in view.
   if (justOpenedChat && !searchActive() && newDividerBeforeIndex >= 0) {
     const dividerNode = messagesEl.querySelector(".new-messages-divider");
@@ -11345,6 +11636,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
       const listTop = messagesEl.getBoundingClientRect().top;
       const dividerTop = dividerNode.getBoundingClientRect().top;
       messagesEl.scrollTop = Math.max(0, messagesEl.scrollTop + (dividerTop - listTop) - 16);
+      jumpedToUnread = true;
     }
   }
   justOpenedChat = false;
@@ -11598,7 +11890,7 @@ function openReactionPicker(anchorBtn, msgId) {
   // the top edge, invisible and un-tappable.
   let top, left;
   if (!rect.width && !rect.height) {
-    // v161 fallback: never strand the picker in the top-left corner if the anchor
+    // v162 fallback: never strand the picker in the top-left corner if the anchor
     // has no layout box — place it centred above the bottom of the screen instead.
     top = Math.max(margin, window.innerHeight - picker.offsetHeight - 96);
     left = Math.max(margin, (window.innerWidth - picker.offsetWidth) / 2);
@@ -11638,7 +11930,7 @@ function toggleReaction(msgId, emoji) {
 // window counts; a single tap only arms the shortcut and changes nothing.
 const HEART_TAP_WINDOW_MS = 350;
 let lastBubbleTap = null;
-// v161: the double-tap reaction emoji is user-configurable (default ❤️).
+// v162: the double-tap reaction emoji is user-configurable (default ❤️).
 function quickReactStorageKey() { return "betachat-quick-react-" + myKey(); }
 function getQuickReactEmoji() {
   try {
@@ -11747,7 +12039,7 @@ function refreshChatListPreview(code, excludeId) {
   db.ref("groups/" + code).update({ lastMessage: preview }).catch(() => {});
 }
 
-// v161: delete choice modal ("Delete for me" vs "Delete for everyone").
+// v162: delete choice modal ("Delete for me" vs "Delete for everyone").
 let deleteChoiceResolve = null;
 function openDeleteChoice(count, canEveryone) {
   return new Promise((resolve) => {
@@ -11815,7 +12107,7 @@ function deleteMessage(msgId) {
   });
 }
 
-// ---------- v161: copy + multi-select + delete-for-me ----------
+// ---------- v162: copy + multi-select + delete-for-me ----------
 function fallbackCopyText(value) {
   try {
     const ta = document.createElement("textarea");
@@ -11920,11 +12212,14 @@ if (selectionCancelBtn) selectionCancelBtn.addEventListener("click", exitSelecti
 if (selectionForwardBtn) selectionForwardBtn.addEventListener("click", forwardSelectedMessages);
 if (selectionDeleteBtn) selectionDeleteBtn.addEventListener("click", deleteSelectedMessages);
 
-// ---------- v161: in-chat media gallery (Photos / Files / Links) ----------
+// ---------- v162: in-chat media gallery (Photos / Files / Links) ----------
 let mediaGalleryTab = "photos";
+let mediaGalleryFullMsgs = null;
+let mediaGalleryFullChat = "";
 function mediaGalleryMessages() {
   const code = activeChatCode;
-  return (lastRenderedMsgs || []).filter((m) => m && !m.deleted && !(typeof isMessageHiddenForMe === "function" && isMessageHiddenForMe(code, m.id)));
+  const source = (mediaGalleryFullMsgs && mediaGalleryFullChat === code) ? mediaGalleryFullMsgs : (lastRenderedMsgs || []);
+  return source.filter((m) => m && !m.deleted && !(typeof isMessageHiddenForMe === "function" && isMessageHiddenForMe(code, m.id)));
 }
 function collectMessageLinks(m) {
   const out = [];
@@ -11948,8 +12243,10 @@ function renderMediaGallery() {
     tab.setAttribute("aria-selected", on ? "true" : "false");
   });
   let html = "";
+  let downloadVisible = false;
   if (mediaGalleryTab === "photos") {
     const photos = msgs.filter((m) => m.image && typeof safeImageSrc === "function" && safeImageSrc(m.image, "preview"));
+    downloadVisible = photos.length > 0;
     if (!photos.length) html = '<div class="media-gallery-empty">No photos in these messages.</div>';
     else html = '<div class="media-gallery-grid">' + photos.map((m) => {
       const preview = safeImageSrc(m.image, "preview");
@@ -11959,6 +12256,7 @@ function renderMediaGallery() {
     }).join("") + "</div>";
   } else if (mediaGalleryTab === "files") {
     const files = msgs.filter((m) => m.file);
+    downloadVisible = files.length > 0;
     if (!files.length) html = '<div class="media-gallery-empty">No files in these messages.</div>';
     else html = '<div class="media-gallery-list">' + files.map((m) => {
       const href = typeof safeFileHref === "function" ? safeFileHref(m.file) : "";
@@ -11977,19 +12275,67 @@ function renderMediaGallery() {
     }).join("") + "</div>";
   }
   mediaGalleryContent.innerHTML = html;
+  const fullLoaded = !!(mediaGalleryFullMsgs && mediaGalleryFullChat === activeChatCode);
+  if (mediaGalleryHint) mediaGalleryHint.textContent = fullLoaded ? "Showing all history." : "Showing items from loaded messages.";
+  if (galleryLoadAllBtn) galleryLoadAllBtn.classList.toggle("hidden", !(messagesMayHaveOlder && !fullLoaded));
+  if (galleryDownloadAllBtn) galleryDownloadAllBtn.classList.toggle("hidden", !downloadVisible);
 }
 if (mediaGalleryContent) mediaGalleryContent.addEventListener("click", (e) => {
   const photoBtn = e.target.closest(".gallery-photo-btn");
-  if (photoBtn) { openLightbox(photoBtn.dataset.preview, photoBtn.dataset.full, photoBtn.dataset.original); return; }
+  if (photoBtn) {
+    const allBtns = Array.from(mediaGalleryContent.querySelectorAll(".gallery-photo-btn"));
+    const items = allBtns.map((btn) => ({ preview: btn.dataset.preview, full: btn.dataset.full, original: btn.dataset.original }));
+    openLightbox(photoBtn.dataset.preview, photoBtn.dataset.full, photoBtn.dataset.original, items, allBtns.indexOf(photoBtn));
+    return;
+  }
   const cloudFile = e.target.closest(".gallery-file-item[data-gallery-cloud]");
   if (cloudFile) { e.preventDefault(); downloadCloudFile(cloudFile.getAttribute("href"), cloudFile.getAttribute("download")); }
 });
+function loadFullMediaHistory() {
+  const code = activeChatCode;
+  if (!code) return;
+  if (galleryLoadAllBtn) { galleryLoadAllBtn.disabled = true; galleryLoadAllBtn.textContent = "Loading…"; }
+  db.ref("messages/" + code).once("value").then((snap) => {
+    if (activeChatCode !== code) return;
+    const val = snap.val() || {};
+    const msgs = Object.keys(val).filter((k) => k !== "placeholder").map((k) => Object.assign({ id: k }, val[k]));
+    mediaGalleryFullMsgs = msgs;
+    mediaGalleryFullChat = code;
+    if (galleryLoadAllBtn) { galleryLoadAllBtn.disabled = false; galleryLoadAllBtn.textContent = "Load full history"; }
+    renderMediaGallery();
+  }).catch(() => {
+    if (galleryLoadAllBtn) { galleryLoadAllBtn.disabled = false; galleryLoadAllBtn.textContent = "Load full history"; }
+    showToast("Couldn't load full history.");
+  });
+}
+function downloadAllGalleryItems() {
+  const msgs = mediaGalleryMessages().slice().sort((a, b) => messageTimestampMs(b) - messageTimestampMs(a));
+  const targets = [];
+  if (mediaGalleryTab === "photos") {
+    msgs.forEach((m, i) => { if (m.image) targets.push({ url: safeImageSrc(m.image, "full") || safeImageSrc(m.image, "preview"), name: "photo-" + (i + 1) + ".jpg" }); });
+  } else if (mediaGalleryTab === "files") {
+    msgs.forEach((m) => { if (m.file) targets.push({ url: safeFileHref(m.file), name: m.fileName || "file", cloud: isCloudUrl(m.file) }); });
+  }
+  if (!targets.length) { showToast("Nothing to download in this tab."); return; }
+  targets.forEach((t, i) => {
+    setTimeout(() => {
+      if (!t.url || t.url === "#") return;
+      const a = document.createElement("a");
+      a.href = t.url; a.download = t.name; a.target = "_blank"; a.rel = "noopener";
+      document.body.appendChild(a); a.click(); a.remove();
+    }, i * 250);
+  });
+  showToast("Downloading " + targets.length + " item" + (targets.length === 1 ? "" : "s") + "…", "success");
+}
+if (galleryLoadAllBtn) galleryLoadAllBtn.addEventListener("click", loadFullMediaHistory);
+if (galleryDownloadAllBtn) galleryDownloadAllBtn.addEventListener("click", downloadAllGalleryItems);
 document.querySelectorAll(".media-gallery-tab").forEach((tab) => tab.addEventListener("click", () => {
   mediaGalleryTab = tab.dataset.galleryTab || "photos";
   renderMediaGallery();
 }));
 function openMediaGallery() {
   if (chatSettingsBackdrop) chatSettingsBackdrop.classList.add("hidden");
+  if (mediaGalleryFullChat !== activeChatCode) { mediaGalleryFullMsgs = null; mediaGalleryFullChat = ""; }
   mediaGalleryTab = "photos";
   renderMediaGallery();
   if (mediaGalleryBackdrop) mediaGalleryBackdrop.classList.remove("hidden");
@@ -11998,7 +12344,7 @@ if (mediaGalleryBtn) mediaGalleryBtn.addEventListener("click", openMediaGallery)
 if (mediaGalleryCloseBtn) mediaGalleryCloseBtn.addEventListener("click", () => mediaGalleryBackdrop.classList.add("hidden"));
 if (mediaGalleryBackdrop) mediaGalleryBackdrop.addEventListener("click", (e) => { if (e.target === mediaGalleryBackdrop) mediaGalleryBackdrop.classList.add("hidden"); });
 
-// ---------- v161: jump to date ----------
+// ---------- v162: jump to date ----------
 function openDateJumpModal() {
   if (chatSettingsBackdrop) chatSettingsBackdrop.classList.add("hidden");
   if (dateJumpError) { dateJumpError.classList.add("hidden"); dateJumpError.textContent = ""; }
@@ -12036,7 +12382,7 @@ if (dateJumpGoBtn) dateJumpGoBtn.addEventListener("click", () => jumpToDateStrin
 if (dateJumpInput) dateJumpInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); jumpToDateString(dateJumpInput.value); } });
 if (dateJumpBackdrop) dateJumpBackdrop.addEventListener("click", (e) => { if (e.target === dateJumpBackdrop) dateJumpBackdrop.classList.add("hidden"); });
 
-// ---------- v161: edit history modal ----------
+// ---------- v162: edit history modal ----------
 let editHistoryMsgId = null;
 function editHistoryTimeLabel(ms) {
   try { return new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); } catch (_) { return ""; }
@@ -12071,7 +12417,7 @@ function openEditHistoryModal(msgId) {
 if (editHistoryCloseBtn) editHistoryCloseBtn.addEventListener("click", () => editHistoryBackdrop.classList.add("hidden"));
 if (editHistoryBackdrop) editHistoryBackdrop.addEventListener("click", (e) => { if (e.target === editHistoryBackdrop) editHistoryBackdrop.classList.add("hidden"); });
 
-// ---------- v161: double-tap reaction customization ----------
+// ---------- v162: double-tap reaction customization ----------
 function renderQuickReactOptions() {
   if (!quickReactOptions) return;
   const current = getQuickReactEmoji();
@@ -12096,7 +12442,7 @@ if (quickReactOptions) quickReactOptions.addEventListener("click", (e) => {
   if (quickReactBackdrop) quickReactBackdrop.classList.add("hidden");
 });
 
-// ---------- v161: per-chat notification controls ----------
+// ---------- v162: per-chat notification controls ----------
 if (chatNotifyModeBtn) chatNotifyModeBtn.addEventListener("click", () => {
   if (!activeChatCode) return;
   const order = ["all", "mentions", "muted"];
@@ -12116,7 +12462,7 @@ if (chatVibrateBtn) chatVibrateBtn.addEventListener("click", () => {
   refreshMuteChatUi();
 });
 
-// ---------- v161: compose formatting bar ----------
+// ---------- v162: compose formatting bar ----------
 const FORMAT_MARKERS = { bold: ["**", "**", "text"], italic: ["*", "*", "italic"], strike: ["~~", "~~", "text"], code: ["`", "`", "code"] };
 function applyDraftFormat(kind) {
   const spec = FORMAT_MARKERS[kind];
@@ -12138,7 +12484,7 @@ if (formatToggleBtn) formatToggleBtn.addEventListener("click", () => {
 if (formatCloseBtn) formatCloseBtn.addEventListener("click", () => { if (formatBar) formatBar.classList.add("hidden"); });
 document.querySelectorAll(".format-btn").forEach((btn) => btn.addEventListener("click", () => applyDraftFormat(btn.dataset.format)));
 
-// ---------- v161: chat export / backup (local-only, privacy-safe) ----------
+// ---------- v162: chat export / backup (local-only, privacy-safe) ----------
 let exportScope = "chat";
 function exportSafeMessagesFor(code, msgs) {
   return (msgs || []).filter((m) => m && !m.deleted && !(typeof isMessageHiddenForMe === "function" && isMessageHiddenForMe(code, m.id))).map((m) => {
@@ -12244,6 +12590,644 @@ if (exportAllBtn) exportAllBtn.addEventListener("click", () => openExportModal("
 if (exportCloseBtn) exportCloseBtn.addEventListener("click", () => exportBackdrop.classList.add("hidden"));
 if (exportBackdrop) exportBackdrop.addEventListener("click", (e) => { if (e.target === exportBackdrop) exportBackdrop.classList.add("hidden"); });
 if (exportDownloadBtn) exportDownloadBtn.addEventListener("click", () => { performExportDownload(); });
+
+// ---------- v162: chat list bulk select, folders, pinned drag order ----------
+let chatBulkMode = false;
+let chatBulkSelection = new Set();
+let chatBulkSuppressClickUntil = 0;
+let chatBulkPress = null;
+let activeFolderFilter = "";
+function isChatBulkSelectionActive() { return chatBulkMode; }
+function isChatBulkSelected(code) { return chatBulkMode && chatBulkSelection.has(code); }
+function updateChatBulkUi() {
+  if (chatBulkBar) chatBulkBar.classList.toggle("hidden", !chatBulkMode);
+  if (chatBulkCount) chatBulkCount.textContent = chatBulkSelection.size + " selected";
+  if (chatListEl) chatListEl.classList.toggle("bulk-mode", chatBulkMode);
+  renderChatList();
+}
+function startChatBulkSelection(code) {
+  chatBulkMode = true;
+  chatBulkSelection = new Set(code ? [code] : []);
+  updateChatBulkUi();
+}
+function exitChatBulkSelection() {
+  chatBulkMode = false;
+  chatBulkSelection = new Set();
+  updateChatBulkUi();
+}
+function toggleChatBulkSelection(code) {
+  if (!chatBulkMode || !code) return;
+  if (chatBulkSelection.has(code)) chatBulkSelection.delete(code); else chatBulkSelection.add(code);
+  updateChatBulkUi();
+}
+function cancelChatBulkPress() {
+  if (chatBulkPress) { clearTimeout(chatBulkPress.timer); chatBulkPress = null; }
+}
+if (chatListEl) {
+  chatListEl.addEventListener("pointerdown", (e) => {
+    if (e.isPrimary === false) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const row = e.target.closest ? e.target.closest(".chat-row") : null;
+    if (!row || !row.dataset.code) return;
+    if (chatBulkMode) return;
+    cancelChatBulkPress();
+    const press = { pointerId: e.pointerId, code: row.dataset.code, x: e.clientX, y: e.clientY, timer: null };
+    press.timer = setTimeout(() => {
+      if (chatBulkPress !== press) return;
+      chatBulkPress = null;
+      chatBulkSuppressClickUntil = Date.now() + 350;
+      startChatBulkSelection(press.code);
+      try { if (navigator.vibrate) navigator.vibrate(12); } catch (_) {}
+    }, 450);
+    chatBulkPress = press;
+  });
+  chatListEl.addEventListener("pointermove", (e) => {
+    if (!chatBulkPress || e.pointerId !== chatBulkPress.pointerId) return;
+    if (Math.abs(e.clientX - chatBulkPress.x) > 10 || Math.abs(e.clientY - chatBulkPress.y) > 10) cancelChatBulkPress();
+  });
+  chatListEl.addEventListener("pointerup", (e) => { if (chatBulkPress && e.pointerId === chatBulkPress.pointerId) cancelChatBulkPress(); });
+  chatListEl.addEventListener("pointercancel", cancelChatBulkPress);
+  chatListEl.addEventListener("contextmenu", (e) => {
+    const row = e.target.closest ? e.target.closest(".chat-row") : null;
+    if (!row || !row.dataset.code) return;
+    e.preventDefault();
+    cancelChatBulkPress();
+    chatBulkSuppressClickUntil = Date.now() + 350;
+    startChatBulkSelection(row.dataset.code);
+  });
+  chatListEl.addEventListener("click", (e) => {
+    if (Date.now() < chatBulkSuppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  // v162: drag a pinned chat row onto another pinned row to reorder pins.
+  let dragPinnedCode = "";
+  chatListEl.addEventListener("dragstart", (e) => {
+    const row = e.target.closest ? e.target.closest(".chat-row") : null;
+    if (!row || row.getAttribute("draggable") !== "true" || !row.dataset.code) return;
+    dragPinnedCode = row.dataset.code;
+    try { e.dataTransfer.setData("text/plain", dragPinnedCode); e.dataTransfer.effectAllowed = "move"; } catch (_) {}
+  });
+  chatListEl.addEventListener("dragover", (e) => {
+    if (!dragPinnedCode) return;
+    const row = e.target.closest ? e.target.closest(".chat-row") : null;
+    if (row && row.dataset.code && row.dataset.code !== dragPinnedCode) e.preventDefault();
+  });
+  chatListEl.addEventListener("drop", (e) => {
+    if (!dragPinnedCode) return;
+    const row = e.target.closest ? e.target.closest(".chat-row") : null;
+    const targetCode = row && row.dataset.code;
+    e.preventDefault();
+    if (targetCode && targetCode !== dragPinnedCode) {
+      movePinnedBefore(dragPinnedCode, targetCode);
+      dragPinnedCode = "";
+      renderChatList();
+    } else dragPinnedCode = "";
+  });
+  chatListEl.addEventListener("dragend", () => { dragPinnedCode = ""; });
+}
+function renderFolderFilters() {
+  if (!folderFilters) return;
+  const folders = typeof getChatFolders === "function" ? getChatFolders() : [];
+  folderFilters.classList.toggle("hidden", !folders.length);
+  folderFilters.innerHTML = "";
+  const allBtn = document.createElement("button");
+  allBtn.type = "button"; allBtn.className = "chip folder-chip" + (!activeFolderFilter ? " active" : ""); allBtn.textContent = "All folders";
+  allBtn.addEventListener("click", () => { activeFolderFilter = ""; renderFolderFilters(); renderChatList(); });
+  folderFilters.appendChild(allBtn);
+  folders.forEach((folder) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip folder-chip" + (activeFolderFilter === folder.id ? " active" : "");
+    btn.dataset.folderId = folder.id;
+    btn.textContent = folder.name;
+    btn.addEventListener("click", () => { activeFolderFilter = activeFolderFilter === folder.id ? "" : folder.id; renderFolderFilters(); renderChatList(); });
+    folderFilters.appendChild(btn);
+  });
+}
+function selectedChatBulkCodes() { return Array.from(chatBulkSelection); }
+if (chatBulkPin) chatBulkPin.addEventListener("click", () => {
+  const codes = selectedChatBulkCodes();
+  if (!codes.length) return;
+  codes.forEach((code) => { if (typeof setChatPinned === "function") setChatPinned(code, true); if (typeof pinnedOrderList === "function") { const order = pinnedOrderList(); if (order.indexOf(code) < 0) { order.unshift(code); savePinnedOrderList(order); } } });
+  exitChatBulkSelection();
+  showToast("Pinned " + codes.length + " chat" + (codes.length === 1 ? "" : "s"), "success");
+});
+if (chatBulkArchive) chatBulkArchive.addEventListener("click", () => {
+  const codes = selectedChatBulkCodes();
+  if (!codes.length) return;
+  const hadActive = activeChatCode && codes.indexOf(activeChatCode) >= 0;
+  codes.forEach((code) => { if (typeof setChatArchived === "function") setChatArchived(code, true); });
+  exitChatBulkSelection();
+  if (hadActive && typeof closeActiveChat === "function") closeActiveChat();
+  showToast("Archived " + codes.length + " chat" + (codes.length === 1 ? "" : "s"), "success");
+});
+if (chatBulkMute) chatBulkMute.addEventListener("click", () => {
+  const codes = selectedChatBulkCodes();
+  if (!codes.length) return;
+  codes.forEach((code) => { if (typeof setChatNotifyMode === "function") setChatNotifyMode(code, "muted"); });
+  exitChatBulkSelection();
+  showToast("Muted " + codes.length + " chat" + (codes.length === 1 ? "" : "s"), "success");
+});
+if (chatBulkDelete) chatBulkDelete.addEventListener("click", () => {
+  const codes = selectedChatBulkCodes();
+  if (!codes.length) return;
+  appConfirm("Delete " + codes.length + " chat" + (codes.length === 1 ? "" : "s") + " for you?", "They will be hidden on this device only. Shared chats stay for everyone else.", "Delete").then((ok) => {
+    if (!ok) return;
+    const hadActive = activeChatCode && codes.indexOf(activeChatCode) >= 0;
+    codes.forEach((code) => { if (typeof hideChatForMe === "function") hideChatForMe(code); });
+    exitChatBulkSelection();
+    if (hadActive && typeof closeActiveChat === "function") closeActiveChat();
+    showToast("Deleted " + codes.length + " chat" + (codes.length === 1 ? "" : "s") + " for you", "success");
+  });
+});
+if (chatBulkCancel) chatBulkCancel.addEventListener("click", exitChatBulkSelection);
+
+// ---------- v162: font size, compact chat list, auto dark mode ----------
+const TEXT_SIZE_VALUES = ["small", "medium", "large"];
+function getTextSizePref() {
+  const v = safeStorageGet("betachat-text-size");
+  return TEXT_SIZE_VALUES.indexOf(v) >= 0 ? v : "medium";
+}
+function isCompactListPref() { return safeStorageGet("betachat-compact-list") === "true"; }
+function isAutoThemeOn() { return safeStorageGet("betachat-theme-auto") === "true"; }
+function applyAutoThemeIfNeeded() {
+  if (!isAutoThemeOn()) return false;
+  const hour = new Date().getHours();
+  const theme = (hour >= 19 || hour < 7) ? "dark" : "light";
+  if (document.documentElement.getAttribute("data-theme") !== theme) document.documentElement.setAttribute("data-theme", theme);
+  return true;
+}
+function applyDisplayPrefs() {
+  const size = getTextSizePref();
+  document.documentElement.setAttribute("data-text-size", size);
+  document.documentElement.setAttribute("data-density", isCompactListPref() ? "compact" : "comfortable");
+  if (fontSizeStatus) fontSizeStatus.textContent = size.charAt(0).toUpperCase() + size.slice(1);
+  if (densityStatus) densityStatus.textContent = isCompactListPref() ? "On" : "Off";
+  if (themeAutoStatus) themeAutoStatus.textContent = isAutoThemeOn() ? "On" : "Off";
+  applyAutoThemeIfNeeded();
+  if (typeof refreshMentionKeywordsUi === "function") refreshMentionKeywordsUi();
+}
+if (fontSizeBtn) fontSizeBtn.addEventListener("click", () => {
+  const cur = getTextSizePref();
+  const next = TEXT_SIZE_VALUES[(TEXT_SIZE_VALUES.indexOf(cur) + 1) % TEXT_SIZE_VALUES.length];
+  try { localStorage.setItem("betachat-text-size", next); } catch (_) {}
+  applyDisplayPrefs();
+  showToast("Text size: " + next, "success");
+});
+if (densityBtn) densityBtn.addEventListener("click", () => {
+  try { localStorage.setItem("betachat-compact-list", isCompactListPref() ? "false" : "true"); } catch (_) {}
+  applyDisplayPrefs();
+});
+if (themeAutoBtn) themeAutoBtn.addEventListener("click", () => {
+  const next = !isAutoThemeOn();
+  try { if (next) localStorage.setItem("betachat-theme-auto", "true"); else localStorage.removeItem("betachat-theme-auto"); } catch (_) {}
+  if (!next) {
+    const saved = safeStorageGet("betachat-theme") === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", saved);
+  }
+  applyDisplayPrefs();
+  showToast("Auto dark mode: " + (next ? "On (7 PM–7 AM)" : "Off"), "success");
+});
+if (themeToggleBtn) themeToggleBtn.addEventListener("click", () => {
+  // v162: a manual theme switch turns automatic dark mode off.
+  try { localStorage.removeItem("betachat-theme-auto"); } catch (_) {}
+  if (themeAutoStatus) themeAutoStatus.textContent = "Off";
+});
+applyDisplayPrefs();
+setInterval(() => { applyAutoThemeIfNeeded(); }, 60000);
+
+// ---------- v162: search result navigation (prev / next + count) ----------
+let searchResultIndex = 0;
+function updateSearchNav() {
+  if (!searchNav) return;
+  if (!searchActive()) {
+    searchNav.classList.add("hidden");
+    if (searchResultCount) searchResultCount.textContent = "0 / 0";
+    return;
+  }
+  const rows = messagesEl.querySelectorAll(".msg-row");
+  const n = rows.length;
+  if (!n) {
+    if (searchResultCount) searchResultCount.textContent = "0 results";
+    searchNav.classList.remove("hidden");
+    return;
+  }
+  if (searchResultIndex >= n) searchResultIndex = n - 1;
+  if (searchResultIndex < 0) searchResultIndex = 0;
+  searchNav.classList.remove("hidden");
+  if (searchResultCount) searchResultCount.textContent = (searchResultIndex + 1) + " / " + n;
+}
+function resetSearchResultNavigation() {
+  searchResultIndex = 0;
+  updateSearchNav();
+}
+function goToSearchResult(delta) {
+  const rows = Array.from(messagesEl.querySelectorAll(".msg-row"));
+  if (!rows.length) return;
+  searchResultIndex = (searchResultIndex + delta + rows.length) % rows.length;
+  const row = rows[searchResultIndex];
+  try { row.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
+  row.classList.remove("highlight-flash");
+  void row.offsetWidth;
+  row.classList.add("highlight-flash");
+  updateSearchNav();
+}
+if (searchPrevBtn) searchPrevBtn.addEventListener("click", () => goToSearchResult(-1));
+if (searchNextBtn) searchNextBtn.addEventListener("click", () => goToSearchResult(1));
+
+// ---------- v162: chat lock auto-timeout + lock all ----------
+const LOCK_TIMEOUT_VALUES = [0, 1, 5, 15];
+function getLockTimeoutMinutes() {
+  const n = Number(safeStorageGet("betachat-lock-timeout") || 0);
+  return LOCK_TIMEOUT_VALUES.indexOf(n) >= 0 ? n : 0;
+}
+function refreshLockTimeoutUi() {
+  if (lockTimeoutStatus) {
+    const m = getLockTimeoutMinutes();
+    lockTimeoutStatus.textContent = m ? m + " min" : "Off";
+  }
+}
+function relockAllLockedChats() {
+  if (typeof unlockedChats !== "undefined" && unlockedChats) unlockedChats.clear();
+  if (activeChatCode && typeof isChatLockGateActive === "function" && isChatLockGateActive(activeChatCode)) {
+    if (typeof cleanupChatListeners === "function") cleanupChatListeners();
+    if (typeof showChatLockScreen === "function") showChatLockScreen(activeChatCode);
+  }
+}
+let appBackgroundAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    appBackgroundAt = Date.now();
+  } else {
+    const mins = getLockTimeoutMinutes();
+    if (mins > 0 && appBackgroundAt && Date.now() - appBackgroundAt >= mins * 60000) {
+      relockAllLockedChats();
+      showToast("Locked chats re-locked after timeout", "info");
+    }
+    appBackgroundAt = 0;
+    applyAutoThemeIfNeeded();
+  }
+});
+if (lockTimeoutBtn) lockTimeoutBtn.addEventListener("click", () => {
+  const cur = getLockTimeoutMinutes();
+  const next = LOCK_TIMEOUT_VALUES[(LOCK_TIMEOUT_VALUES.indexOf(cur) + 1) % LOCK_TIMEOUT_VALUES.length];
+  try { if (next) localStorage.setItem("betachat-lock-timeout", String(next)); else localStorage.removeItem("betachat-lock-timeout"); } catch (_) {}
+  refreshLockTimeoutUi();
+  showToast("Auto-lock timeout: " + (next ? next + " min" : "Off"), "success");
+});
+if (lockAllBtn) lockAllBtn.addEventListener("click", () => {
+  relockAllLockedChats();
+  const menu = document.getElementById("modal-sidebar-menu-backdrop");
+  if (menu) menu.classList.add("hidden");
+  showToast("All locked chats locked", "success");
+});
+refreshLockTimeoutUi();
+
+// ---------- v162: mention keywords, per-chat silent hours, notification Reply banner ----------
+function mentionKeywordsStorageKey() { return "betachat-mention-keywords-" + myKey(); }
+function getMentionKeywords() {
+  try {
+    const raw = JSON.parse(safeStorageGet(mentionKeywordsStorageKey()) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string") : [];
+  } catch (_) { return []; }
+}
+function saveMentionKeywords(list) {
+  try { localStorage.setItem(mentionKeywordsStorageKey(), JSON.stringify((list || []).map((s) => String(s).trim()).filter(Boolean).slice(0, 20))); } catch (_) {}
+  refreshMentionKeywordsUi();
+}
+function refreshMentionKeywordsUi() {
+  if (!mentionKeywordsStatus) return;
+  const list = getMentionKeywords();
+  mentionKeywordsStatus.textContent = list.length ? list.join(", ").slice(0, 22) : "None";
+}
+if (mentionKeywordsBtn) mentionKeywordsBtn.addEventListener("click", () => {
+  appPrompt("Mention keywords", "Comma-separated words that should alert you (even in Mentions only mode):", { value: getMentionKeywords().join(", "), placeholder: "exam, homework", okLabel: "Save" }).then((val) => {
+    if (val === null) return;
+    saveMentionKeywords(String(val).split(","));
+    showToast("Mention keywords saved", "success");
+  });
+});
+refreshMentionKeywordsUi();
+function getChatSilentHours(code) { return safeStorageGet("betachat-silent-" + code) || ""; }
+function setChatSilentHours(code, value) {
+  if (!code) return;
+  try { if (value) localStorage.setItem("betachat-silent-" + code, value); else localStorage.removeItem("betachat-silent-" + code); } catch (_) {}
+}
+function parseSilentWindow(str) {
+  const m = /^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/.exec(String(str || "").trim());
+  if (!m) return null;
+  const sh = +m[1], sm = +m[2], eh = +m[3], em = +m[4];
+  if (sh > 23 || eh > 23 || sm > 59 || em > 59) return null;
+  const start = sh * 60 + sm, end = eh * 60 + em;
+  if (start === end) return null;
+  return { start, end };
+}
+function isWithinSilentHours(code, now) {
+  const w = parseSilentWindow(getChatSilentHours(code));
+  if (!w) return false;
+  const d = now ? new Date(now) : new Date();
+  const mins = d.getHours() * 60 + d.getMinutes();
+  return w.start < w.end ? (mins >= w.start && mins < w.end) : (mins >= w.start || mins < w.end);
+}
+if (chatSilentBtn) chatSilentBtn.addEventListener("click", () => {
+  if (!activeChatCode) return;
+  const code = activeChatCode;
+  appPrompt("Silent hours", "Mute this chat's alerts between these times (24h, e.g. 22:00-07:00). Leave empty to turn off:", { value: getChatSilentHours(code), placeholder: "22:00-07:00", okLabel: "Save" }).then((val) => {
+    if (val === null) return;
+    const clean = String(val).trim();
+    if (clean && !parseSilentWindow(clean)) { showToast("Use HH:MM-HH:MM, e.g. 22:00-07:00", "error"); return; }
+    setChatSilentHours(code, clean);
+    if (activeChatCode === code) refreshChatSettingsPanel();
+    showToast(clean ? "Silent hours: " + clean : "Silent hours off", "success");
+  });
+});
+let notifReplyBannerTimer = null;
+function hideNotificationReplyBanner() {
+  const bar = document.getElementById("notif-reply-banner");
+  if (bar) bar.classList.add("hidden");
+  if (notifReplyBannerTimer) { clearTimeout(notifReplyBannerTimer); notifReplyBannerTimer = null; }
+}
+function showNotificationReplyBanner(title, body, g) {
+  if (typeof document === "undefined" || !document.body) return;
+  let bar = document.getElementById("notif-reply-banner");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "notif-reply-banner";
+    bar.className = "notif-reply-banner";
+    bar.innerHTML = '<div class="notif-reply-text"><strong class="notif-reply-title"></strong><span class="notif-reply-body"></span></div>' +
+      '<button type="button" class="notif-reply-btn">Reply</button><button type="button" class="notif-reply-close" aria-label="Dismiss">✕</button>';
+    document.body.appendChild(bar);
+    bar.querySelector(".notif-reply-close").addEventListener("click", (e) => { e.stopPropagation(); hideNotificationReplyBanner(); });
+    bar.querySelector(".notif-reply-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const code = bar.dataset.code;
+      const sender = bar.dataset.sender || "";
+      hideNotificationReplyBanner();
+      if (!code) return;
+      openChat(code);
+      setTimeout(() => { try { draftInput.focus(); if (sender && !draftInput.value) { draftInput.value = "@" + sender + " "; } } catch (_) {} }, 80);
+    });
+  }
+  const titleEl = bar.querySelector(".notif-reply-title");
+  const bodyEl = bar.querySelector(".notif-reply-body");
+  if (titleEl) titleEl.textContent = title || "New message";
+  if (bodyEl) bodyEl.textContent = body || "";
+  bar.dataset.code = g.code || "";
+  bar.dataset.sender = g.lastSender || "";
+  bar.classList.remove("hidden");
+  if (notifReplyBannerTimer) clearTimeout(notifReplyBannerTimer);
+  notifReplyBannerTimer = setTimeout(hideNotificationReplyBanner, 8000);
+}
+
+// ---------- v162: local pinned note, group announcement, member activity ----------
+function refreshChatBanners() {
+  if (!activeChatCode) return;
+  const note = (safeStorageGet("betachat-note-" + activeChatCode) || "").trim();
+  if (chatNoteBanner) chatNoteBanner.classList.toggle("hidden", !note);
+  if (chatNoteText) chatNoteText.textContent = note;
+  const ann = (safeStorageGet("betachat-announce-" + activeChatCode) || "").trim();
+  if (groupAnnounceBanner) groupAnnounceBanner.classList.toggle("hidden", !ann);
+  if (groupAnnounceText) groupAnnounceText.textContent = ann;
+}
+if (chatNoteBtn) chatNoteBtn.addEventListener("click", () => {
+  if (!activeChatCode) return;
+  const code = activeChatCode;
+  appPrompt("Pinned note", "A local note shown at the top of this chat on this device. Leave empty to remove:", { value: safeStorageGet("betachat-note-" + code) || "", placeholder: "Note…", okLabel: "Save" }).then((val) => {
+    if (val === null) return;
+    try { if (val.trim()) localStorage.setItem("betachat-note-" + code, val.trim().slice(0, 240)); else localStorage.removeItem("betachat-note-" + code); } catch (_) {}
+    if (activeChatCode === code) { refreshChatBanners(); refreshChatSettingsPanel(); }
+  });
+});
+if (chatNoteClear) chatNoteClear.addEventListener("click", () => {
+  if (!activeChatCode) return;
+  try { localStorage.removeItem("betachat-note-" + activeChatCode); } catch (_) {}
+  refreshChatBanners();
+  refreshChatSettingsPanel();
+});
+if (groupAnnounceBtn) groupAnnounceBtn.addEventListener("click", () => {
+  if (!activeChatCode || (currentGroupsCache[activeChatCode] || {}).isDirect) return;
+  const code = activeChatCode;
+  appPrompt("Group announcement", "A local announcement banner for this group on this device. Leave empty to remove:", { value: safeStorageGet("betachat-announce-" + code) || "", placeholder: "Announcement…", okLabel: "Save" }).then((val) => {
+    if (val === null) return;
+    try { if (val.trim()) localStorage.setItem("betachat-announce-" + code, val.trim().slice(0, 240)); else localStorage.removeItem("betachat-announce-" + code); } catch (_) {}
+    if (activeChatCode === code) { refreshChatBanners(); refreshChatSettingsPanel(); }
+  });
+});
+if (chatFolderBtn) chatFolderBtn.addEventListener("click", () => {
+  if (!activeChatCode) return;
+  const folders = getChatFolders();
+  const options = [{ id: "", name: "None" }].concat(folders);
+  const cur = folderForChat(activeChatCode);
+  const idx = options.findIndex((f) => f.id === cur);
+  const next = options[(idx + 1) % options.length];
+  setFolderForChat(activeChatCode, next.id);
+  refreshChatSettingsPanel();
+  renderFolderFilters();
+  renderChatList();
+  showToast("Folder: " + next.name, "success");
+});
+if (newFolderBtn) newFolderBtn.addEventListener("click", () => {
+  appPrompt("New folder", "Folder name:", { placeholder: "Family, Study, Work…", okLabel: "Create" }).then((name) => {
+    if (!name || !String(name).trim()) return;
+    const folder = addChatFolder(name);
+    renderFolderFilters();
+    if (folder) showToast("Folder created: " + folder.name, "success");
+  });
+});
+function openMemberActivity() {
+  if (!memberActivityBackdrop || !memberActivityList) return;
+  const g = currentGroupsCache[activeChatCode];
+  if (!g) return;
+  const counts = {}, lastTs = {};
+  (lastRenderedMsgs || []).forEach((m) => {
+    if (!m || m.deleted || m.system) return;
+    const k = messageSenderKey(m) || m.sender || "";
+    if (!k) return;
+    counts[k] = (counts[k] || 0) + 1;
+    lastTs[k] = Math.max(lastTs[k] || 0, m.ts || 0);
+  });
+  const rows = Object.keys(g.members || {}).map((key) => ({
+    key, name: profileFor(key, g.members[key]).name, count: counts[key] || 0, last: lastTs[key] || 0,
+  })).filter((r) => r.count > 0 || g.members[r.key]);
+  rows.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  const max = rows.reduce((m, r) => Math.max(m, r.count), 1);
+  memberActivityList.innerHTML = rows.length ? rows.map((r) =>
+    `<div class="member-activity-row"><div class="member-activity-head"><strong>${escapeHtml(r.name)}</strong><span>${r.count} message${r.count === 1 ? "" : "s"}${r.last ? " · last " + escapeHtml(editHistoryTimeLabel(r.last)) : ""}</span></div><div class="member-activity-bar"><span style="width:${Math.round((r.count / max) * 100)}%"></span></div></div>`
+  ).join("") : '<div class="media-gallery-empty">No member activity in loaded messages.</div>';
+  memberActivityBackdrop.classList.remove("hidden");
+}
+if (memberActivityBtn) memberActivityBtn.addEventListener("click", () => { if (chatSettingsBackdrop) chatSettingsBackdrop.classList.add("hidden"); openMemberActivity(); });
+if (memberActivityCloseBtn) memberActivityCloseBtn.addEventListener("click", () => memberActivityBackdrop.classList.add("hidden"));
+if (memberActivityBackdrop) memberActivityBackdrop.addEventListener("click", (e) => { if (e.target === memberActivityBackdrop) memberActivityBackdrop.classList.add("hidden"); });
+
+// ---------- v162: local scheduled messages + pinned note banner on open ----------
+function scheduledMessagesStorageKey() { return "betachat-scheduled-" + myKey(); }
+function getScheduledMessages() {
+  try {
+    const raw = JSON.parse(safeStorageGet(scheduledMessagesStorageKey()) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => x && typeof x.code === "string" && typeof x.text === "string" && typeof x.at === "number") : [];
+  } catch (_) { return []; }
+}
+function saveScheduledMessages(list) {
+  try { localStorage.setItem(scheduledMessagesStorageKey(), JSON.stringify(list || [])); } catch (_) {}
+}
+function parseScheduleTime(value, nowMs) {
+  const now = nowMs || Date.now();
+  const s = String(value || "").trim();
+  let m = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (m) {
+    const h = +m[1], min = +m[2];
+    if (h > 23 || min > 59) return null;
+    const d = new Date(now);
+    d.setHours(h, min, 0, 0);
+    if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+  m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})$/.exec(s);
+  if (m) {
+    const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], 0, 0);
+    if (isNaN(d.getTime()) || d.getTime() <= now) return null;
+    return d.getTime();
+  }
+  return null;
+}
+function scheduleMessageForChat(text, code, atMs) {
+  const list = getScheduledMessages();
+  list.push({ id: "s_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), code, text, at: atMs, sender: myKey() });
+  saveScheduledMessages(list);
+}
+function processDueScheduledMessages() {
+  if (!myKey()) return;
+  const list = getScheduledMessages();
+  if (!list.length) return;
+  const now = Date.now();
+  const due = list.filter((x) => x.at <= now);
+  if (!due.length) return;
+  saveScheduledMessages(list.filter((x) => x.at > now));
+  due.forEach((item) => {
+    if (item.sender && item.sender !== myKey()) return;
+    try {
+      pushMessage({ text: item.text }, item.code);
+      const g = currentGroupsCache[item.code];
+      showToast("Scheduled message sent" + (g ? " to " + g.name : ""), "success");
+    } catch (_) {}
+  });
+}
+if (scheduleBtn) scheduleBtn.addEventListener("click", () => {
+  if (!activeChatCode) return;
+  const text = (draftInput.value || "").trim();
+  if (!text) { showToast("Type a message first to schedule it."); return; }
+  const soon = new Date(Date.now() + 5 * 60000);
+  const def = String(soon.getHours()).padStart(2, "0") + ":" + String(soon.getMinutes()).padStart(2, "0");
+  appPrompt("Schedule message", "Send at (HH:MM or YYYY-MM-DD HH:MM):", { value: def, placeholder: "HH:MM", okLabel: "Schedule" }).then((val) => {
+    if (val === null) return;
+    const at = parseScheduleTime(val);
+    if (!at) { showToast("Use HH:MM or YYYY-MM-DD HH:MM (future time).", "error"); return; }
+    scheduleMessageForChat(text, activeChatCode, at);
+    draftInput.value = "";
+    saveDraft();
+    autosizeDraft();
+    scheduleMessageForChat.lastToast = at;
+    showToast("Scheduled for " + new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }), "success");
+  });
+});
+setInterval(processDueScheduledMessages, 5000);
+
+// ---------- v162: multi-device preference sync (userPrefs/<myKey>; needs the userPrefs rule deployed) ----------
+const SYNC_PREF_PREFIXES = [
+  "betachat-pinned-", "betachat-pinned-order-", "betachat-archived-", "betachat-chat-theme-", "betachat-chat-accent-",
+  "betachat-notify-", "betachat-silent-", "betachat-quick-react-", "betachat-folders-", "betachat-chat-folder-",
+  "betachat-hidden-chats-", "betachat-text-size", "betachat-compact-list", "betachat-theme", "betachat-theme-auto",
+  "betachat-mention-keywords-", "betachat-voice-speed-", "wallpaper_",
+];
+function syncablePrefKey(key) {
+  const k = String(key || "");
+  return SYNC_PREF_PREFIXES.some((p) => k === p || k.startsWith(p));
+}
+function collectSyncPrefs() {
+  const out = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && syncablePrefKey(k)) out[k] = localStorage.getItem(k);
+    }
+  } catch (_) {}
+  return out;
+}
+let applyingRemotePrefs = false;
+let prefsSyncTimer = null;
+let prefsSyncListening = false;
+function applyRemotePrefs(obj) {
+  if (!obj || typeof obj !== "object") return;
+  applyingRemotePrefs = true;
+  try {
+    Object.keys(obj).forEach((k) => {
+      if (!syncablePrefKey(k)) return;
+      const v = obj[k];
+      if (typeof v === "string" && localStorage.getItem(k) !== v) localStorage.setItem(k, v);
+    });
+  } catch (_) {}
+  applyingRemotePrefs = false;
+  try {
+    if (typeof renderFolderFilters === "function") renderFolderFilters();
+    renderChatList();
+    applyDisplayPrefs();
+    refreshMuteChatUi();
+    if (activeChatCode) { applyWallpaper(activeChatCode); refreshChatSettingsPanel(); refreshChatBanners(); }
+  } catch (_) {}
+}
+function schedulePrefsSync() {
+  if (applyingRemotePrefs || !myKey()) return;
+  clearTimeout(prefsSyncTimer);
+  prefsSyncTimer = setTimeout(() => {
+    try { db.ref("userPrefs/" + myKey()).set(JSON.stringify(collectSyncPrefs())).catch(() => {}); } catch (_) {}
+  }, 1200);
+}
+function startPrefsSync() {
+  if (prefsSyncListening || !myKey()) return;
+  prefsSyncListening = true;
+  try {
+    const key = myKey();
+    const ref = db.ref("userPrefs/" + key);
+    ref.on("value", (snap) => {
+      const val = snap.val();
+      if (typeof val === "string") {
+        try { applyRemotePrefs(JSON.parse(val)); } catch (_) {}
+      } else if (val === null) {
+        schedulePrefsSync();
+      }
+    });
+  } catch (_) {}
+}
+(function patchStorageForPrefsSync() {
+  if (typeof Storage === "undefined" || typeof localStorage === "undefined") return;
+  try {
+    const proto = Storage.prototype;
+    if (!proto.setItem.__bcPrefsSync) {
+      const origSet = proto.setItem, origRemove = proto.removeItem;
+      const wrapSet = function (key, value) {
+        const r = origSet.apply(this, arguments);
+        try { if (this === localStorage && typeof syncablePrefKey === "function" && syncablePrefKey(key) && !applyingRemotePrefs) schedulePrefsSync(); } catch (_) {}
+        return r;
+      };
+      wrapSet.__bcPrefsSync = true;
+      const wrapRemove = function (key) {
+        const r = origRemove.apply(this, arguments);
+        try { if (this === localStorage && typeof syncablePrefKey === "function" && syncablePrefKey(key) && !applyingRemotePrefs) schedulePrefsSync(); } catch (_) {}
+        return r;
+      };
+      proto.setItem = wrapSet;
+      proto.removeItem = wrapRemove;
+    }
+  } catch (_) {}
+})();
+window.addEventListener("pagehide", schedulePrefsSync);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") schedulePrefsSync(); });
+const prefsSyncBootTimer = setInterval(() => {
+  if (typeof username !== "undefined" && username && myKey()) {
+    clearInterval(prefsSyncBootTimer);
+    startPrefsSync();
+  }
+}, 1000);
 
 // ---------- polls (groups only) ----------
 // Options are stored keyed by index ("0", "1", …) rather than as a real
@@ -12395,7 +13379,7 @@ function commitEdit(msgId) {
     if (oldUrl && newUrl !== oldUrl) { update.linkPreview = null; m.linkPreview = null; }
     // The user may switch chats while the save is pending. Keep its original destination.
     const code = activeChatCode;
-    // v161: remember who edited what and when on this device.
+    // v162: remember who edited what and when on this device.
     if (typeof recordEditHistory === "function") recordEditHistory(code, msgId, { at: Date.now(), by: username || myKey(), oldText: m.text || "", newText });
     m.text = newText; m.edited = true; // optimistic local update so the re-render shows it immediately
     db.ref(`messages/${code}/${msgId}`).update(update)
@@ -12428,14 +13412,14 @@ function startEditMessage(msgId) {
 }
 
 messagesEl.addEventListener("click", (e) => {
-  // v161: the browser fires a click after a long-press lifts; ignore it unless the
+  // v162: the browser fires a click after a long-press lifts; ignore it unless the
   // tap landed on the menu that the long-press just opened.
   if (typeof longPressSuppressClickUntil === "number" && Date.now() < longPressSuppressClickUntil &&
       !e.target.closest(".msg-actions") && !e.target.closest(".reaction-picker")) {
     e.preventDefault();
     return;
   }
-  // v161: in multi-select mode a tap on any message toggles its selection.
+  // v162: in multi-select mode a tap on any message toggles its selection.
   if (typeof selectMode !== "undefined" && selectMode) {
     const selRow = e.target.closest ? e.target.closest(".msg-row") : null;
     if (selRow) { e.preventDefault(); toggleSelectedMessage(selRow.dataset.msgId); }
@@ -12457,7 +13441,7 @@ messagesEl.addEventListener("click", (e) => {
   const row = e.target.closest(".msg-row");
   if (!row) return;
   const msgId = row.dataset.msgId;
-  // v161: keep the action row visible while the reaction picker measures its anchor
+  // v162: keep the action row visible while the reaction picker measures its anchor
   // button. Closing it first hid the button (rect 0x0) and pinned the picker to the
   // top-left corner of the screen instead of next to the message.
   if (e.target.closest(".msg-actions") && !e.target.closest(".msg-actions-toggle") && !e.target.closest(".msg-react-btn")) closeMessageActions(row, false);
@@ -12563,7 +13547,7 @@ messagesEl.addEventListener("click", (e) => {
 // Outside click and Escape close the single open action disclosure.
 document.addEventListener("click", (e) => {
   if (e.target.closest(".msg-actions") || e.target.closest(".msg-actions-toggle")) return;
-  if (Date.now() < longPressSuppressClickUntil) return; // v161: synthetic click after a long-press must not close the menu it just opened
+  if (Date.now() < longPressSuppressClickUntil) return; // v162: synthetic click after a long-press must not close the menu it just opened
   closeAllMessageActions(null);
 });
 document.addEventListener("keydown", (e) => {
@@ -12575,7 +13559,7 @@ document.addEventListener("keydown", (e) => {
   closeMessageActions(actions.closest(".msg-row"), true);
 });
 
-// ---------- v161: WhatsApp-style tap-and-hold message menu ----------
+// ---------- v162: WhatsApp-style tap-and-hold message menu ----------
 // Pressing and holding a message bubble for ~0.45s opens BOTH the emoji reaction
 // bar and the message action row (react / reply / forward / pin / info / edit /
 // delete) at once, next to that message. Moving the finger (scroll/swipe) or
@@ -12717,9 +13701,13 @@ messagesEl.addEventListener("lostpointercapture", clearReplySwipe);
 
 // full-screen photo preview (v148 / BUG-020: cached preview first, spinner, then full)
 function openLightbox(src, fullSrc, originalSrc) {
-  const preview = src || fullSrc || "";
-  if (!preview) return;
-  const full = fullSrc && fullSrc !== preview ? fullSrc : "";
+  const galleryItems = arguments[3];
+  const startIndex = arguments[4];
+  const items = (Array.isArray(galleryItems) && galleryItems.length)
+    ? galleryItems.map((it) => ({ preview: (it && (it.preview || it.full)) || "", full: (it && it.full) || "", original: (it && it.original) || "" })).filter((it) => it.preview || it.full)
+    : [{ preview: src || fullSrc || "", full: fullSrc && fullSrc !== src ? fullSrc : "", original: originalSrc || "" }];
+  if (!items.length || (!items[0].preview && !items[0].full)) return;
+  let index = Math.min(items.length - 1, Math.max(0, Number(startIndex) || 0));
   const backdrop = document.createElement("div");
   backdrop.className = "lightbox-backdrop";
   const stage = document.createElement("div");
@@ -12729,57 +13717,106 @@ function openLightbox(src, fullSrc, originalSrc) {
   spinner.setAttribute("role", "status");
   spinner.setAttribute("aria-label", "Loading full-size photo");
   const img = document.createElement("img");
-  img.src = preview;
   img.alt = "";
   img.decoding = "async";
   stage.appendChild(spinner);
   stage.appendChild(img);
   backdrop.appendChild(stage);
+  const link = document.createElement("a");
+  link.className = "lightbox-original";
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = "Open original";
+  link.addEventListener("click", (ev) => ev.stopPropagation());
+  backdrop.appendChild(link);
+  let counter = null;
+  let prevBtn = null, nextBtn = null;
+  if (items.length > 1) {
+    counter = document.createElement("div");
+    counter.className = "lightbox-counter";
+    backdrop.appendChild(counter);
+    prevBtn = document.createElement("button");
+    prevBtn.type = "button"; prevBtn.className = "lightbox-nav lightbox-prev"; prevBtn.setAttribute("aria-label", "Previous photo"); prevBtn.textContent = "‹";
+    nextBtn = document.createElement("button");
+    nextBtn.type = "button"; nextBtn.className = "lightbox-nav lightbox-next"; nextBtn.setAttribute("aria-label", "Next photo"); nextBtn.textContent = "›";
+    prevBtn.addEventListener("click", (ev) => { ev.stopPropagation(); showItem((index - 1 + items.length) % items.length); });
+    nextBtn.addEventListener("click", (ev) => { ev.stopPropagation(); showItem((index + 1) % items.length); });
+    backdrop.appendChild(prevBtn);
+    backdrop.appendChild(nextBtn);
+  }
   let finished = false;
   let slowTimer = null;
-  const finish = () => {
+  let loadToken = 0;
+  function finish() {
     if (finished) return;
     finished = true;
     if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
-    spinner.remove();
+    if (typeof spinner.remove === "function") spinner.remove();
     stage.classList.add("is-loaded");
-  };
-  if (full) {
-    // The preview is already on screen; fetch the sharper 1600px cloud variant in
-    // the background (never the huge original) and swap when it is ready. Any
-    // error or a very slow network simply leaves the preview on screen.
-    const loader = new Image();
-    loader.decoding = "async";
-    loader.onload = () => { if (!finished) { img.src = full; finish(); } };
-    loader.onerror = finish;
-    loader.src = full;
-    slowTimer = setTimeout(finish, 15000);
-  } else {
-    img.onload = finish;
-    img.onerror = finish;
-    if (img.complete) finish();
   }
-  if (originalSrc && originalSrc !== preview && originalSrc !== full) {
-    const link = document.createElement("a");
-    link.className = "lightbox-original";
-    link.href = originalSrc;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "Open original";
-    link.addEventListener("click", (ev) => ev.stopPropagation());
-    backdrop.appendChild(link);
+  function showItem(nextIndex) {
+    index = nextIndex;
+    const token = ++loadToken;
+    finished = false;
+    if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+    if (stage.classList.contains("is-loaded")) stage.classList.remove("is-loaded");
+    if (!spinner.parentNode) {
+      if (typeof stage.insertBefore === "function") stage.insertBefore(spinner, img);
+      else if (typeof stage.appendChild === "function" && spinner.removed) stage.appendChild(spinner);
+    }
+    const it = items[index] || {};
+    const preview = it.preview || it.full || "";
+    const full = it.full && it.full !== preview ? it.full : "";
+    const original = it.original || "";
+    img.src = preview;
+    if (original && original !== preview && original !== full) { link.href = original; link.style.display = ""; }
+    else link.style.display = "none";
+    if (counter) counter.textContent = (index + 1) + " / " + items.length;
+    const done = () => { if (token !== loadToken || finished) return; finish(); };
+    if (full) {
+      const loader = new Image();
+      loader.decoding = "async";
+      loader.onload = () => { if (token !== loadToken) return; img.src = full; done(); };
+      loader.onerror = done;
+      loader.src = full;
+      slowTimer = setTimeout(done, 15000);
+    } else {
+      img.onload = done;
+      img.onerror = done;
+      if (img.complete && img.naturalWidth) done();
+    }
   }
-  // One close path for both the click and the Escape key: closing by click also
-  // unhooks the document listener instead of leaving it behind on every preview.
+  let suppressClick = false;
+  let swipeStart = null;
+  backdrop.addEventListener("pointerdown", (ev) => {
+    if (ev.target && ev.target.closest && ev.target.closest("button,a")) return;
+    swipeStart = { x: ev.clientX, y: ev.clientY, id: ev.pointerId };
+  });
+  backdrop.addEventListener("pointerup", (ev) => {
+    if (!swipeStart || ev.pointerId !== swipeStart.id) return;
+    const dx = ev.clientX - swipeStart.x;
+    const dy = ev.clientY - swipeStart.y;
+    swipeStart = null;
+    if (items.length > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 50);
+      showItem((index + (dx < 0 ? 1 : -1) + items.length) % items.length);
+    }
+  });
   const close = () => {
     if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
     backdrop.remove();
-    document.removeEventListener("keydown", onEsc);
+    document.removeEventListener("keydown", onKey);
   };
-  function onEsc(ev) { if (ev.key === "Escape") close(); }
-  backdrop.addEventListener("click", close);
-  document.addEventListener("keydown", onEsc);
+  function onKey(ev) {
+    if (ev.key === "Escape") close();
+    else if (ev.key === "ArrowLeft" && items.length > 1) showItem((index - 1 + items.length) % items.length);
+    else if (ev.key === "ArrowRight" && items.length > 1) showItem((index + 1) % items.length);
+  }
+  backdrop.addEventListener("click", (ev) => { if (suppressClick) return; if (ev.target && ev.target.closest && ev.target.closest("button,a")) return; close(); });
+  document.addEventListener("keydown", onKey);
   document.body.appendChild(backdrop);
+  showItem(index);
 }
 
 // ---------- add member / leave ----------
@@ -13130,7 +14167,7 @@ function sendMessage() {
   const draftSnapshot = captureDraftSnapshot(activeChatCode);
   if (navigator.onLine) {
     draftInput.value = "";
-    // v161: sending your own message dismisses the "New messages" divider.
+    // v162: sending your own message dismisses the "New messages" divider.
     newMessagesAnchorTs = 0;
     newMessagesAnchorChat = "";
     // A pending autosave notice belongs to the text just sent, not the now-empty composer.
@@ -13303,6 +14340,7 @@ let mediaUploadsInFlight = 0;
 const voiceBtn = el("voice-btn"), voiceStrip = el("voice-strip"), voiceTime = el("voice-time"),
       voiceSend = el("voice-send"), voiceCancel = el("voice-cancel"), voiceHint = el("voice-hint");
 let voiceRecorder = null, voiceChunks = [], voiceStartedAt = 0, voiceTimerId = null, voiceBlobUrl = null;
+let voicePaused = false, voiceAccumulatedMs = 0;
 
 // Only offer the button where recording is actually possible: MediaRecorder, a secure
 // context (mic access needs https or localhost), and getUserMedia.
@@ -13316,7 +14354,10 @@ if (voiceBtn) {
   voiceBtn.addEventListener("click", () => startVoiceRecording());
 }
 
-function voiceElapsed() { return Math.max(0, Date.now() - voiceStartedAt); }
+function voiceElapsed() {
+  if (voicePaused) return Math.max(0, voiceAccumulatedMs);
+  return Math.max(0, voiceAccumulatedMs + (Date.now() - voiceStartedAt));
+}
 function setVoiceTime(ms) { if (voiceTime) voiceTime.textContent = BetaVoice.formatDuration(ms); }
 
 function startVoiceRecording() {
@@ -13334,6 +14375,9 @@ function startVoiceRecording() {
     voiceRecorder = rec;
     voiceChunks = [];
     voiceStartedAt = Date.now();
+    voicePaused = false;
+    voiceAccumulatedMs = 0;
+    if (voicePause) { voicePause.textContent = "⏸"; voicePause.setAttribute("aria-label", "Pause recording"); voicePause.title = "Pause recording"; }
     rec.ondataavailable = (e) => { if (e.data && e.data.size) voiceChunks.push(e.data); };
     rec.onstop = () => {
       stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
@@ -13346,9 +14390,10 @@ function startVoiceRecording() {
     };
     rec.start();
     if (voiceStrip) { voiceStrip.classList.remove("hidden"); voiceStrip.parentElement.classList.add("recording"); }
-    if (voiceHint) voiceHint.textContent = "Recording…";
+    if (voiceHint) voiceHint.textContent = "Recording… (swipe up to cancel)";
     setVoiceTime(0);
     voiceTimerId = setInterval(() => {
+      if (voicePaused) return;
       const ms = voiceElapsed();
       setVoiceTime(ms);
       if (ms >= BetaVoice.MAX_MS) {                       // one minute is the ceiling
@@ -13374,8 +14419,11 @@ function stopVoiceRecording() {
 
 function finishVoiceStrip() {
   if (voiceTimerId) { clearInterval(voiceTimerId); voiceTimerId = null; }
+  voicePaused = false;
+  voiceAccumulatedMs = 0;
   if (voiceStrip) { voiceStrip.classList.add("hidden"); voiceStrip.parentElement.classList.remove("recording"); }
   if (voiceSend) voiceSend.textContent = "Send";
+  if (voicePause) { voicePause.textContent = "⏸"; voicePause.setAttribute("aria-label", "Pause recording"); }
   if (voiceBlobUrl) { try { URL.revokeObjectURL(voiceBlobUrl); } catch (_) {} voiceBlobUrl = null; }
 }
 
@@ -13407,7 +14455,7 @@ function sendVoiceBlob(blob, ms) {
   reader.readAsDataURL(blob);
 }
 
-if (voiceCancel) voiceCancel.addEventListener("click", () => {
+function cancelVoiceRecording() {
   if (voiceRecorder) {
     const rec = voiceRecorder;
     rec.onstop = null;                                    // discard, do not send
@@ -13417,7 +14465,49 @@ if (voiceCancel) voiceCancel.addEventListener("click", () => {
   }
   finishVoiceStrip();
   showToast("Recording discarded");
+}
+if (voiceCancel) voiceCancel.addEventListener("click", cancelVoiceRecording);
+if (voicePause) voicePause.addEventListener("click", () => {
+  const rec = voiceRecorder;
+  if (!rec) return;
+  try {
+    if (rec.state === "recording") {
+      if (typeof rec.pause === "function") rec.pause();
+      voiceAccumulatedMs += Date.now() - voiceStartedAt;
+      voicePaused = true;
+      voicePause.textContent = "▶";
+      voicePause.setAttribute("aria-label", "Resume recording");
+      voicePause.title = "Resume recording";
+      if (voiceHint) voiceHint.textContent = "Paused — tap ▶ to resume (swipe up to cancel)";
+    } else if (rec.state === "paused") {
+      if (typeof rec.resume === "function") rec.resume();
+      voiceStartedAt = Date.now();
+      voicePaused = false;
+      voicePause.textContent = "⏸";
+      voicePause.setAttribute("aria-label", "Pause recording");
+      voicePause.title = "Pause recording";
+      if (voiceHint) voiceHint.textContent = "Recording… (swipe up to cancel)";
+    }
+  } catch (_) {}
 });
+// Swipe up on the recording strip cancels the recording (WhatsApp-style).
+if (voiceStrip) {
+  let voiceSwipeStart = null;
+  voiceStrip.addEventListener("pointerdown", (e) => {
+    if (!voiceRecorder) return;
+    voiceSwipeStart = { id: e.pointerId, y: e.clientY };
+  });
+  voiceStrip.addEventListener("pointermove", (e) => {
+    if (!voiceSwipeStart || e.pointerId !== voiceSwipeStart.id || !voiceRecorder) return;
+    if (voiceSwipeStart.y - e.clientY >= 60) {
+      voiceSwipeStart = null;
+      cancelVoiceRecording();
+    }
+  });
+  const endVoiceSwipe = () => { voiceSwipeStart = null; };
+  voiceStrip.addEventListener("pointerup", endVoiceSwipe);
+  voiceStrip.addEventListener("pointercancel", endVoiceSwipe);
+}
 if (voiceSend) voiceSend.addEventListener("click", () => stopVoiceRecording());
 
 // ---------- the player inside the bubble ----------
@@ -13441,6 +14531,7 @@ function applyVoiceSeek(audio, btn, ratio) {
   if (fill) fill.style.width = (ratio * 100) + "%";
 }
 function stopPlayingVoice() {
+  if (playingVoiceEl && playingVoiceBtn && typeof saveVoicePosition === "function") saveVoicePosition(playingVoiceBtn, playingVoiceEl);
   if (playingVoiceEl) { try { playingVoiceEl.pause(); } catch (_) {} }
   if (playingVoiceBtn) {
     const icon = playingVoiceBtn.querySelector(".msg-audio-play");
@@ -13452,7 +14543,7 @@ function stopPlayingVoice() {
   }
   playingVoiceEl = null; playingVoiceBtn = null;
 }
-// v161: playback speed (1x / 1.5x / 2x) + draggable waveform seek bar.
+// v162: playback speed (1x / 1.5x / 2x) + draggable waveform seek bar.
 const VOICE_SPEEDS = [1, 1.5, 2];
 let voiceScrub = null;
 function voiceSpeedFor(speedBtn) {
@@ -13460,14 +14551,52 @@ function voiceSpeedFor(speedBtn) {
   return VOICE_SPEEDS.indexOf(v) >= 0 ? v : 1;
 }
 function voiceSpeedLabel(v) { return v === 1 ? "1x" : v + "x"; }
+function chatVoiceSpeedKey(code) { return "betachat-voice-speed-" + code; }
+function getChatVoiceSpeed(code) {
+  const v = parseFloat(safeStorageGet(chatVoiceSpeedKey(code)));
+  return VOICE_SPEEDS.indexOf(v) >= 0 ? v : 1;
+}
+function setChatVoiceSpeed(code, v) {
+  if (!code) return;
+  try { localStorage.setItem(chatVoiceSpeedKey(code), String(v)); } catch (_) {}
+}
+function syncVoiceSpeedButtons() {
+  const v = getChatVoiceSpeed(activeChatCode);
+  messagesEl.querySelectorAll(".msg-audio-speed").forEach((b) => {
+    b.setAttribute("data-audio-speed", String(v));
+    b.textContent = voiceSpeedLabel(v);
+    b.setAttribute("aria-label", "Playback speed " + voiceSpeedLabel(v));
+  });
+}
+function voicePosKey(btn) {
+  const row = btn && btn.closest ? btn.closest(".msg-row") : null;
+  const id = row && row.dataset.msgId;
+  return (activeChatCode && id) ? ("betachat-voice-pos-" + myKey() + "-" + activeChatCode + "-" + id) : "";
+}
+function saveVoicePosition(btn, audio) {
+  const k = voicePosKey(btn);
+  if (!k || !audio || !isFinite(audio.currentTime)) return;
+  try { if (audio.currentTime > 0.3) localStorage.setItem(k, String(audio.currentTime)); else localStorage.removeItem(k); } catch (_) {}
+}
+function restoreVoicePosition(btn, audio) {
+  const k = voicePosKey(btn);
+  if (!k) return;
+  let t = 0;
+  try { t = parseFloat(localStorage.getItem(k) || "0"); } catch (_) { t = 0; }
+  if (!(t > 0 && isFinite(t))) return;
+  const apply = () => {
+    try { if (audio.duration && isFinite(audio.duration)) audio.currentTime = Math.min(t, Math.max(0, audio.duration - 0.3)); } catch (_) {}
+  };
+  if (audio.duration && isFinite(audio.duration)) apply();
+  else audio.addEventListener("loadedmetadata", apply, { once: true });
+}
 function cycleVoiceSpeed(speedBtn) {
   const wrap = speedBtn.closest(".msg-audio-wrap");
   const audioBtn = wrap && wrap.querySelector(".msg-audio");
   const current = voiceSpeedFor(speedBtn);
   const next = VOICE_SPEEDS[(VOICE_SPEEDS.indexOf(current) + 1) % VOICE_SPEEDS.length];
-  speedBtn.setAttribute("data-audio-speed", String(next));
-  speedBtn.textContent = voiceSpeedLabel(next);
-  speedBtn.setAttribute("aria-label", "Playback speed " + voiceSpeedLabel(next));
+  setChatVoiceSpeed(activeChatCode, next);
+  syncVoiceSpeedButtons();
   if (audioBtn && playingVoiceBtn === audioBtn && playingVoiceEl) {
     try { playingVoiceEl.playbackRate = next; } catch (_) {}
   }
@@ -13514,12 +14643,22 @@ messagesEl.addEventListener("click", (e) => {
   stopPlayingVoice();
   const audio = new Audio(src);
   const wrap = btn.closest(".msg-audio-wrap");
-  audio.playbackRate = voiceSpeedFor(wrap ? wrap.querySelector(".msg-audio-speed") : null);
+  audio.playbackRate = getChatVoiceSpeed(activeChatCode);
+  syncVoiceSpeedButtons();
   const seekTrack = e.target.closest ? e.target.closest(".msg-audio-track") : null;
   if (seekTrack) applyVoiceSeek(audio, btn, voiceSeekRatio(e, seekTrack));
+  else restoreVoicePosition(btn, audio);
   const icon = btn.querySelector(".msg-audio-play");
-  audio.addEventListener("timeupdate", () => updateVoiceProgress(audio, btn));
-  audio.addEventListener("ended", stopPlayingVoice);
+  audio.addEventListener("timeupdate", () => {
+    updateVoiceProgress(audio, btn);
+    const now = Date.now();
+    if (!btn.__lastPosSave || now - btn.__lastPosSave > 800) { btn.__lastPosSave = now; saveVoicePosition(btn, audio); }
+  });
+  audio.addEventListener("ended", () => {
+    const k = voicePosKey(btn);
+    if (k) { try { localStorage.removeItem(k); } catch (_) {} }
+    stopPlayingVoice();
+  });
   audio.addEventListener("error", () => { stopPlayingVoice(); showToast("Couldn't play that voice message."); });
   playingVoiceEl = audio; playingVoiceBtn = btn;
   if (icon) icon.textContent = "❚❚";

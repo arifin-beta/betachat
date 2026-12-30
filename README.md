@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v161 · 30 December 2026 |
+| **Source snapshot** | v162 · 30 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=161.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=162.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -179,6 +179,23 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Chat management, accessibility & scroll fix (v162)
+
+- **Chat list bulk actions:** long-press (or right-click) a chat row to enter selection mode; toolbar with Pin, Archive, Mute, Delete for me (local-only) and Cancel.
+- **Text size & compact list:** sidebar Settings -> Text size (Small / Medium / Large) and Compact chat list (On / Off), saved per device.
+- **Voice upgrades:** recording pause/resume, swipe up on the recording strip to cancel, resume last playback position per voice message, per-chat playback speed memory (1x / 1.5x / 2x).
+- **Notification extras:** custom mention keywords (Mentions only alerts on @name or any keyword), per-chat silent hours (e.g. 22:00-07:00), and an in-app Reply banner that opens the chat with the composer ready.
+- **Lock timeout & Lock all:** auto-relock locked chats after 1 / 5 / 15 minutes in the background; one-tap "Lock all chats now" in sidebar Settings.
+- **Search navigation:** result count and Previous / Next buttons that scroll to and flash each match.
+- **Folders & pin order:** default Family / Study / Work folders (plus new custom folders), folder filter chips, assign a chat to a folder from chat settings, drag pinned chats to reorder.
+- **Reply/forward threading:** quoted preview shows the original message time and a "View in chat" hint.
+- **Media:** lightbox gallery browse with prev/next, swipe and keyboard arrows; Download all in the gallery; Load full history to fetch media from all older pages.
+- **Scheduling & notes:** schedule a message locally (HH:MM or YYYY-MM-DD HH:MM, sent while the app is open) and a local pinned note banner per chat.
+- **Group tools:** local group announcement banner, member activity summary (loaded messages), Approve all for join requests.
+- **Theme engine:** per-chat custom accent colour, auto dark mode by time (7 PM-7 AM), 18 wallpaper presets, and upload preview crop with zoom + top/center/bottom position.
+- **Long-chat scroll fix:** removed content-visibility placeholder heights on message rows, disabled browser scroll anchoring in the message list, restricted auto-load-older to real user scrolls, and re-pin the bottom after layout; fixes the chat jumping up on incoming messages in long chats (700+ messages) on mobile and laptop.
+- **Multi-device sync (prepared, rules pending):** client sync code for preferences under `userPrefs/<key>` and the rule added to `database.rules.json`; live syncing starts only after the rules are deployed in Firebase, until then settings stay local per device. Web 162.0.0 / cache `betachat-shell-v162`; Android 162.0.0 / versionCode 24.
 
 ## Run it locally
 
