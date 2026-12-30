@@ -81,7 +81,7 @@ function json(status, data, extra) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
-const ASSET_VERSION = "158.0.0";
+const ASSET_VERSION = "159.0.0";
 const VERSIONED_ASSET_RE = /^\/(?:css|js|icons)\/[A-Za-z0-9._\/-]+\.(?:css|js|png|svg|ico|webp|jpg|jpeg)$/i;
 const VERSIONED_ROOT_ASSET_RE = /^\/apple-touch-icon\.png$/i;
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable, s-maxage=31536000";

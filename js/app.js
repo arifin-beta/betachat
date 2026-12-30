@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "158.0.0";
-const BETACHAT_RELEASE = "v158";
+const BETACHAT_VERSION = "159.0.0";
+const BETACHAT_RELEASE = "v159";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3353,7 +3353,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v158 (" + (d.swNamespace || "betachat-shell-v158") + ")");
+    diagSet("owner-diag-version", "v159 (" + (d.swNamespace || "betachat-shell-v159") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -5575,7 +5575,7 @@ function setChatArchived(code, archived) {
   if (archived) next.add(code); else next.delete(code);
   try { localStorage.setItem(archivedStorageKey(), JSON.stringify(Array.from(next))); } catch (_) {}
 }
-// v158: pinned chats — per-account, per-device (localStorage only, like archive).
+// v159: pinned chats — per-account, per-device (localStorage only, like archive).
 // Pinned chats sort to the top of the main list; their own order stays lastActivity.
 function pinnedStorageKey() { return "betachat-pinned-" + myKey(); }
 function pinnedChatCodes() {
@@ -5591,7 +5591,7 @@ function setChatPinned(code, pinned) {
   if (pinned) next.add(code); else next.delete(code);
   try { localStorage.setItem(pinnedStorageKey(), JSON.stringify(Array.from(next))); } catch (_) {}
 }
-// v158: a short "Draft: …" preview for the chat list (draft text lives in localStorage).
+// v159: a short "Draft: …" preview for the chat list (draft text lives in localStorage).
 function draftPreviewFor(code) {
   try {
     const text = (safeStorageGet(draftStorageKey(code)) || "").replace(/\s+/g, " ").trim();
@@ -6393,10 +6393,10 @@ function renderChatList() {
     (a, b) => (b.lastActivity || 0) - (a.lastActivity || 0)
   );
   // v153: archived chats leave the main list and collect under an "Archived" heading.
-  // v158: locked chats (lock gate active) leave the main list too and collect under a
+  // v159: locked chats (lock gate active) leave the main list too and collect under a
   // "Private" heading — hidden from phone-pickers until the per-chat password unlocks
   // them for this session.
-  // v158: pinned chats (localStorage) sort to the top of the main list, keeping
+  // v159: pinned chats (localStorage) sort to the top of the main list, keeping
   // lastActivity order among themselves.
   const groups = sortedGroups.filter((g) => !isArchivedSafe(g.code) && !isPrivateSafe(g.code)).sort(
     (a, b) => (isPinnedSafe(b.code) ? 1 : 0) - (isPinnedSafe(a.code) ? 1 : 0)
@@ -6429,7 +6429,7 @@ function renderChatList() {
   // badge drop to zero whenever a chat search hid every row.
   let unreadCount = 0;
   Object.values(currentGroupsCache).forEach((g) => {
-    // v158: locked chats must not leak an unread signal to a phone-picker, so they
+    // v159: locked chats must not leak an unread signal to a phone-picker, so they
     // never count toward the app badge or the Unread filter.
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
     const lastRead = myReadsCache[g.code] || 0;
@@ -6460,7 +6460,7 @@ function renderChatList() {
       const pinnedNow = isPinnedSafe(g.code);
       const memberCount = g.members ? Object.keys(g.members).length : 0;
       const lastRead = myReadsCache[g.code] || 0;
-      // v158: a locked chat inside the Private folder must not leak activity — no
+      // v159: a locked chat inside the Private folder must not leak activity — no
       // unread dot, no timestamp, no pending-request badge for a phone-picker.
       const unread = !privateNow && (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
       const pendingRequests = privateNow ? 0 : (joinRequestCounts[g.code] || 0);
@@ -6659,7 +6659,7 @@ function renderChatList() {
     cursor.remove();
     cursor = next;
   }
-  // v158: pending requests inside locked chats must not leak either — they never
+  // v159: pending requests inside locked chats must not leak either — they never
   // count toward the app badge while the chat is lock-gated.
   const totalPendingRequests = Object.entries(joinRequestCounts).reduce((sum, [code, n]) => {
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) return sum;
@@ -8785,7 +8785,7 @@ function saveDraft() {
     showDraftSaveStatus("Draft could not be saved on this device.", 600);
   }
 }
-// v158: refresh the chat-list "Draft: …" preview shortly after the draft changes,
+// v159: refresh the chat-list "Draft: …" preview shortly after the draft changes,
 // without repainting the list on every keystroke.
 let draftListRefreshTimer = null;
 function scheduleDraftListRefresh() {
@@ -8946,7 +8946,7 @@ function openChat(code) {
   searchBar.classList.add("hidden");
   emptyState.classList.add("hidden");
   chatView.classList.remove("hidden");
-  // v158: clear the previous chat's paging / divider state before the first render
+  // v159: clear the previous chat's paging / divider state before the first render
   // of the new chat so an early scroll event cannot auto-load into the wrong chat.
   messagesMayHaveOlder = false;
   loadingOlder = false;
@@ -8995,7 +8995,7 @@ function enterOpenChatSession(code) {
     if (!openGroup?.members || !(meNow in openGroup.members)) ensureBotDm();
   }
   listenToMessages(code);
-  // v158: capture the last-read stamp BEFORE markRead() advances it, so the first
+  // v159: capture the last-read stamp BEFORE markRead() advances it, so the first
   // render can place a "New messages" divider above everything newer.
   newMessagesAnchorChat = code;
   newMessagesAnchorTs = Number(myReadsCache[code] || 0);
@@ -9357,7 +9357,7 @@ chatSettingsBackdrop.addEventListener("click", (e) => {
   btn.addEventListener("click", () => chatSettingsBackdrop.classList.add("hidden"));
 });
 // v153: archive / lock rows and the lock screen + password modal.
-// v158: pin / unpin row (localStorage only, per account + device).
+// v159: pin / unpin row (localStorage only, per account + device).
 if (pinChatBtn) pinChatBtn.addEventListener("click", () => {
   const code = activeChatCode;
   if (!code) return;
@@ -9538,7 +9538,7 @@ async function submitChatLockPassword() {
     unlockedChats.add(code);
     hideChatLockScreen();
     enterOpenChatSession(code);
-    // v158: the chat just left the Private folder, so repaint the list.
+    // v159: the chat just left the Private folder, so repaint the list.
     if (typeof renderChatList === "function") renderChatList();
     if (chatSettingsBackdrop && !chatSettingsBackdrop.classList.contains("hidden")) refreshChatSettingsPanel();
   } finally {
@@ -10324,7 +10324,7 @@ function listenToMessages(code) {
   messagesListener = () => ref.off("value", cb);
 }
 let loadingOlder = false;   // guard against double-clicking "Load earlier messages"
-let olderScrollRestorePending = false; // v158: true while an older page is being prepended + scroll restored
+let olderScrollRestorePending = false; // v159: true while an older page is being prepended + scroll restored
 function loadOlderMessages() {
   if (!activeChatCode || loadingOlder) return;
   loadingOlder = true;
@@ -10368,7 +10368,7 @@ function loadOlderMessages() {
     if (msgs.some((m) => m.deleted)) refreshChatListPreview(code);
     // keep the reader at the same message instead of jumping to the bottom
     messagesEl.scrollTop = messagesEl.scrollHeight - keepScroll;
-    // v158: this callback's `keepScroll` is a one-shot snapshot from the moment the
+    // v159: this callback's `keepScroll` is a one-shot snapshot from the moment the
     // button was tapped. Leaving it subscribed as the live listener made every
     // LATER message re-run the restore line above (with that stale offset) and
     // re-set suppressBottomScroll — the "chat suddenly jumps up when the other
@@ -10456,7 +10456,7 @@ let suppressBottomScroll = false;
 // True while the user is reading the newest messages. Sampled on every scroll
 // so that it reflects the state *before* a resize.
 let readingLatest = true;
-// v158: "New messages" divider anchor (last-read ts captured when the chat opened)
+// v159: "New messages" divider anchor (last-read ts captured when the chat opened)
 // and the count of messages that arrived while the reader was scrolled up.
 let newMessagesAnchorTs = 0;
 let newMessagesAnchorChat = "";
@@ -10480,7 +10480,7 @@ function bumpJumpLatestUnseen(arrivingMessageIds, wasNearBottom, msgs) {
   jumpLatestUnseen += added;
   renderJumpLatestCount();
 }
-// v158: scrolling to the very top of a long chat pulls in the next older page
+// v159: scrolling to the very top of a long chat pulls in the next older page
 // automatically (the "Load earlier messages" button still works too).
 function maybeAutoLoadOlderMessages() {
   if (!activeChatCode || searchActive() || loadingOlder || olderScrollRestorePending || !messagesMayHaveOlder) return;
@@ -10761,7 +10761,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   let lastDateStr = null;
   let prevMsg = null;
   const GROUP_WINDOW_MS = 5 * 60 * 1000;
-  // v158: "New messages" divider — placed above the first message newer than the
+  // v159: "New messages" divider — placed above the first message newer than the
   // last-read stamp captured when this chat was opened (never during search).
   const newAnchorTs = (typeof newMessagesAnchorTs === "number" && newMessagesAnchorChat === activeChatCode) ? newMessagesAnchorTs : 0;
   let newDividerBeforeIndex = -1;
@@ -11282,7 +11282,7 @@ function openReactionPicker(anchorBtn, msgId) {
   // the top edge, invisible and un-tappable.
   let top, left;
   if (!rect.width && !rect.height) {
-    // v158 fallback: never strand the picker in the top-left corner if the anchor
+    // v159 fallback: never strand the picker in the top-left corner if the anchor
     // has no layout box — place it centred above the bottom of the screen instead.
     top = Math.max(margin, window.innerHeight - picker.offsetHeight - 96);
     left = Math.max(margin, (window.innerWidth - picker.offsetWidth) / 2);
@@ -11304,6 +11304,7 @@ function openReactionPicker(anchorBtn, msgId) {
 }
 document.addEventListener("click", (e) => {
   if (reactionPickerEl && !e.target.closest(".reaction-picker") && !e.target.closest(".msg-react-btn")) {
+    if (typeof longPressSuppressClickUntil === "number" && Date.now() < longPressSuppressClickUntil) return;
     closeReactionPicker();
   }
 });
@@ -11606,6 +11607,13 @@ function startEditMessage(msgId) {
 }
 
 messagesEl.addEventListener("click", (e) => {
+  // v159: the browser fires a click after a long-press lifts; ignore it unless the
+  // tap landed on the menu that the long-press just opened.
+  if (typeof longPressSuppressClickUntil === "number" && Date.now() < longPressSuppressClickUntil &&
+      !e.target.closest(".msg-actions") && !e.target.closest(".reaction-picker")) {
+    e.preventDefault();
+    return;
+  }
   const imgEl = e.target.closest(".msg-image");
   if (imgEl) {
     // v148 (BUG-020): open on the already-cached chat preview, then swap in the
@@ -11622,7 +11630,7 @@ messagesEl.addEventListener("click", (e) => {
   const row = e.target.closest(".msg-row");
   if (!row) return;
   const msgId = row.dataset.msgId;
-  // v158: keep the action row visible while the reaction picker measures its anchor
+  // v159: keep the action row visible while the reaction picker measures its anchor
   // button. Closing it first hid the button (rect 0x0) and pinned the picker to the
   // top-left corner of the screen instead of next to the message.
   if (e.target.closest(".msg-actions") && !e.target.closest(".msg-actions-toggle") && !e.target.closest(".msg-react-btn")) closeMessageActions(row, false);
@@ -11709,6 +11717,7 @@ messagesEl.addEventListener("click", (e) => {
 // Outside click and Escape close the single open action disclosure.
 document.addEventListener("click", (e) => {
   if (e.target.closest(".msg-actions") || e.target.closest(".msg-actions-toggle")) return;
+  if (Date.now() < longPressSuppressClickUntil) return; // v159: synthetic click after a long-press must not close the menu it just opened
   closeAllMessageActions(null);
 });
 document.addEventListener("keydown", (e) => {
@@ -11716,7 +11725,77 @@ document.addEventListener("keydown", (e) => {
   const actions = document.querySelector(".msg-actions.force-show");
   if (!actions) return;
   e.preventDefault();
+  closeReactionPicker();
   closeMessageActions(actions.closest(".msg-row"), true);
+});
+
+// ---------- v159: WhatsApp-style tap-and-hold message menu ----------
+// Pressing and holding a message bubble for ~0.45s opens BOTH the emoji reaction
+// bar and the message action row (react / reply / forward / pin / info / edit /
+// delete) at once, next to that message. Moving the finger (scroll/swipe) or
+// lifting it early cancels the press, so normal tap, double-tap heart and
+// swipe-to-reply keep working exactly as before. Desktop right-click opens the
+// same menu.
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_TOLERANCE = 10;
+let messageLongPress = null;
+let longPressSuppressClickUntil = 0;
+function cancelMessageLongPress() {
+  if (messageLongPress) {
+    clearTimeout(messageLongPress.timer);
+    messageLongPress = null;
+  }
+}
+function openMessageLongPressMenu(row) {
+  if (!row || !activeChatCode) return;
+  const msgId = row.dataset.msgId;
+  const toggle = row.querySelector(".msg-actions-toggle");
+  if (!msgId || !toggle) return; // deleted messages have no actions to open
+  cancelMessageLongPress();
+  if (typeof clearReplySwipe === "function") clearReplySwipe();
+  closeReactionPicker();
+  setMessageActionsOpen(row, true);
+  const reactBtn = row.querySelector(".msg-react-btn");
+  if (reactBtn) openReactionPicker(reactBtn, msgId);
+  // Keep the action row visible alongside the emoji bar (unlike the React-button
+  // flow, which closes the row after measuring). Outside tap / Escape closes both.
+  longPressSuppressClickUntil = Date.now() + 300;
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch (_) {}
+}
+messagesEl.addEventListener("pointerdown", (e) => {
+  if (e.isPrimary === false) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  const bubble = e.target.closest ? e.target.closest(".msg-bubble") : null;
+  if (!bubble || bubble.classList.contains("deleted")) return;
+  if (e.target.closest('button,a,input,textarea,select,[contenteditable="true"],.poll-option')) return;
+  const row = bubble.closest(".msg-row");
+  if (!row || !row.querySelector(".msg-actions-toggle")) return;
+  cancelMessageLongPress();
+  const press = { pointerId: e.pointerId, row, x: e.clientX, y: e.clientY, timer: null };
+  press.timer = setTimeout(() => {
+    if (messageLongPress !== press) return;
+    messageLongPress = null;
+    openMessageLongPressMenu(press.row);
+  }, LONG_PRESS_MS);
+  messageLongPress = press;
+});
+messagesEl.addEventListener("pointermove", (e) => {
+  if (!messageLongPress || e.pointerId !== messageLongPress.pointerId) return;
+  if (Math.abs(e.clientX - messageLongPress.x) > LONG_PRESS_MOVE_TOLERANCE ||
+      Math.abs(e.clientY - messageLongPress.y) > LONG_PRESS_MOVE_TOLERANCE) {
+    cancelMessageLongPress();
+  }
+});
+messagesEl.addEventListener("pointerup", (e) => {
+  if (messageLongPress && e.pointerId === messageLongPress.pointerId) cancelMessageLongPress();
+});
+messagesEl.addEventListener("pointercancel", cancelMessageLongPress);
+messagesEl.addEventListener("lostpointercapture", cancelMessageLongPress);
+messagesEl.addEventListener("contextmenu", (e) => {
+  const row = e.target.closest ? e.target.closest(".msg-row") : null;
+  if (!row || !row.querySelector(".msg-actions-toggle")) return;
+  e.preventDefault();
+  openMessageLongPressMenu(row);
 });
 
 // A right swipe on message content is a shortcut for the existing reply flow.
@@ -12199,7 +12278,7 @@ function sendMessage() {
   const draftSnapshot = captureDraftSnapshot(activeChatCode);
   if (navigator.onLine) {
     draftInput.value = "";
-    // v158: sending your own message dismisses the "New messages" divider.
+    // v159: sending your own message dismisses the "New messages" divider.
     newMessagesAnchorTs = 0;
     newMessagesAnchorChat = "";
     // A pending autosave notice belongs to the text just sent, not the now-empty composer.

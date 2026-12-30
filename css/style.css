@@ -2520,3 +2520,11 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .jump-latest-btn .jump-latest-count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--t-accent, var(--green)); color: #fff; font-size: 10px; line-height: 1; }
 /* Long chats: let the browser skip layout/paint for message rows that are far off-screen. */
 .msg-row { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+
+/* v159: WhatsApp-style tap-and-hold menu. On touch screens suppress the native
+   long-press callout/text-selection so holding a message opens the app menu. */
+@media (pointer: coarse) {
+  .msg-bubble { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+}
+.msg-actions.force-show ~ .msg-actions-toggle,
+.msg-row:has(.msg-actions.force-show) .msg-actions-toggle { opacity: 1; color: var(--t-accent, #2fa98c); }

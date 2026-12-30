@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v158 · 30 December 2026 |
+| **Source snapshot** | v159 · 30 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -82,7 +82,7 @@ functions host.
 ## Static asset caching
 
 The web app is already served through Cloudflare Pages' global edge network. Most plain assets
-(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=158.0.0`.
+(`css/*`, runtime `js/*`, `icons/*`) use release-versioned URLs such as `css/theme.css?v=159.0.0`.
 `_worker.js` sends those exact versioned URLs with a one-year immutable cache policy, while
 HTML, `sw.js`, `robots.txt`, unversioned files and API responses keep revalidation or
 `no-store`. Bump the web version, `_worker.js` `ASSET_VERSION` and `sw.js` `CACHE_NAME`
@@ -156,6 +156,10 @@ together so a new release never reuses an old immutable URL.
 ### Reaction picker position fix (v158)
 
 - **Fix:** the reaction emoji bar no longer opens in the top-left corner of the screen. The message click handler was hiding the action row before the picker measured the React button (rect 0x0), so the picker clamped to the screen margin. The row now stays visible until the picker has its position, and a zero-size anchor falls back to a centred position above the bottom of the screen. Web 158.0.0 / cache `betachat-shell-v158`; Android 158.0.0 / versionCode 20.
+
+### WhatsApp-style tap-and-hold message menu (v159)
+
+- **Tap and hold:** press and hold a message bubble for ~0.45s → the emoji reaction bar AND the message action row (React / Reply / Forward / Pin / Info / Edit / Delete) open together next to that message. Moving the finger (scroll/swipe) or lifting early cancels the hold; short tap, double-tap ❤️ and swipe-to-reply keep working. On desktop, right-click opens the same menu. Tapping outside or Escape closes it. Web 159.0.0 / cache `betachat-shell-v159`; Android 159.0.0 / versionCode 21.
 
 ## Run it locally
 
