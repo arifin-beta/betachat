@@ -22,14 +22,14 @@ const themeCss = read("css/theme.css");
 const worker = read("_worker.js");
 const pkg = JSON.parse(read("package.json"));
 
-const APK_URL = "https://github.com/smarttv4996-dot/betachat/releases/latest/download/app-release.apk";
-const API_URL = "https://api.github.com/repos/smarttv4996-dot/betachat/releases/latest";
+const APK_URL = "https://github.com/arifin-beta/betachat/releases/latest/download/app-release.apk";
+const API_URL = "https://api.github.com/repos/arifin-beta/betachat/releases/latest";
 
 // ---------- 1. static wiring ----------
-assert.equal(pkg.version, "154.0.0", "package version is v154");
-assert.match(app, /const BETACHAT_VERSION = "154\.0\.0";\nconst BETACHAT_RELEASE = "v154";/, "app carries v154 version + release");
-assert.match(read("sw.js"), /const CACHE_NAME = "betachat-shell-v154";/, "service worker cache is v154");
-assert.match(worker, /const ASSET_VERSION = "154\.0\.0";/, "worker asset version is 154.0.0");
+assert.equal(pkg.version, "155.0.0", "package version is v155");
+assert.match(app, /const BETACHAT_VERSION = "155\.0\.0";\nconst BETACHAT_RELEASE = "v155";/, "app carries v155 version + release");
+assert.match(read("sw.js"), /const CACHE_NAME = "betachat-shell-v155";/, "service worker cache is v155");
+assert.match(worker, /const ASSET_VERSION = "155\.0\.0";/, "worker asset version is 155.0.0");
 
 const authStart = html.indexOf('<div id="screen-login"');
 const authEnd = html.indexOf('<div id="screen-app"');
@@ -72,13 +72,13 @@ assert.equal(/api\.github\.com/.test(worker), false, "the website CSP never need
 const nativeDir = path.join(root, "..", "betachat-app-native");
 if (fs.existsSync(path.join(nativeDir, "android", "app", "build.gradle"))) {
   const gradle = fs.readFileSync(path.join(nativeDir, "android", "app", "build.gradle"), "utf8");
-  assert.match(gradle, /versionCode 16\b/, "Android versionCode bumped to 16");
-  assert.match(gradle, /versionName "154\.0\.0"/, "Android versionName bumped to 154.0.0");
+  assert.match(gradle, /versionCode 17\b/, "Android versionCode bumped to 17");
+  assert.match(gradle, /versionName "155\.0\.0"/, "Android versionName bumped to 155.0.0");
   const nativePkg = JSON.parse(fs.readFileSync(path.join(nativeDir, "package.json"), "utf8"));
-  assert.equal(nativePkg.version, "154.0.0", "native app package version is 154.0.0");
+  assert.equal(nativePkg.version, "155.0.0", "native app package version is 155.0.0");
   const release = fs.readFileSync(path.join(nativeDir, "release.mjs"), "utf8");
-  assert.match(release, /const expectedVersionCode = "16";/, "release gate expects versionCode 16");
-  assert.match(release, /const expectedBadgingCode = "16";/, "APK badging gate expects versionCode 16");
+  assert.match(release, /const expectedVersionCode = "17";/, "release gate expects versionCode 17");
+  assert.match(release, /const expectedBadgingCode = "17";/, "APK badging gate expects versionCode 17");
   assert.match(release, /"touch-targets", "update-v149"/, "update-v149 is registered in the release gate");
 }
 
@@ -109,14 +109,14 @@ function makeFakeEl(tag) {
 
 function releasePayload(tag, options) {
   const opts = options || {};
-  const assets = opts.noApk ? [{ name: "betachat-web.zip", browser_download_url: "https://github.com/smarttv4996-dot/betachat/releases/download/" + tag + "/betachat-web.zip" }] : [{
+  const assets = opts.noApk ? [{ name: "betachat-web.zip", browser_download_url: "https://github.com/arifin-beta/betachat/releases/download/" + tag + "/betachat-web.zip" }] : [{
     name: "app-release.apk",
-    browser_download_url: "https://github.com/smarttv4996-dot/betachat/releases/download/" + tag + "/app-release.apk",
+    browser_download_url: "https://github.com/arifin-beta/betachat/releases/download/" + tag + "/app-release.apk",
   }];
   if (opts.badAssetUrl) assets[0].browser_download_url = "javascript:alert(1)";
   return {
     tag_name: tag,
-    html_url: "https://github.com/smarttv4996-dot/betachat/releases/tag/" + tag,
+    html_url: "https://github.com/arifin-beta/betachat/releases/tag/" + tag,
     published_at: "2026-12-29T10:00:00Z",
     assets: assets,
   };
@@ -194,9 +194,9 @@ const jsonResponse = (payload) => Promise.resolve({ ok: true, status: 200, json:
 
     const parsed = parseLatestRelease(releasePayload("v150"));
     assert.equal(parsed.version, "150.0.0");
-    assert.equal(parsed.apkUrl, "https://github.com/smarttv4996-dot/betachat/releases/download/v150/app-release.apk", "asset download URL is used");
+    assert.equal(parsed.apkUrl, "https://github.com/arifin-beta/betachat/releases/download/v150/app-release.apk", "asset download URL is used");
     assert.equal(parsed.tag, "v150");
-    assert.equal(parsed.htmlUrl, "https://github.com/smarttv4996-dot/betachat/releases/tag/v150");
+    assert.equal(parsed.htmlUrl, "https://github.com/arifin-beta/betachat/releases/tag/v150");
     assert.equal(parseLatestRelease(releasePayload("v150", { noApk: true })).apkUrl, "", "a release without app-release.apk has no download link");
     assert.equal(parseLatestRelease(releasePayload("v150", { badAssetUrl: true })).apkUrl, "", "non-https asset URLs are rejected");
     assert.equal(parseLatestRelease({ tag_name: "not-a-version", assets: [] }), null, "unreadable tag is rejected");
@@ -237,7 +237,7 @@ const jsonResponse = (payload) => Promise.resolve({ ok: true, status: 200, json:
     const cta = row.children.find((c) => c.className === "install-banner-cta");
     assert.equal(cta.textContent, "Update");
     cta.fire("click");
-    assert.equal(h.window.location.href, "https://github.com/smarttv4996-dot/betachat/releases/download/v150/app-release.apk", "Update opens the APK asset in the browser");
+    assert.equal(h.window.location.href, "https://github.com/arifin-beta/betachat/releases/download/v150/app-release.apk", "Update opens the APK asset in the browser");
     const dismiss = row.children.find((c) => c.className === "install-banner-dismiss");
     assert.equal(dismiss.getAttribute("aria-label"), "Dismiss update notice");
     dismiss.fire("click");
@@ -246,7 +246,7 @@ const jsonResponse = (payload) => Promise.resolve({ ok: true, status: 200, json:
     assert.equal(h.elements["check-update-status"].textContent, "v150.0.0 available", "the About row still offers the update after dismissing the banner");
 
     assert.equal(h.elements["check-update-btn"].fire("click"), undefined);
-    assert.equal(h.window.location.href, "https://github.com/smarttv4996-dot/betachat/releases/download/v150/app-release.apk", "tapping the ready row opens the download too");
+    assert.equal(h.window.location.href, "https://github.com/arifin-beta/betachat/releases/download/v150/app-release.apk", "tapping the ready row opens the download too");
     const cached = JSON.parse(h.storage.get("betachat-update-cache"));
     assert.equal(cached.ok, true);
     assert.equal(cached.latest.version, "150.0.0");
@@ -312,9 +312,9 @@ const jsonResponse = (payload) => Promise.resolve({ ok: true, status: 200, json:
 
   // --- fresh cache skips network, force bypasses it ---
   {
-    const cachedRelease = { tag: "v150", version: "150.0.0", apkUrl: "https://github.com/smarttv4996-dot/betachat/releases/download/v150/app-release.apk", htmlUrl: "", publishedAt: "" };
+    const cachedRelease = { tag: "v150", version: "150.0.0", apkUrl: "https://github.com/arifin-beta/betachat/releases/download/v150/app-release.apk", htmlUrl: "", publishedAt: "" };
     const storage = { "betachat-update-cache": JSON.stringify({ ok: true, latest: cachedRelease, fetchedAt: Date.now() }) };
-    const h = createHarness({ native: true, installed: "149.0.0", storage, fetch: () => jsonResponse(releasePayload("v154")) });
+    const h = createHarness({ native: true, installed: "149.0.0", storage, fetch: () => jsonResponse(releasePayload("v155")) });
     await flush();
     assert.equal(h.state().status, "available", "cached release is applied immediately");
     h.timers.find((t) => t.ms === 1200 && !t.cleared).fn();
@@ -322,7 +322,7 @@ const jsonResponse = (payload) => Promise.resolve({ ok: true, status: 200, json:
     assert.equal(h.fetchCalls.length, 0, "fresh cache skips the network");
     await h.api.checkForAppUpdate({ force: true });
     assert.equal(h.fetchCalls.length, 1, "force refresh bypasses the cache");
-    assert.equal(h.state().latest.version, "154.0.0", "forced refresh picks up the newer release");
+    assert.equal(h.state().latest.version, "155.0.0", "forced refresh picks up the newer release");
   }
 
   // --- dismiss state is scoped to the release version ---
@@ -331,7 +331,7 @@ const jsonResponse = (payload) => Promise.resolve({ ok: true, status: 200, json:
     await flush();
     h.timers.find((t) => t.ms === 1200 && !t.cleared).fn();
     await flush();
-    h.api.applyUpdateRelease(h.api.parseLatestRelease(releasePayload("v154")), "149.0.0");
+    h.api.applyUpdateRelease(h.api.parseLatestRelease(releasePayload("v155")), "149.0.0");
     assert.equal(h.elements["update-banner"].classList.contains("hidden"), false, "a newer release re-shows the banner");
   }
 

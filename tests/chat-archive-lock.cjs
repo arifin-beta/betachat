@@ -138,7 +138,7 @@ function makeContext(options) {
   assert.match(source, /privateGroups\.length\) \{[^}]*privateHeadingNode\(privateGroups\.length\)/, "Private heading is rendered after archived");
   assert.match(source, /function privateHeadingNode\(count\) \{[\s\S]*?chat-private-heading[\s\S]*?renderChatList\.__privateExpanded/, "Private heading node exists with its own expanded state");
   assert.match(source, /Object\.entries\(joinRequestCounts\)\.reduce[\s\S]*?isChatLockGateActive\(code\)/, "app badge skips pending requests of locked chats");
-  // v154: locked chats never leak an unread signal to the badge.
+  // v155: locked chats never leak an unread signal to the badge.
   assert.match(source, /unreadCount = 0;[\s\S]*?isChatLockGateActive\(g\.code\)\) return;/, "unread count skips lock-gated chats");
 
   // --- Markup + styles exist ---

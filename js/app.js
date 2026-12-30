@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "154.0.0";
-const BETACHAT_RELEASE = "v154";
+const BETACHAT_VERSION = "155.0.0";
+const BETACHAT_RELEASE = "v155";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3350,7 +3350,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v154 (" + (d.swNamespace || "betachat-shell-v154") + ")");
+    diagSet("owner-diag-version", "v155 (" + (d.swNamespace || "betachat-shell-v155") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -3641,7 +3641,7 @@ if (isNativeApp()) {
 // in the phone's browser (Capacitor's BridgeWebViewClient sends non-app URLs to
 // Android's ACTION_VIEW, so the app stays on its current page). The website never
 // calls the GitHub API, so the web CSP does not need to allow api.github.com.
-const UPDATE_RELEASE_API = "https://api.github.com/repos/smarttv4996-dot/betachat/releases/latest";
+const UPDATE_RELEASE_API = "https://api.github.com/repos/arifin-beta/betachat/releases/latest";
 const UPDATE_CACHE_KEY = "betachat-update-cache";
 const UPDATE_DISMISS_KEY = "betachat-update-dismissed";
 const UPDATE_APK_ASSET_NAME = "app-release.apk";
@@ -6365,7 +6365,7 @@ function renderChatList() {
     (a, b) => (b.lastActivity || 0) - (a.lastActivity || 0)
   );
   // v153: archived chats leave the main list and collect under an "Archived" heading.
-  // v154: locked chats (lock gate active) leave the main list too and collect under a
+  // v155: locked chats (lock gate active) leave the main list too and collect under a
   // "Private" heading — hidden from phone-pickers until the per-chat password unlocks
   // them for this session.
   const groups = sortedGroups.filter((g) => !isArchivedSafe(g.code) && !isPrivateSafe(g.code));
@@ -6397,7 +6397,7 @@ function renderChatList() {
   // badge drop to zero whenever a chat search hid every row.
   let unreadCount = 0;
   Object.values(currentGroupsCache).forEach((g) => {
-    // v154: locked chats must not leak an unread signal to a phone-picker, so they
+    // v155: locked chats must not leak an unread signal to a phone-picker, so they
     // never count toward the app badge or the Unread filter.
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
     const lastRead = myReadsCache[g.code] || 0;
@@ -6427,7 +6427,7 @@ function renderChatList() {
       const privateNow = isPrivateSafe(g.code);
       const memberCount = g.members ? Object.keys(g.members).length : 0;
       const lastRead = myReadsCache[g.code] || 0;
-      // v154: a locked chat inside the Private folder must not leak activity — no
+      // v155: a locked chat inside the Private folder must not leak activity — no
       // unread dot, no timestamp, no pending-request badge for a phone-picker.
       const unread = !privateNow && (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
       const pendingRequests = privateNow ? 0 : (joinRequestCounts[g.code] || 0);
@@ -6623,7 +6623,7 @@ function renderChatList() {
     cursor.remove();
     cursor = next;
   }
-  // v154: pending requests inside locked chats must not leak either — they never
+  // v155: pending requests inside locked chats must not leak either — they never
   // count toward the app badge while the chat is lock-gated.
   const totalPendingRequests = Object.entries(joinRequestCounts).reduce((sum, [code, n]) => {
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(code)) return sum;
@@ -9466,7 +9466,7 @@ async function submitChatLockPassword() {
     unlockedChats.add(code);
     hideChatLockScreen();
     enterOpenChatSession(code);
-    // v154: the chat just left the Private folder, so repaint the list.
+    // v155: the chat just left the Private folder, so repaint the list.
     if (typeof renderChatList === "function") renderChatList();
     if (chatSettingsBackdrop && !chatSettingsBackdrop.classList.contains("hidden")) refreshChatSettingsPanel();
   } finally {

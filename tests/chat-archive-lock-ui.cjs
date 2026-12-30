@@ -268,7 +268,7 @@ const page_html = `<!doctype html><html data-theme="dark"><head><meta charset="u
     assert.match(lockedRow.cls, /chat-row-locked/, "locked row is marked");
     assert.match(await page.locator('#chat-list .chat-row[data-code="c1"]').getAttribute("aria-label"), /\(locked\)/, "locked row announces its state");
 
-    // ---------- 4b. v154: locked chats leave the main list for the Private folder ----------
+    // ---------- 4b. v155: locked chats leave the main list for the Private folder ----------
     await state(() => {
       unlockedChats.clear(); window.listenCalls = 0; window.markReadCalls = 0; window.restoreDraftCalls = 0; window.badgeValue = null;
       document.getElementById("modal-chat-settings-backdrop").classList.add("hidden");
