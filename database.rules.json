@@ -691,12 +691,12 @@
       ".write": false
     },
     "userPrefs": {
-      ".read": "false",
-      ".write": "false",
+      ".read": false,
+      ".write": false,
       "$key": {
         ".read": "auth != null && (root.child('uids').child(auth.uid).val() === $key || auth.token.owner === true || root.child('ownerUids').child(auth.uid).val() === true)",
         ".write": "auth != null && root.child('uids').child(auth.uid).val() === $key",
-        ".validate": "newData.isString() && newData.val().length <= 50000"
+        ".validate": "newData.isString() && newData.val().length <= 200000"
       }
     }
   }

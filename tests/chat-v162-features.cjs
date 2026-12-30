@@ -24,12 +24,12 @@ function between(source, startText, endText, label) {
 }
 
 const helperSource = between(app, "function pinnedStorageKey()", "function chatLockStorageKey(code)", "v162 list helpers");
-const displaySource = between(app, "const TEXT_SIZE_VALUES =", "// ---------- v162: search result navigation", "display prefs");
-const searchNavSource = between(app, "let searchResultIndex = 0;", "// ---------- v162: chat lock auto-timeout", "search nav");
-const lockSource = between(app, "const LOCK_TIMEOUT_VALUES =", "// ---------- v162: mention keywords", "lock timeout");
-const mentionSource = between(app, "function mentionKeywordsStorageKey()", "// ---------- v162: local pinned note", "mention/silent/banner");
+const displaySource = between(app, "const TEXT_SIZE_VALUES =", "search result navigation (prev / next + count)", "display prefs");
+const searchNavSource = between(app, "let searchResultIndex = 0;", "chat lock auto-timeout + lock all", "search nav");
+const lockSource = between(app, "const LOCK_TIMEOUT_VALUES =", "mention keywords, per-chat silent hours, notification Reply banner", "lock timeout");
+const mentionSource = between(app, "function mentionKeywordsStorageKey()", "local pinned note, group announcement, member activity", "mention/silent/banner");
 const mentionMeSource = between(app, "function messageMentionsMe(g) {", "function refreshMuteChatUi()", "messageMentionsMe");
-const noteSource = between(app, "function refreshChatBanners()", "// ---------- v162: local scheduled messages", "notes/member activity");
+const noteSource = between(app, "function refreshChatBanners()", "local scheduled messages + pinned note banner on open", "notes/member activity");
 const scheduleSource = between(app, "function scheduledMessagesStorageKey()", "// ---------- polls (groups only) ----------", "scheduling");
 const lightboxSource = between(app, "function openLightbox(src, fullSrc, originalSrc) {", "// ---------- add member / leave ----------", "lightbox");
 

@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v162 · 30 December 2026 |
+| **Source snapshot** | v163 · 30 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,12 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Multi-device preference sync (v163)
+
+- **Synced preferences:** pins + manual pin order, archived chats, hidden chats (delete for me), per-chat themes/custom accents/notification mode/sound/vibration/silent hours, wallpaper presets, folders + chat folder assignment, mention keywords, voice speed per chat, text size, compact list, theme and auto-dark. Stored as a JSON string under `userPrefs/<myKey>` in Firebase Realtime Database and applied live on every signed-in device.
+- **Rule deployed:** `database.rules.json` `userPrefs/$key` (read: own uid or owner/admin; write: own uid only; validate string ≤ 200,000 chars) — published to the live `betachat-v2` Realtime Database.
+- **Safety details:** custom uploaded wallpapers (large base64 images) stay device-local; the synced JSON is kept under 45,000 chars by trimming the largest values; the first remote value merges settings this device already had, later remote values are authoritative (unpin/reset/delete propagate); applying remote prefs does not echo a write back. Web 163.0.0 / cache `betachat-shell-v163`; Android 163.0.0 / versionCode 25.
 
 ### Chat management, accessibility & scroll fix (v162)
 
