@@ -270,11 +270,11 @@ html[data-theme]:not([data-skin="love"]) .chat-search-wrap input:focus-visible,
 html[data-theme]:not([data-skin="love"]) .composer .input:focus-visible { outline: 3px solid var(--t-text); outline-offset: 2px; box-shadow: none; }
 html[data-theme] .chat-search-clear { background: var(--t-surface-3); color: var(--t-text-2); }
 /* filter chips */
-html[data-theme] .chat-filters { display: flex; gap: 6px; padding: 4px 12px 10px; overflow-x: auto; scrollbar-width: none; }
+html[data-theme] .chat-filters { display: flex; gap: 4px; padding: 4px 10px 10px; overflow-x: auto; scrollbar-width: none; }
 html[data-theme] .chat-filters::-webkit-scrollbar { display: none; }
 html[data-theme] .chip {
   flex: 1 0 auto; text-align: center; white-space: nowrap; border: 1px solid var(--t-border); background: var(--t-surface-2); color: var(--t-text-2);
-  border-radius: 999px; padding: 7px 9px; font: 600 12.5px/1 'Onest', sans-serif; cursor: pointer;
+  border-radius: 999px; padding: 7px 6px; font: 600 12.5px/1 'Onest', sans-serif; cursor: pointer;
   transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease;
 }
 html[data-theme] .chip:hover { color: var(--t-text); border-color: var(--t-text-3); }
@@ -2485,6 +2485,8 @@ html[data-theme]:not([data-skin="love"]) .composer-attachment-menu.is-open .comp
 }
 @media (min-width: 721px) and (max-width: 1024px) {
   html[data-theme] .sidebar { width: 318px; min-width: 300px; }
+  html[data-theme] .chat-filters { gap: 3px; padding-left: 8px; padding-right: 8px; }
+  html[data-theme] .chat-filters .chip { padding-left: 4px; padding-right: 4px; font-size: 11.5px; }
   html[data-theme] .chat-header { padding-left: 18px; padding-right: 18px; }
   html[data-theme] .messages { padding-left: 22px; padding-right: 22px; }
 }
@@ -2676,9 +2678,10 @@ html[data-theme]:not([data-skin="love"]) .composer-attachment-menu.is-open .comp
   }
 }
 
-/* v138: the five conversation filters share one row even on the narrowest phones.
-   Below 350px the chip row tightens type and padding instead of hiding "Stories" off-screen. */
+/* v138/v174: all six conversation filters (Pinned added in v172) share one row
+   even on the narrowest phones. Below 350px the chip row tightens type and padding
+   instead of hiding "Stories" off-screen. */
 @media (max-width: 349px) {
-  html[data-theme] .chat-filters { gap: 4px; padding-left: 8px; padding-right: 8px; }
-  html[data-theme] .chip { padding: 7px 7px; font-size: 11.5px; }
+  html[data-theme] .chat-filters { gap: 3px; padding-left: 8px; padding-right: 8px; }
+  html[data-theme] .chat-filters .chip { padding: 7px 5px; font-size: 11px; }
 }

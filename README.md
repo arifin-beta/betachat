@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v173 · 31 December 2026 |
+| **Source snapshot** | v174 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,11 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Conversation filter row fits six chips (v174)
+
+- **Fix:** after Pinned was added in v172, the six sidebar filters (All / Chats / Groups / Unread / Pinned / Stories) overflowed the 360px sidebar and clipped "Stories" at 1280px, and again in the 318px mid-width sidebar. Tightened chip padding/gaps and added mid-width + narrow-phone rules so all six fit with no horizontal scroll at 320–1440px.
+- **Release:** Web 174.0.0 / cache `betachat-shell-v174`; Android 174.0.0 / versionCode 36.
 
 ### Fresh typography + calmer surfaces (v173)
 

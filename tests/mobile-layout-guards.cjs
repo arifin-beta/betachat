@@ -46,15 +46,19 @@ assert.match(
   "image-only timestamp stays overlaid inside the image"
 );
 
-// 6. v138: the five conversation filters share one row at every supported width instead of
-//    clipping "Stories" off the edge of a 360px sidebar / 390px phone (measured in
-//    agent_workspace/tmp/measure-chips.mjs: 320/360/390/414 + desktop 360px, with an unread badge too).
+// 6. v138/v174: all six conversation filters (Pinned added in v172) share one row at every
+//    supported width instead of clipping "Stories" off the edge of a 360px sidebar / 390px phone.
 const filtersRule = (theme.match(/html\[data-theme\] \.chat-filters \{[^}]*\}/) || [""])[0];
-assert.match(filtersRule, /gap:\s*6px; padding:\s*4px 12px 10px;/, "filter row uses the tighter gap and side padding");
-assert.match(theme, /html\[data-theme\] \.chip \{[^}]*flex:\s*1 0 auto;[^}]*padding:\s*7px 9px;/, "chips share the row evenly and fit five across");
+assert.match(filtersRule, /gap:\s*4px; padding:\s*4px 10px 10px;/, "filter row uses the tighter gap and side padding");
+assert.match(theme, /html\[data-theme\] \.chip \{[^}]*flex:\s*1 0 auto;[^}]*padding:\s*7px 6px;/, "chips share the row evenly and fit all six across");
 assert.match(
   theme,
-  /@media \(max-width: 349px\) \{[\s\S]*?html\[data-theme\] \.chat-filters \{ gap: 4px; padding-left: 8px; padding-right: 8px; \}[\s\S]*?html\[data-theme\] \.chip \{ padding: 7px 7px; font-size: 11\.5px; \}/,
+  /@media \(min-width: 721px\) and \(max-width: 1024px\) \{[\s\S]*?html\[data-theme\] \.chat-filters \{ gap: 3px; padding-left: 8px; padding-right: 8px; \}[\s\S]*?html\[data-theme\] \.chat-filters \.chip \{ padding-left: 4px; padding-right: 4px; font-size: 11\.5px; \}/,
+  "mid-width 318px sidebar tightens the chip row"
+);
+assert.match(
+  theme,
+  /@media \(max-width: 349px\) \{[\s\S]*?html\[data-theme\] \.chat-filters \{ gap: 3px; padding-left: 8px; padding-right: 8px; \}[\s\S]*?html\[data-theme\] \.chat-filters \.chip \{ padding: 7px 5px; font-size: 11px; \}/,
   "narrow phones tighten the chip row instead of hiding a filter"
 );
 
