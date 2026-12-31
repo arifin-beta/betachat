@@ -153,6 +153,7 @@ function makeEl(tag) {
       }
       return null;
     },
+    querySelectorAll() { return []; },
   };
   return el;
 }
@@ -215,6 +216,7 @@ const ctx = {
   chatListSearchClear,
   chatSettingsBackdrop,
   chatSettingsMoreToggle,
+  el: () => makeEl(),
   setInterval: () => 0,
   console,
 };
@@ -283,6 +285,10 @@ const ctx167 = {
   sendImageFile: (f, c) => calls.push(["image", f.name, c]),
   sendVideoFile: (f, c) => calls.push(["video", f.name, c]),
   sendGenericFile: (f, c) => calls.push(["file", f.name, c]),
+  el: () => makeEl(),
+  safeStorageGet: () => null,
+  setTimeout: () => 0,
+  closeOnboardingModal: () => {},
   console,
 };
 vm.createContext(ctx167);
@@ -298,5 +304,20 @@ calls.length = 0;
 ctx167.activeChatCode = "";
 ctx167.__api.sendDroppedFiles(dropped, "hi");
 assert.equal(calls.length, 0, "dropping files with no open chat does nothing");
+// v169 gates: locked chat + broadcast read-only block dropped files
+ctx167.activeChatCode = "chat1";
+ctx167.isChatLockGateActive = () => true;
+ctx167.showToast = () => {};
+ctx167.__api.sendDroppedFiles(dropped, "hi");
+assert.equal(calls.length, 0, "dropped files are blocked while the chat is locked");
+ctx167.isChatLockGateActive = () => false;
+ctx167.currentGroupsCache = { chat1: { name: "News", broadcast: true } };
+ctx167.isBroadcastGroup = () => true;
+ctx167.canPostInCurrentGroup = () => false;
+ctx167.__api.sendDroppedFiles(dropped, "hi");
+assert.equal(calls.length, 0, "dropped files are blocked in a read-only announcement channel");
+ctx167.canPostInCurrentGroup = () => true;
+ctx167.__api.sendDroppedFiles(dropped, "hi");
+assert.equal(calls.length, 3, "dropped files go through again when allowed");
 
 console.log("PASS: v165 UX polish — chat info More options declutter, onboarding gestures step, toast dedupe/cap/tap-dismiss, / search shortcut + Escape clear");

@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v168 · 31 December 2026 |
+| **Source snapshot** | v170 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,27 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Quick-wins round (v170)
+
+- **Per-device Sign out:** every other device row in Active devices has a **Sign out** button — writes a kick signal for that device id (`kicked[id]`); that device signs itself out on its next sync (handled once, clears marker).
+- **About version + What's new:** Settings → About shows a "BetaChat v170" badge and a **What's new** button with recent release highlights.
+- **Unread chip count + Mark all read:** the Unread filter chip shows the count of unread chats (tab title `(N) BetaChat`); **Mark all read** appears in the chat-list heading and marks every unlocked chat read (locked chats stay unread).
+- **Screen-reader announcements:** new incoming messages in the open chat are announced politely via an `aria-live` region.
+- **Settings search:** a search box at the top of Settings filters rows live (matching rows inside "More settings" appear too).
+- **Lightbox zoom:** double-click / double-tap a photo to zoom around the tapped point (resets on photo change); hint updated.
+- **Guided "Try it":** onboarding gets a "Try the basics" button → a checklist card ticks Open any chat, Long-press/right-click a message, Press `/` to search — all done shows "You're ready".
+- **Outbox panel:** offline/failed messages appear in a floating Outbox list (text, chat, Remove); connection banner Retry still sends them.
+- **Polish:** story items lift on desktop hover, story reaction buttons get press feedback.
+- **Deferred (needs backend / higher risk):** true virtualized 1000+ message list and server-side Firebase refresh-token revoke (Admin SDK / Cloud Function); per-device sign out is client-side (device signs out on next sync).
+- Web 170.0.0 / cache `betachat-shell-v170`; Android 170.0.0 / versionCode 32; new `tests/v170-quickwins.cjs` + updated chat-v164 tests.
+
+### Active devices labels, heartbeat & paste guards (v169)
+
+- **Readable device labels:** Active devices now shows the browser + OS per device ("Chrome · Windows", "Chrome · Android", "Safari · iOS") instead of a generic "Web browser", with phone vs laptop icons matching; entries refresh on each boot and when the modal opens.
+- **Last-seen heartbeat:** while the app is in use, the device's `lastSeen` refreshes at most once every 5 minutes (visibility → visible), so Active devices reflects recent activity.
+- **Safer paste/drop:** dropped or pasted files now respect the same gates as the composer — locked chats must be unlocked first, read-only announcement channels only accept admin posts, and blocked/suspended accounts can't send files.
+- Web 169.0.0 / cache `betachat-shell-v169`; Android 169.0.0 / versionCode 31.
 
 ### Active devices fix (v168)
 

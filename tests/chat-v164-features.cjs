@@ -86,6 +86,11 @@ assert.match(v164Source, /function getDeviceId\(\) \{/, "per-device id helper ex
 assert.match(v164Source, /function ensureThisDeviceInRegistry\(\) \{/, "ensure helper exists");
 assert.match(app, /betachat-device-id/, "device id is stored device-local");
 assert.match(app, /try \{ if \(typeof ensureThisDeviceInRegistry === "function" && ensureThisDeviceInRegistry\(\)\) schedulePrefsSync\(\); \} catch \(_\) \{\}/, "remote prefs hook re-adds this device and pushes");
+assert.match(v164Source, /\/Android\/\.test\(ua\) \? "Android" :/, "device label reads the OS from the UA");
+assert.match(v164Source, /return \[browser, os\]\.filter\(Boolean\)\.join\(" · "\);/, "device label combines browser and OS");
+assert.match(v164Source, /if \(now - deviceHeartbeatAt < 5 \* 60 \* 1000\) return;/, "device heartbeat is throttled to 5 minutes");
+assert.match(app, /showToast\("Unlock this chat first to send files\.", "error"\);/, "dropped files respect the chat lock gate");
+assert.match(app, /Only admins can post in this announcement channel\."/, "dropped files respect broadcast read-only");
 assert.match(app, /if \(typeof checkSignoutAllSignal === "function"\) checkSignoutAllSignal\(\);/, "remote prefs apply checks the signout-all signal");
 assert.match(app, /startPrefsSync\(\);\s*\n\s*try \{ registerThisDevice\(\); \} catch \(_\) \{\}/, "prefs sync boot registers this device");
 
@@ -249,6 +254,7 @@ const ctx = {
   escapeAttr: (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
   showToast: (msg, kind) => { toasts.push({ msg, kind }); },
   iconSvg: (name) => '<svg data-icon="' + name + '"></svg>',
+  el: () => makeEl(),
   currentGroupsCache: { g1: { name: "School Group" } },
   hadAuthenticatedSession: true,
   clearPushRegistration: () => {},
@@ -289,7 +295,7 @@ const ctx = {
 vm.createContext(ctx);
 vm.runInContext(
   schedSource + "\n" + cpSource + "\n" + lockSource + "\n" + v164Source + "\n" +
-  "this.__api = { isCopyProtected, isScreenshotBlockingOn, applyScreenshotBlockSetting, renderScheduledList, refreshScheduledStatus, getDeviceRegistry, getDeviceId, ensureThisDeviceInRegistry, registerThisDevice, refreshActiveDevicesStatus, renderActiveDevicesList, signOutAllDevices, checkSignoutAllSignal, applyNativeShellUi, maybeShowOnboarding, onboardingSeen, openOnboardingModal, closeOnboardingModal, setSettingsExtraOpen, isWebAppLockEnabled, showWebAppLockScreen, hideWebAppLockScreen, setWebAppLockPin, clearWebAppLockPin, verifyWebAppLockPin, tryUnlockWebAppLock, refreshWebAppLockStatus, chatListSkeletonHtml, chatListEmptyHtml, chatEmptyMessagesHtml, messageSkeletonHtml, showMessagesSkeleton, DEVICE_REGISTRY_TTL_MS };",
+  "this.__api = { isCopyProtected, isScreenshotBlockingOn, applyScreenshotBlockSetting, renderScheduledList, refreshScheduledStatus, getDeviceRegistry, getDeviceId, ensureThisDeviceInRegistry, registerThisDevice, signOutDeviceById, checkDeviceKickedSignal, refreshActiveDevicesStatus, renderActiveDevicesList, signOutAllDevices, checkSignoutAllSignal, applyNativeShellUi, maybeShowOnboarding, onboardingSeen, openOnboardingModal, closeOnboardingModal, setSettingsExtraOpen, isWebAppLockEnabled, showWebAppLockScreen, hideWebAppLockScreen, setWebAppLockPin, clearWebAppLockPin, verifyWebAppLockPin, tryUnlockWebAppLock, refreshWebAppLockStatus, chatListSkeletonHtml, chatListEmptyHtml, chatEmptyMessagesHtml, messageSkeletonHtml, showMessagesSkeleton, DEVICE_REGISTRY_TTL_MS };",
   ctx
 );
 const api = ctx.__api;
@@ -378,6 +384,13 @@ assert.equal(ensured.devices.length, 2, "ensured registry has both devices");
 assert.ok(ensured.devices.some((d) => d.id === myDeviceId), "this device is back in the registry");
 assert.equal(api.ensureThisDeviceInRegistry(), false, "ensure is a no-op when already present");
 
+// v170: per-device sign out writes a kick signal for that device id and removes its row
+assert.equal(api.signOutDeviceById("dev-other"), true, "sign out device removes it and marks it kicked");
+const kickedReg = JSON.parse(local.getItem("betachat-devices-alice"));
+assert.ok(kickedReg.kicked && kickedReg.kicked["dev-other"], "kicked signal recorded for the other device");
+assert.ok(!kickedReg.devices.some((d) => d.id === "dev-other"), "kicked device removed from the registry");
+assert.equal(api.signOutDeviceById(myDeviceId), false, "this device cannot be kicked via the per-device button");
+
 const staleReg = {
   devices: ensured.devices.concat([{ id: "dev-old", key: "old-dev", name: "Old", platform: "Web browser", lastSeen: Date.now() - 40 * 24 * 3600 * 1000 }]),
   signoutAllAt: 0,
@@ -419,6 +432,21 @@ assert.equal(syncCalls, syncBefore + 1, "the signout signal is pushed via prefs 
 assert.equal(signOutCalls, signBeforeAll, "local sign-out waits for the sync write");
 timers.slice(timersBefore).forEach((fn) => fn());
 assert.equal(signOutCalls, signBeforeAll + 1, "local sign-out runs after the delay");
+
+// v170: this device being kicked by another device signs it out once
+local.setItem("betachat-devices-alice", JSON.stringify({
+  devices: [{ id: myDeviceId, key: "alice", name: "alice", platform: "Web browser", lastSeen: Date.now() }],
+  signoutAllAt: 0,
+  kicked: { [myDeviceId]: Date.now() },
+}));
+const signBeforeKick = signOutCalls;
+const timersBeforeKick = timers.length;
+api.checkDeviceKickedSignal();
+assert.equal(JSON.parse(local.getItem("betachat-devices-alice")).kicked[myDeviceId], undefined, "own kick marker cleared");
+timers.slice(timersBeforeKick).forEach((fn) => fn());
+assert.equal(signOutCalls, signBeforeKick + 1, "kicked device signs itself out");
+api.checkDeviceKickedSignal();
+assert.equal(signOutCalls, signBeforeKick + 1, "kick signal is handled only once");
 
 // 5. settings declutter: "More settings" toggles the advanced rows
 assert.equal(bodyClasses.has("settings-extra-open"), false, "advanced settings hidden by default");

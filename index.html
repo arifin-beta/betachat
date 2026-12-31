@@ -7,14 +7,14 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=168.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=168.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=170.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=170.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=168.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=168.0.0" />
+<link rel="stylesheet" href="css/style.css?v=170.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=170.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -84,6 +84,16 @@
   <div id="app-offline-banner" class="app-offline-banner" role="status" aria-live="polite" hidden><span aria-hidden="true">📡</span> <span id="app-offline-text">You're offline — new messages will arrive when your connection returns. Anything you send waits and goes by itself.</span></div>
 <div class="love-hearts" aria-hidden="true"><span>💗</span><span>💞</span><span>❤️</span><span>💗</span><span>💘</span><span>💞</span></div>
   <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+  <div id="sr-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="outbox-panel" class="outbox-panel hidden" role="region" aria-label="Outbox"></div>
+  <div id="tryit-card" class="tryit-card hidden" role="region" aria-label="Try it checklist">
+    <div class="tryit-head"><strong>Try BetaChat</strong><button id="tryit-close-btn" class="icon-btn tryit-close" type="button" aria-label="Close try it checklist">✕</button></div>
+    <ul class="tryit-list">
+      <li data-tryit="open"><span class="tryit-check" aria-hidden="true">○</span> Open any chat</li>
+      <li data-tryit="actions"><span class="tryit-check" aria-hidden="true">○</span> Long-press or right-click a message</li>
+      <li data-tryit="search"><span class="tryit-check" aria-hidden="true">○</span> Press <kbd>/</kbd> to jump to search</li>
+    </ul>
+  </div>
   <div id="connection-banner" class="connection-banner hidden" role="status">
     <span id="connection-banner-icon" class="connection-banner-icon">◌</span>
     <span id="connection-banner-text">You’re offline. Messages will send when you reconnect.</span>
@@ -268,7 +278,7 @@
       <div id="birthday-week" class="birthday-week hidden"></div>
       <div id="install-banner" class="install-banner hidden" aria-live="polite"></div>
       <div id="update-banner" class="install-banner update-banner hidden" aria-live="polite"></div>
-      <div class="chat-list-heading"><span>Recent chats</span><span id="chat-list-count"></span></div>
+      <div class="chat-list-heading"><span>Recent chats</span><span id="chat-list-count"></span><button type="button" id="mark-all-read-btn" class="link-btn mark-all-read-btn hidden" title="Mark every unlocked chat as read">Mark all read</button></div>
       <div id="chat-bulk-bar" class="chat-bulk-bar hidden" role="toolbar" aria-label="Selected chats">
         <span id="chat-bulk-count" class="chat-bulk-count">0 selected</span>
         <button type="button" id="chat-bulk-pin" class="chat-bulk-btn" title="Pin selected">📌</button>
@@ -434,6 +444,10 @@
         <div class="modal-title">Settings</div>
         <button id="sidebar-menu-close-btn" class="icon-btn" aria-label="Close settings">✕</button>
       </div>
+      <div class="settings-search-wrap">
+        <input id="settings-search-input" class="input" type="search" placeholder="Search settings…" aria-label="Search settings" autocomplete="off" />
+        <div id="settings-search-empty" class="settings-search-empty hidden">No settings match that search.</div>
+      </div>
       <button id="menu-profile-card" class="menu-profile-card" title="Edit profile">
         <div id="menu-profile-avatar" class="avatar xlarge"></div>
         <div id="menu-profile-name" class="menu-profile-name"></div>
@@ -575,6 +589,7 @@
       </div>
       <div class="chat-settings-list settings-about">
         <div class="settings-section-label">About</div>
+        <div class="about-version-row"><span id="about-version-badge" class="about-version-badge">BetaChat</span><button id="whats-new-btn" class="link-btn" type="button" title="What's new in this version">What's new</button></div>
         <button id="onboarding-btn" class="chat-settings-row" type="button" title="Show the quick tour again">
           <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-compass"></use></svg></span>
           <span class="chat-settings-row-label">How BetaChat works</span>
@@ -935,6 +950,21 @@
       </div>
       <div class="modal-gap"></div>
       <button id="onboarding-done-btn" class="button full" type="button">Start chatting</button>
+      <button id="onboarding-try-btn" class="button full ghost" type="button" style="margin-top:8px">Try the basics</button>
+    </div>
+  </div>
+
+  <!-- WHAT'S NEW MODAL (v170) -->
+  <div id="modal-whatsnew-backdrop" class="modal-backdrop hidden">
+    <div class="modal whatsnew-modal" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
+      <div class="modal-header"><div class="modal-title" id="whatsnew-title">What's new</div><button id="whatsnew-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
+      <div class="whatsnew-list">
+        <div class="whatsnew-item"><strong>v170</strong><span>Per-device Sign out, Settings search, What's new, lightbox zoom, guided Try-it tips, Outbox panel, screen-reader announcements.</span></div>
+        <div class="whatsnew-item"><strong>v169</strong><span>Active devices shows browser + OS labels and refreshes last-seen; paste/drop respects lock and announcement gates.</span></div>
+        <div class="whatsnew-item"><strong>v168</strong><span>Fixed Active devices showing only one device — every signed-in device is now listed separately.</span></div>
+        <div class="whatsnew-item"><strong>v167</strong><span>Paste or drag-and-drop files to send, unread count in the tab title, SVG row arrows, system colour scheme.</span></div>
+        <div class="whatsnew-item"><strong>v165–v166</strong><span>Unified SVG icons, Settings declutter, onboarding, app PIN lock, skeletons, OS colour scheme.</span></div>
+      </div>
     </div>
   </div>
 
@@ -1930,16 +1960,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=168.0.0"></script>
-  <script src="js/audit-log.js?v=168.0.0"></script>
-  <script src="js/notify.js?v=168.0.0"></script>
-  <script src="js/sparkline.js?v=168.0.0"></script>
-  <script src="js/birthdays.js?v=168.0.0"></script>
-  <script src="js/anniversaries.js?v=168.0.0"></script>
-  <script src="js/voicenotes.js?v=168.0.0"></script>
-  <script src="js/sanitize.js?v=168.0.0"></script>
-  <script src="js/app.js?v=168.0.0"></script>
-  <script src="js/ui.js?v=168.0.0"></script>
+  <script src="js/permissions.js?v=170.0.0"></script>
+  <script src="js/audit-log.js?v=170.0.0"></script>
+  <script src="js/notify.js?v=170.0.0"></script>
+  <script src="js/sparkline.js?v=170.0.0"></script>
+  <script src="js/birthdays.js?v=170.0.0"></script>
+  <script src="js/anniversaries.js?v=170.0.0"></script>
+  <script src="js/voicenotes.js?v=170.0.0"></script>
+  <script src="js/sanitize.js?v=170.0.0"></script>
+  <script src="js/app.js?v=170.0.0"></script>
+  <script src="js/ui.js?v=170.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>

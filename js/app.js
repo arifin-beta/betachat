@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "168.0.0";
-const BETACHAT_RELEASE = "v168";
+const BETACHAT_VERSION = "170.0.0";
+const BETACHAT_RELEASE = "v170";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3516,7 +3516,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v168 (" + (d.swNamespace || "betachat-shell-v168") + ")");
+    diagSet("owner-diag-version", "v170 (" + (d.swNamespace || "betachat-shell-v170") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -4564,6 +4564,7 @@ function updateConnectionUi() {
     connectionBannerText.textContent = waitingCount > 1 ? waitingCount + " messages haven’t been sent yet." : "A message hasn’t been sent yet.";
     connectionBannerIcon.textContent = "!";
   }
+  try { if (typeof renderOutboxPanel === "function") renderOutboxPanel(); } catch (_) {}
 }
 window.addEventListener("online", () => {
   updateConnectionUi();
@@ -6969,6 +6970,13 @@ function renderChatList() {
   try {
     const docTitle = unreadCount > 0 ? "(" + unreadCount + ") BetaChat" : "BetaChat";
     if (document.title !== docTitle) document.title = docTitle;
+  } catch (_) {}
+  // v170: unread chip count + Mark all read visibility.
+  try {
+    const chipCount = document.getElementById("unread-chip-count");
+    if (chipCount) { chipCount.hidden = unreadCount === 0; chipCount.textContent = unreadCount > 9 ? "9+" : String(unreadCount); }
+    const markAllBtn = document.getElementById("mark-all-read-btn");
+    if (markAllBtn) markAllBtn.classList.toggle("hidden", unreadCount === 0);
   } catch (_) {}
   if (groups.length === 0 && archivedGroups.length === 0 && privateGroups.length === 0) {
     let empty = chatListEl.querySelector(".empty-list-msg");
@@ -9526,6 +9534,7 @@ function messageRowMotion(id, arrivingMessageIds) {
 
 function openChat(code) {
   setSendStatus("", ""); // v99: a refused send in chat A must not reappear as chat B's banner
+  if (typeof tryItDone === "function") tryItDone("open");
   if (searchBar && !searchBar.classList.contains("hidden")) { searchBar.classList.add("hidden"); searchInput.value = ""; searchQuery = ""; resetSearchFilters(); }
   // One history entry per open chat, so the phone/browser Back button closes
   // the chat instead of leaving the site (it used to navigate away).
@@ -10928,6 +10937,17 @@ function listenToMessages(code) {
       .sort((a, b) => messageTimestampMs(a) - messageTimestampMs(b));
     const firstBatch = !receivedMessages;
     const arrivingMessageIds = messageIdsArriving(lastRenderedMsgs, msgs, firstBatch);
+    // v170: announce new incoming messages in the open chat to screen readers.
+    if (!firstBatch && arrivingMessageIds.length && typeof announceForScreenReader === "function") {
+      const arrivingSet = new Set(arrivingMessageIds);
+      const incomingNow = msgs.filter((m) => arrivingSet.has(m.id) && !m.deleted && !m.system && messageSenderKey(m) && messageSenderKey(m) !== myKey());
+      if (incomingNow.length) {
+        const last = incomingNow[incomingNow.length - 1];
+        const gAnn = currentGroupsCache[code];
+        const body = String(last.text || (last.fileName ? "file " + last.fileName : last.image ? "photo" : last.audio ? "voice message" : last.video ? "video" : "message")).slice(0, 120);
+        announceForScreenReader("New message from " + (last.sender || "someone") + (gAnn ? " in " + gAnn.name : "") + ": " + body);
+      }
+    }
     // v163: remember edits that happened on another device (old -> new text + time).
     if (!firstBatch && typeof recordEditHistory === "function") {
       const prevById = new Map((lastRenderedMsgs || []).map((x) => [x.id, x]));
@@ -11834,6 +11854,7 @@ function setMessageActionsOpen(row, open) {
   const toggle = row && row.querySelector(".msg-actions-toggle");
   if (!actions || !toggle) return;
   if (open) {
+    if (typeof tryItDone === "function") tryItDone("actions");
     closeAllMessageActions(row);
     actions.hidden = false;
     actions.inert = false;
@@ -13314,8 +13335,10 @@ function applyRemotePrefs(obj) {
   } catch (_) {}
   applyingRemotePrefs = false;
   try { if (typeof checkSignoutAllSignal === "function") checkSignoutAllSignal(); } catch (_) {}
+  try { if (typeof checkDeviceKickedSignal === "function") checkDeviceKickedSignal(); } catch (_) {}
   try { if (typeof refreshActiveDevicesStatus === "function") refreshActiveDevicesStatus(); } catch (_) {}
   try { if (typeof ensureThisDeviceInRegistry === "function" && ensureThisDeviceInRegistry()) schedulePrefsSync(); } catch (_) {}
+  try { if (typeof renderOutboxPanel === "function") renderOutboxPanel(); } catch (_) {}
   try {
     if (typeof renderFolderFilters === "function") renderFolderFilters();
     if (typeof renderChatList === "function") renderChatList();
@@ -13474,14 +13497,27 @@ const DEVICE_REGISTRY_TTL_MS = 30 * 24 * 3600 * 1000;
 function getDeviceRegistry() {
   try {
     const raw = JSON.parse(safeStorageGet(devicesStorageKey()) || "null");
-    if (raw && Array.isArray(raw.devices)) return { devices: raw.devices, signoutAllAt: Number(raw.signoutAllAt) || 0 };
+    if (raw && Array.isArray(raw.devices)) return { devices: raw.devices, signoutAllAt: Number(raw.signoutAllAt) || 0, kicked: (raw.kicked && typeof raw.kicked === "object") ? raw.kicked : {} };
   } catch (_) {}
-  return { devices: [], signoutAllAt: 0 };
+  return { devices: [], signoutAllAt: 0, kicked: {} };
 }
 function saveDeviceRegistry(rec) {
-  try { localStorage.setItem(devicesStorageKey(), JSON.stringify({ devices: (rec && rec.devices) || [], signoutAllAt: Number(rec && rec.signoutAllAt) || 0 })); } catch (_) {}
+  const now = Date.now();
+  const kicked = {};
+  const src = (rec && rec.kicked) || {};
+  Object.keys(src).forEach((id) => { const t = Number(src[id]) || 0; if (t && now - t < 7 * 24 * 3600 * 1000) kicked[id] = t; });
+  try { localStorage.setItem(devicesStorageKey(), JSON.stringify({ devices: (rec && rec.devices) || [], signoutAllAt: Number(rec && rec.signoutAllAt) || 0, kicked })); } catch (_) {}
 }
-function devicePlatformLabel() { return isNativeApp() ? "Android app" : "Web browser"; }
+function devicePlatformLabel() {
+  if (isNativeApp()) return "Android app";
+  try {
+    const ua = String((typeof navigator !== "undefined" && navigator.userAgent) || "");
+    if (!ua) return "Web browser";
+    const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : (/Chrome\//.test(ua) || /CriOS\//.test(ua)) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
+    const os = /Android/.test(ua) ? "Android" : /iPhone|iPad|iPod/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
+    return [browser, os].filter(Boolean).join(" · ");
+  } catch (_) { return "Web browser"; }
+}
 // v168: each browser/install gets its own stable id so 3 signed-in devices show as 3 rows
 // (before, entries were keyed by the account myKey(), so every device overwrote the same row).
 function getDeviceId() {
@@ -13551,9 +13587,17 @@ function renderActiveDevicesList() {
     const ts = Number(d.lastSeen) || 0;
     const seen = ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
     const isThis = d.id ? d.id === getDeviceId() : d.key === myKey();
-    const iconName = String(d.platform || "").indexOf("Android") === 0 ? "phone" : "laptop";
-    return `<div class="v164-row"><span class="v164-row-icon" aria-hidden="true">${iconSvg(iconName)}</span><div class="v164-row-main"><strong>${escapeHtml(String(d.name || d.key))}${isThis ? " (this device)" : ""}</strong><small>${escapeHtml(String(d.platform || "Web browser"))} · last seen ${escapeHtml(seen)}</small></div></div>`;
+    const iconName = /Android|iOS|iPhone|iPad|Mobile/i.test(String(d.platform || "")) ? "phone" : "laptop";
+    const signOutBtn = (!isThis && d.id) ? `<button type="button" class="button ghost small v164-device-signout" data-device-signout="${escapeAttr(String(d.id))}" aria-label="Sign out this device" title="Sign out this device">Sign out</button>` : "";
+    return `<div class="v164-row"><span class="v164-row-icon" aria-hidden="true">${iconSvg(iconName)}</span><div class="v164-row-main"><strong>${escapeHtml(String(d.name || d.key))}${isThis ? " (this device)" : ""}</strong><small>${escapeHtml(String(d.platform || "Web browser"))} · last seen ${escapeHtml(seen)}</small></div>${signOutBtn}</div>`;
   }).join("");
+  // v170: per-device sign out — writes a kick signal that the other device picks up on its next sync.
+  Array.from(activeDevicesListEl.querySelectorAll("[data-device-signout]")).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-device-signout");
+      if (id && signOutDeviceById(id)) renderActiveDevicesList();
+    });
+  });
 }
 function doLocalSignOut() {
   try {
@@ -13575,6 +13619,36 @@ function signOutAllDevices() {
   schedulePrefsSync();
   showToast("Signing out all devices…", "success");
   setTimeout(doLocalSignOut, 1500);
+}
+// v170: per-device sign out. Marking a device id in kicked removes its row and the other
+// device signs itself out on its next prefs sync (checkDeviceKickedSignal).
+function signOutDeviceById(id) {
+  const key = myKey();
+  if (!key || !id) return false;
+  const did = getDeviceId();
+  if (id === did) return false;
+  const rec = getDeviceRegistry();
+  if (!(rec.devices || []).some((d) => d && d.id === id)) return false;
+  rec.kicked = rec.kicked || {};
+  rec.kicked[id] = Date.now();
+  rec.devices = (rec.devices || []).filter((d) => d && d.id !== id);
+  saveDeviceRegistry(rec);
+  refreshActiveDevicesStatus();
+  schedulePrefsSync();
+  showToast("Signed out that device", "success");
+  return true;
+}
+function checkDeviceKickedSignal() {
+  const key = myKey();
+  if (!key) return;
+  const did = getDeviceId();
+  const rec = getDeviceRegistry();
+  if (!rec.kicked || !rec.kicked[did]) return;
+  delete rec.kicked[did];
+  saveDeviceRegistry(rec);
+  try { schedulePrefsSync(); } catch (_) {}
+  showToast("Signed out by another device", "success");
+  setTimeout(doLocalSignOut, 600);
 }
 function checkSignoutAllSignal() {
   const key = myKey();
@@ -13809,6 +13883,7 @@ if (typeof document !== "undefined") document.addEventListener("keydown", (e) =>
   if (document.querySelector(".modal-backdrop:not(.hidden)")) return;
   e.preventDefault();
   try { chatListSearch.focus(); chatListSearch.select(); } catch (_) {}
+  try { if (typeof tryItDone === "function") tryItDone("search"); } catch (_) {}
 });
 if (typeof document !== "undefined") document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -13844,6 +13919,18 @@ function sendDroppedFile(file, caption) {
 function sendDroppedFiles(fileList, caption) {
   const files = Array.from(fileList || []);
   if (!files.length || !activeChatCode) return;
+  // v169: pasted/dropped files must respect the same gates as the composer.
+  if (typeof isChatLockGateActive === "function" && isChatLockGateActive(activeChatCode)) {
+    if (typeof showToast === "function") showToast("Unlock this chat first to send files.", "error");
+    return;
+  }
+  const g = (typeof currentGroupsCache !== "undefined" && currentGroupsCache) ? currentGroupsCache[activeChatCode] : null;
+  if (typeof isBroadcastGroup === "function" && g && isBroadcastGroup(g) && typeof canPostInCurrentGroup === "function" && !canPostInCurrentGroup(g)) {
+    if (typeof showToast === "function") showToast("Only admins can post in this announcement channel.", "error");
+    return;
+  }
+  if (typeof alertIfBlocked === "function" && alertIfBlocked()) return;
+  if (typeof alertIfSuspended === "function" && alertIfSuspended()) return;
   files.forEach((file, i) => sendDroppedFile(file, i === 0 ? caption : ""));
 }
 if (typeof draftInput !== "undefined" && draftInput) draftInput.addEventListener("paste", (e) => {
@@ -13888,6 +13975,154 @@ if (typeof chatView !== "undefined" && chatView) {
     const files = e.dataTransfer && e.dataTransfer.files;
     if (!files || !files.length || !activeChatCode) return;
     sendDroppedFiles(files, String(draftInput.value || "").trim());
+  });
+}
+// v169: refresh this device's "last seen" while the app is in use (at most every 5 minutes).
+let deviceHeartbeatAt = 0;
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+  try {
+    if (document.visibilityState !== "visible") return;
+    if (typeof myKey !== "function" || !myKey()) return;
+    const now = Date.now();
+    if (now - deviceHeartbeatAt < 5 * 60 * 1000) return;
+    deviceHeartbeatAt = now;
+    if (typeof registerThisDevice === "function") registerThisDevice();
+  } catch (_) {}
+});
+
+// ---------- v170: quick wins — sr announcer, mark all read, settings search, about/what's new, try-it, outbox ----------
+function announceForScreenReader(text) {
+  try {
+    const a = document.getElementById("sr-announcer");
+    if (!a) return;
+    a.textContent = "";
+    setTimeout(() => { a.textContent = String(text || "").slice(0, 200); }, 30);
+  } catch (_) {}
+}
+function markAllChatsAsRead() {
+  if (!myKey()) return;
+  let marked = 0;
+  Object.values(currentGroupsCache).forEach((g) => {
+    if (!g || !g.code) return;
+    if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
+    const lastRead = myReadsCache[g.code] || 0;
+    if ((g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username) {
+      myReadsCache[g.code] = g.lastActivity;
+      marked++;
+      try { db.ref("reads/" + g.code + "/" + myKey()).set(firebase.database.ServerValue.TIMESTAMP).catch(() => {}); } catch (_) {}
+    }
+  });
+  if (marked) {
+    renderChatList();
+    showToast("All caught up", "success");
+  }
+}
+const markAllReadBtn = el("mark-all-read-btn");
+if (markAllReadBtn) markAllReadBtn.addEventListener("click", markAllChatsAsRead);
+
+// Settings search — filters the visible settings rows; matching hidden "More settings" rows show too.
+function applySettingsSearch() {
+  const input = el("settings-search-input");
+  const modal = document.querySelector("#modal-sidebar-menu-backdrop .chat-settings-modal");
+  if (!input || !modal) return;
+  const q = String(input.value || "").trim().toLowerCase();
+  modal.classList.toggle("settings-searching", !!q);
+  let visible = 0;
+  Array.from(modal.querySelectorAll(".chat-settings-row")).forEach((row) => {
+    const hide = !!q && String(row.textContent || "").toLowerCase().indexOf(q) < 0;
+    row.classList.toggle("settings-search-hide", hide);
+    if (!hide && !row.classList.contains("hidden") && row.id !== "settings-more-toggle" && row.id !== "about-version-row") visible++;
+  });
+  Array.from(modal.querySelectorAll(".settings-section-label, .settings-more-toggle")).forEach((elm) => elm.classList.toggle("settings-search-hide", !!q));
+  const empty = el("settings-search-empty");
+  if (empty) empty.classList.toggle("hidden", !q || visible > 0);
+}
+const settingsSearchInput = el("settings-search-input");
+if (settingsSearchInput) settingsSearchInput.addEventListener("input", applySettingsSearch);
+
+// About version badge + What's new modal.
+const ABOUT_VERSION = String((typeof BETACHAT_VERSION !== "undefined" ? BETACHAT_VERSION : "")).split(".")[0];
+const aboutVersionBadge = el("about-version-badge");
+if (aboutVersionBadge && ABOUT_VERSION) aboutVersionBadge.textContent = "BetaChat v" + ABOUT_VERSION;
+const whatsNewBtn = el("whats-new-btn");
+const whatsNewBackdrop = el("modal-whatsnew-backdrop");
+const whatsNewCloseBtn = el("whatsnew-close-btn");
+if (whatsNewBtn) whatsNewBtn.addEventListener("click", () => { if (whatsNewBackdrop) whatsNewBackdrop.classList.remove("hidden"); });
+if (whatsNewCloseBtn) whatsNewCloseBtn.addEventListener("click", () => { if (whatsNewBackdrop) whatsNewBackdrop.classList.add("hidden"); });
+if (whatsNewBackdrop) whatsNewBackdrop.addEventListener("click", (e) => { if (e.target === whatsNewBackdrop) whatsNewBackdrop.classList.add("hidden"); });
+
+// Guided "Try it" checklist.
+const TRYIT_KEY = "betachat-tryit-v1";
+function getTryItState() {
+  try {
+    const s = JSON.parse(safeStorageGet(TRYIT_KEY) || "{}");
+    return { started: !!s.started, open: !!s.open, actions: !!s.actions, search: !!s.search, dismissed: !!s.dismissed };
+  } catch (_) { return { started: false, open: false, actions: false, search: false, dismissed: false }; }
+}
+function saveTryItState(s) { try { localStorage.setItem(TRYIT_KEY, JSON.stringify(s)); } catch (_) {} }
+function renderTryItCard() {
+  const card = el("tryit-card");
+  if (!card) return;
+  const s = getTryItState();
+  const allDone = s.open && s.actions && s.search;
+  const show = s.started && !s.dismissed && !allDone;
+  card.classList.toggle("hidden", !show);
+  Array.from(card.querySelectorAll("[data-tryit]")).forEach((li) => {
+    const done = !!s[li.getAttribute("data-tryit")];
+    li.classList.toggle("is-done", done);
+    const check = li.querySelector(".tryit-check");
+    if (check) check.textContent = done ? "✓" : "○";
+  });
+}
+function startTryIt() {
+  saveTryItState({ started: true, open: false, actions: false, search: false, dismissed: false });
+  renderTryItCard();
+}
+function tryItDone(task) {
+  const s = getTryItState();
+  if (!s.started || s.dismissed || !task || !(task in s) || s[task]) return;
+  s[task] = true;
+  const allDone = s.open && s.actions && s.search;
+  if (allDone) { s.dismissed = true; showToast("You're ready — enjoy BetaChat!", "success"); }
+  saveTryItState(s);
+  renderTryItCard();
+}
+function closeTryIt() {
+  const s = getTryItState();
+  s.dismissed = true;
+  saveTryItState(s);
+  renderTryItCard();
+}
+const tryItCloseBtn = el("tryit-close-btn");
+if (tryItCloseBtn) tryItCloseBtn.addEventListener("click", closeTryIt);
+const onboardingTryBtn = el("onboarding-try-btn");
+if (onboardingTryBtn) onboardingTryBtn.addEventListener("click", () => { closeOnboardingModal(); startTryIt(); });
+renderTryItCard();
+
+// Outbox panel — shows queued/failed outgoing messages with Remove.
+function outboxItems() {
+  const items = [];
+  outgoingQueue.forEach((e, i) => items.push({ source: "queue", index: i, code: e && e.code, label: (e && e.msg && (e.msg.text || e.msg.fileName || e.msg.caption)) || "Attachment" }));
+  failedOutgoing.forEach((e, i) => items.push({ source: "failed", index: i, code: e && e.code, label: (e && e.msg && (e.msg.text || e.msg.fileName || e.msg.caption)) || "Attachment" }));
+  return items;
+}
+function renderOutboxPanel() {
+  const panel = document.getElementById("outbox-panel");
+  if (!panel) return;
+  const items = outboxItems();
+  if (!items.length) { panel.classList.add("hidden"); panel.innerHTML = ""; return; }
+  panel.innerHTML = '<div class="outbox-head"><strong>Outbox</strong><span>' + items.length + ' waiting</span></div>' +
+    items.map((it) => '<div class="outbox-row"><span class="outbox-text">' + escapeHtml(String(it.label).slice(0, 80)) + '</span><span class="outbox-chat">' + escapeHtml((currentGroupsCache[it.code] && currentGroupsCache[it.code].name) || "") + '</span><button type="button" class="link-btn outbox-cancel" data-outbox-source="' + it.source + '" data-outbox-index="' + it.index + '" aria-label="Remove from outbox">Remove</button></div>').join("");
+  panel.classList.remove("hidden");
+  Array.from(panel.querySelectorAll(".outbox-cancel")).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const source = btn.getAttribute("data-outbox-source");
+      const idx = Number(btn.getAttribute("data-outbox-index"));
+      const arr = source === "failed" ? failedOutgoing : outgoingQueue;
+      if (idx >= 0 && idx < arr.length) arr.splice(idx, 1);
+      if (typeof updateConnectionUi === "function") updateConnectionUi();
+      renderOutboxPanel();
+    });
   });
 }
 
@@ -14409,9 +14644,38 @@ function openLightbox(src, fullSrc, originalSrc) {
     const hint = document.createElement("div");
     hint.className = "lightbox-hint";
     hint.setAttribute("aria-hidden", "true");
-    hint.textContent = "← → move · Esc close";
+    hint.textContent = "← → move · Esc close · double-tap to zoom";
     backdrop.appendChild(hint);
   }
+  // v170: double-tap / double-click zoom around the tapped point.
+  let zoomed = false;
+  let lastTapAt = 0, lastTapX = 0, lastTapY = 0;
+  const resetZoom = () => {
+    zoomed = false;
+    img.style.transform = "";
+    img.style.transformOrigin = "";
+    img.classList.remove("is-zoomed");
+  };
+  const toggleZoom = (clientX, clientY) => {
+    zoomed = !zoomed;
+    if (!zoomed) { resetZoom(); return; }
+    const r = typeof stage.getBoundingClientRect === "function" ? stage.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+    const px = r.width ? Math.max(0, Math.min(100, ((clientX - r.left) / r.width) * 100)) : 50;
+    const py = r.height ? Math.max(0, Math.min(100, ((clientY - r.top) / r.height) * 100)) : 50;
+    img.style.transformOrigin = px + "% " + py + "%";
+    img.style.transform = "scale(2.2)";
+    img.classList.add("is-zoomed");
+  };
+  stage.addEventListener("dblclick", (ev) => { ev.stopPropagation(); toggleZoom(ev.clientX, ev.clientY); });
+  stage.addEventListener("pointerup", (ev) => {
+    if (ev.pointerType === "mouse") return;
+    const now = Date.now();
+    if (now - lastTapAt < 320 && Math.abs(ev.clientX - lastTapX) < 30 && Math.abs(ev.clientY - lastTapY) < 30) {
+      lastTapAt = 0;
+      ev.stopPropagation();
+      toggleZoom(ev.clientX, ev.clientY);
+    } else { lastTapAt = now; lastTapX = ev.clientX; lastTapY = ev.clientY; }
+  });
   let finished = false;
   let slowTimer = null;
   let loadToken = 0;
@@ -14424,6 +14688,7 @@ function openLightbox(src, fullSrc, originalSrc) {
   }
   function showItem(nextIndex) {
     index = nextIndex;
+    resetZoom();
     const token = ++loadToken;
     finished = false;
     if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
