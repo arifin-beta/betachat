@@ -2770,3 +2770,52 @@ html[data-theme] .chat-row:has(.chat-row-unread-dot) .chat-row-meta { color: var
 body.weblock-open { overflow: hidden; }
 .weblock-screen .error { transition: opacity .15s ease; }
 .chat-settings-row:active { background: var(--t-surface-2, var(--surface-hover)); }
+
+/* ---------- v165: UX polish (chat info declutter, shortcuts, toasts) ---------- */
+#modal-chat-settings-backdrop .chat-settings-row.settings-extra { display: none; }
+#modal-chat-settings-backdrop.extra-open .chat-settings-row.settings-extra { display: flex; }
+.chat-settings-more-toggle .chat-settings-row-arrow { transition: transform .18s ease; display: inline-block; }
+.chat-settings-more-toggle.is-open .chat-settings-row-arrow { transform: rotate(180deg); }
+.chat-settings-more-toggle .chat-settings-row-label { color: var(--t-text-2, var(--muted)); }
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding-step:nth-child(4) { animation-delay: .15s; }
+}
+.app-toast { pointer-events: auto; cursor: pointer; }
+.onboarding-step kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin: 0 2px; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 5px; background: var(--t-surface-3, var(--surface)); font: 600 10.5px 'Inter', system-ui, sans-serif; vertical-align: baseline; }
+::selection { background: rgba(47, 169, 140, .32); }
+@supports (background: color-mix(in srgb, red 30%, transparent)) {
+  ::selection { background: color-mix(in srgb, var(--t-accent, var(--green)) 30%, transparent); }
+}
+.modal-title, .empty-title, .empty-list-card strong, .empty-chat-card strong, .onboarding-step strong { text-wrap: balance; }
+
+/* ---------- v165: UX polish batch 2 (quick pin, chat summary, profile editor, story hints) ---------- */
+.chat-row { position: relative; }
+.chat-row-quick-pin { position: absolute; top: 10px; right: 10px; display: none; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--t-border, var(--border-solid)); border-radius: 9px; background: var(--t-surface-3, var(--surface-hover)); color: var(--t-text-2, var(--muted)); font-size: 13px; line-height: 1; cursor: pointer; z-index: 1; }
+.chat-row-quick-pin.is-pinned { color: var(--t-accent, var(--green)); border-color: var(--t-accent, var(--green)); }
+@media (hover: hover) and (pointer: fine) {
+  .chat-row:hover .chat-row-quick-pin, .chat-row:focus-within .chat-row-quick-pin { display: grid; }
+  .chat-row:hover .chat-row-time, .chat-row:focus-within .chat-row-time { opacity: 0; }
+  .chat-row-time { transition: opacity .14s ease; }
+}
+html[data-theme] .chat-settings-modal .chat-settings-summary { margin: 8px 16px 10px; padding: 18px 18px 20px; border: 1px solid var(--t-border-soft, var(--border-solid)); border-radius: 20px; background: var(--t-surface-2, var(--surface)); }
+.empty-chat-card > span.empty-chat-tip { margin-top: 8px; padding-top: 9px; border-top: 1px dashed var(--t-border, var(--border-solid)); font-size: 11.5px; line-height: 1.45; color: var(--t-text-3, var(--muted-dim)); }
+html[data-theme] .profile-edit-modal { padding: 22px 20px 18px; }
+html[data-theme] .profile-edit-modal .modal-title { margin-bottom: 12px; padding-right: 42px; }
+html[data-theme] .profile-edit-modal .profile-avatar-row { border-radius: 18px; padding: 14px 16px; }
+.profile-edit-modal .profile-field-label { letter-spacing: .05em; text-transform: uppercase; font-size: 11px; font-weight: 800; }
+.profile-edit-modal .button.full.ghost { margin-top: 8px; }
+.story-viewer-hint { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .story-viewer:not(.hidden) .story-viewer-hint { display: block; position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, .45); color: rgba(255, 255, 255, .86); font-size: 11px; pointer-events: none; }
+}
+
+/* ---------- v165: unified SVG icon system (replaces raw emoji icons) ---------- */
+.bc-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.bc-icon { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.chat-settings-row-icon svg { width: 19px; height: 19px; }
+.onboarding-step-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(47,169,140,.12); background: color-mix(in srgb, var(--t-accent, var(--green)) 12%, transparent); color: var(--t-accent, var(--green)); font-size: 0; flex-shrink: 0; }
+.onboarding-step-icon svg { width: 21px; height: 21px; }
+.chat-row-pin { display: inline-flex; vertical-align: -2px; opacity: .9; }
+.chat-row-pin svg { width: 13px; height: 13px; stroke-width: 1.9; }
+.chat-row-quick-pin svg { width: 14px; height: 14px; }
+.v164-row-icon svg { width: 17px; height: 17px; }

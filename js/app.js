@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "164.0.0";
-const BETACHAT_RELEASE = "v164";
+const BETACHAT_VERSION = "165.0.0";
+const BETACHAT_RELEASE = "v165";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -584,17 +584,43 @@ let lastPresenceForChat = null;
 // ---------- elements ----------
 const el = (id) => document.getElementById(id);
 
+// v165: shared inline-SVG icon helper (the symbol sprite lives in index.html: .bc-sprite).
+function iconSvg(name, extraClass) {
+  return '<svg class="bc-icon' + (extraClass ? " " + extraClass : "") + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-' + name + '"></use></svg>';
+}
+
 // Lightweight in-app feedback replaces disruptive browser alert dialogs.
 const toastStack = el("toast-stack");
 function showToast(message, tone) {
   if (!toastStack || !message) return;
+  const text = String(message);
+  const arm = (node) => {
+    if (node.__bcToastTimer) clearTimeout(node.__bcToastTimer);
+    node.__bcToastTimer = setTimeout(() => { node.classList.remove("shown"); setTimeout(() => node.remove(), 180); }, 3600);
+  };
+  // v165: duplicate messages bump the visible toast instead of stacking clones.
+  const existing = Array.from(toastStack.children).find((t) => t.dataset && t.dataset.msg === text);
+  if (existing) {
+    existing.classList.remove("shown");
+    requestAnimationFrame(() => existing.classList.add("shown"));
+    arm(existing);
+    return;
+  }
   const toast = document.createElement("div");
   toast.className = "app-toast " + (tone || "info");
+  toast.dataset.msg = text;
+  toast.title = "Tap to dismiss";
   toast.innerHTML = `<span class="toast-mark">${tone === "error" ? "!" : tone === "success" ? "✓" : "i"}</span><span></span>`;
-  toast.querySelector("span:last-child").textContent = String(message);
+  toast.querySelector("span:last-child").textContent = text;
+  toast.addEventListener("click", () => {
+    if (toast.__bcToastTimer) clearTimeout(toast.__bcToastTimer);
+    toast.classList.remove("shown");
+    setTimeout(() => toast.remove(), 180);
+  });
   toastStack.appendChild(toast);
+  while (toastStack.children.length > 3) toastStack.firstElementChild.remove();
   requestAnimationFrame(() => toast.classList.add("shown"));
-  setTimeout(() => { toast.classList.remove("shown"); setTimeout(() => toast.remove(), 180); }, 3600);
+  arm(toast);
 }
 // Existing feedback calls now receive the same message as a polished toast.
 window.alert = (message) => showToast(message, /couldn.t|failed|error|blocked/i.test(String(message)) ? "error" : "success");
@@ -898,6 +924,7 @@ const weblockBox = el("weblock-box");
 const weblockPinInput = el("weblock-pin-input");
 const weblockError = el("weblock-error");
 const weblockUnlockBtn = el("weblock-unlock-btn");
+const chatSettingsMoreToggle = el("chat-settings-more-toggle");
 const voicePause = el("voice-pause");
 const memberActivityBackdrop = el("modal-member-activity-backdrop");
 const memberActivityCloseBtn = el("member-activity-close-btn");
@@ -3481,7 +3508,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v164 (" + (d.swNamespace || "betachat-shell-v164") + ")");
+    diagSet("owner-diag-version", "v165 (" + (d.swNamespace || "betachat-shell-v165") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -4571,7 +4598,7 @@ function updateNativeBars() {
 }
 function updateThemeBtn() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-  themeToggleIcon.textContent = isDark ? "☀️" : "🌙";
+  themeToggleIcon.innerHTML = iconSvg(isDark ? "sun" : "moon");
   updateNativeBars();
 }
 updateThemeBtn();
@@ -5822,7 +5849,7 @@ function updateNotifyBtn() {
   const supported = "Notification" in window;
   const notifyToggleIcon = el("notify-toggle-icon");
   const notifyToggleStatus = el("notify-toggle-status");
-  notifyToggleIcon.textContent = supported && Notification.permission === "granted" ? "🔔" : "🔕";
+  notifyToggleIcon.innerHTML = iconSvg(supported && Notification.permission === "granted" ? "bell" : "bell-off");
   notifyToggleBtn.title = !supported ? "Notifications aren't supported in this browser"
     : Notification.permission === "granted" ? "Notifications are on"
     : "Enable notifications";
@@ -6978,7 +7005,8 @@ function renderChatList() {
         avatarHtml = `<div class="avatar large" style="background:transparent"><img src="${safeImageSrc(g.photo, "avatar")}" class="avatar-img" alt="" /></div>`;
       }
       const draftPreview = !lockedNow && !privateNow ? draftPreviewSafe(g.code) : "";
-      const nameHtml = escapeHtml(rowName) + bdayTag + (g.isDirect && otherMemberKeys(g)[0] ? sweetheartNameHtml(otherMemberKeys(g)[0]) : "") + (pinnedNow ? ' <span class="chat-row-pin" title="Pinned" aria-label="Pinned">📌</span>' : "");
+      const pinIcon = typeof iconSvg === "function" ? iconSvg("pin") : "";
+      const nameHtml = escapeHtml(rowName) + bdayTag + (g.isDirect && otherMemberKeys(g)[0] ? sweetheartNameHtml(otherMemberKeys(g)[0]) : "") + (pinnedNow ? ' <span class="chat-row-pin" title="Pinned" aria-label="Pinned">' + pinIcon + '</span>' : "");
       const metaText = lockedNow ? "Locked chat" : (draftPreview ? "Draft: " + draftPreview : (g.lastMessage || (g.isDirect ? "Start a conversation" : memberCount + " member" + (memberCount !== 1 ? "s" : ""))));
       const timeText = privateNow ? "" : (g.lastActivity ? timeLabel(g.lastActivity) : "");
       const active = activeChatCode === g.code;
@@ -7004,8 +7032,22 @@ function renderChatList() {
         <div class="chat-row-meta">${escapeHtml(metaText)}</div>
       </div>
       ${pendingRequests > 0 ? `<div class="chat-row-request-badge" title="Pending join requests">${pendingRequests}</div>` : ""}
+      <button type="button" class="chat-row-quick-pin${pinnedNow ? " is-pinned" : ""}" tabindex="-1" aria-label="${pinnedNow ? "Unpin chat" : "Pin chat"}" title="${pinnedNow ? "Unpin chat" : "Pin chat"}">${typeof iconSvg === "function" ? iconSvg("pin") : ""}</button>
       <div class="chat-row-trailing"><span class="chat-row-time">${escapeHtml(timeText)}</span>${unread ? '<span class="chat-row-unread-dot"></span>' : ""}</div>
     `;
+        const quickPinBtn = row.querySelector(".chat-row-quick-pin");
+        if (quickPinBtn) {
+          quickPinBtn.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const c = row.dataset.code;
+            if (!c) return;
+            const willPin = !isChatPinned(c);
+            setChatPinned(c, willPin);
+            showToast(willPin ? "Chat pinned" : "Chat unpinned", "success");
+            renderChatList();
+          });
+        }
         const activateRow = () => {
           const code = row.dataset.code;
           if (typeof isChatBulkSelectionActive === "function" && isChatBulkSelectionActive()) {
@@ -7032,6 +7074,12 @@ function renderChatList() {
         if (row.classList.contains("chat-row-locked") !== lockedNow) row.classList.toggle("chat-row-locked", lockedNow);
         if (row.classList.contains("chat-row-private") !== privateNow) row.classList.toggle("chat-row-private", privateNow);
         if (row.classList.contains("chat-row-pinned") !== pinnedNow) row.classList.toggle("chat-row-pinned", pinnedNow);
+        const quickPinEl = row.querySelector(".chat-row-quick-pin");
+        if (quickPinEl) {
+          if (quickPinEl.classList.contains("is-pinned") !== pinnedNow) quickPinEl.classList.toggle("is-pinned", pinnedNow);
+          const qpLabel = pinnedNow ? "Unpin chat" : "Pin chat";
+          if (quickPinEl.getAttribute("aria-label") !== qpLabel) { quickPinEl.setAttribute("aria-label", qpLabel); quickPinEl.title = qpLabel; }
+        }
         if (row.classList.contains("chat-row-draft") !== !!draftPreview) row.classList.toggle("chat-row-draft", !!draftPreview);
         if (row.dataset.kind !== kind) row.dataset.kind = kind;
         if (row.getAttribute("aria-label") !== ariaLabel) row.setAttribute("aria-label", ariaLabel);
@@ -13365,7 +13413,7 @@ function renderScheduledList() {
   if (!scheduledListEl) return;
   const list = getScheduledMessages().slice().sort((a, b) => a.at - b.at);
   if (!list.length) {
-    scheduledListEl.innerHTML = '<div class="v164-empty">Nothing scheduled. Type a message in a chat and tap the ⏰ button to queue it.</div>';
+    scheduledListEl.innerHTML = '<div class="v164-empty">Nothing scheduled. Type a message in a chat and tap the clock (Schedule) button to queue it.</div>';
     return;
   }
   scheduledListEl.innerHTML = list.map((x) => {
@@ -13440,8 +13488,8 @@ function renderActiveDevicesList() {
     const ts = Number(d.lastSeen) || 0;
     const seen = ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
     const isThis = d.key === myKey();
-    const icon = String(d.platform || "").indexOf("Android") === 0 ? "📱" : "💻";
-    return `<div class="v164-row"><span class="v164-row-icon" aria-hidden="true">${icon}</span><div class="v164-row-main"><strong>${escapeHtml(String(d.name || d.key))}${isThis ? " (this device)" : ""}</strong><small>${escapeHtml(String(d.platform || "Web browser"))} · last seen ${escapeHtml(seen)}</small></div></div>`;
+    const iconName = String(d.platform || "").indexOf("Android") === 0 ? "phone" : "laptop";
+    return `<div class="v164-row"><span class="v164-row-icon" aria-hidden="true">${iconSvg(iconName)}</span><div class="v164-row-main"><strong>${escapeHtml(String(d.name || d.key))}${isThis ? " (this device)" : ""}</strong><small>${escapeHtml(String(d.platform || "Web browser"))} · last seen ${escapeHtml(seen)}</small></div></div>`;
   }).join("");
 }
 function doLocalSignOut() {
@@ -13652,7 +13700,7 @@ function chatListEmptyHtml() {
   return '<div class="empty-list-card"><span class="empty-list-icon" aria-hidden="true">💬</span><strong>No chats yet</strong><span>Start a new chat or join a group with an invite code — it will show up here.</span></div>';
 }
 function chatEmptyMessagesHtml() {
-  return '<span class="empty-messages-icon" aria-hidden="true">👋</span><strong>No messages yet</strong><span>Say hello to start the conversation.</span>';
+  return '<span class="empty-messages-icon" aria-hidden="true">👋</span><strong>No messages yet</strong><span>Say hello to start the conversation.</span><span class="empty-chat-tip">Tip: long-press a message for actions — react, reply, copy or forward.</span>';
 }
 function messageSkeletonHtml() {
   const sides = ["theirs", "mine", "theirs", "theirs", "mine"];
@@ -13669,6 +13717,46 @@ function showMessagesSkeleton() {
 
 applyNativeShellUi();
 applyScreenshotBlockSetting();
+
+// ---------- v165: UX polish — chat info declutter, keyboard shortcuts, discoverability ----------
+// Chat info: secondary rows fold under a "More options" toggle (same pattern as sidebar Settings).
+function setChatExtraOpen(open) {
+  if (chatSettingsBackdrop) chatSettingsBackdrop.classList.toggle("extra-open", !!open);
+  if (chatSettingsMoreToggle) {
+    chatSettingsMoreToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    chatSettingsMoreToggle.classList.toggle("is-open", !!open);
+    const lbl = chatSettingsMoreToggle.querySelector(".chat-settings-row-label");
+    if (lbl) lbl.textContent = open ? "Show fewer options" : "More options";
+  }
+}
+if (chatSettingsMoreToggle) chatSettingsMoreToggle.addEventListener("click", () => {
+  setChatExtraOpen(!(chatSettingsBackdrop && chatSettingsBackdrop.classList.contains("extra-open")));
+});
+// Desktop shortcut: press "/" to jump to the chat search, Escape clears/blurs it.
+function isTypingTarget(target) {
+  const tag = target && target.tagName ? String(target.tagName).toLowerCase() : "";
+  return tag === "input" || tag === "textarea" || tag === "select" || !!(target && target.isContentEditable);
+}
+if (typeof document !== "undefined") document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key !== "/" || isTypingTarget(e.target)) return;
+  if (!screenApp || screenApp.classList.contains("hidden")) return;
+  if (typeof chatListSearch === "undefined" || !chatListSearch) return;
+  if (document.querySelector(".modal-backdrop:not(.hidden)")) return;
+  e.preventDefault();
+  try { chatListSearch.focus(); chatListSearch.select(); } catch (_) {}
+});
+if (typeof document !== "undefined") document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  if (typeof chatListSearch === "undefined" || document.activeElement !== chatListSearch) return;
+  if (chatListSearch.value) { try { chatListSearchClear.click(); } catch (_) {} }
+  else { try { chatListSearch.blur(); } catch (_) {} }
+});
+if (typeof document !== "undefined") document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  if (!chatSettingsBackdrop || chatSettingsBackdrop.classList.contains("hidden")) return;
+  if (chatSettingsBackdrop.classList.contains("extra-open")) setChatExtraOpen(false);
+});
 
 // ---------- polls (groups only) ----------
 // Options are stored keyed by index ("0", "1", …) rather than as a real

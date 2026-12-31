@@ -7,20 +7,76 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=164.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=164.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=165.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=165.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=164.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=164.0.0" />
+<link rel="stylesheet" href="css/style.css?v=165.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=165.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700;800&family=Caveat:wght@500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" class="bc-sprite" aria-hidden="true" focusable="false"><defs>
+<symbol id="bi-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="bi-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c0-3 2.4-5.4 5.5-5.4s5.5 2.4 5.5 5.4"/><path d="M16 5.1a3.1 3.1 0 0 1 0 5.8"/><path d="M17.7 14.9c1.7.6 2.8 2.4 2.8 4.6"/></symbol>
+<symbol id="bi-chart" viewBox="0 0 24 24"><rect x="4" y="12" width="3.4" height="8" rx="1"/><rect x="10.3" y="7" width="3.4" height="13" rx="1"/><rect x="16.6" y="4" width="3.4" height="16" rx="1"/></symbol>
+<symbol id="bi-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h13l-2.5 4L18 12H5"/></symbol>
+<symbol id="bi-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="13.5" r="1"/><circle cx="15" cy="13.5" r="1"/><path d="M9.5 16.5h5"/></symbol>
+<symbol id="bi-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></symbol>
+<symbol id="bi-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="bi-cake" viewBox="0 0 24 24"><path d="M4 21h16"/><path d="M5 21v-8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8"/><path d="M5 15c1.5 1.3 3 1.3 4.5 0s3-1.3 4.5 0 3 1.3 4.5 0"/><path d="M12 11V8"/><path d="M12 5c.8-.8.8-1.6 0-2.5-.8.9-.8 1.7 0 2.5Z"/></symbol>
+<symbol id="bi-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></symbol>
+<symbol id="bi-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-1.3-1-2.2-1-3.2 0-.8.7-1.5 1.7-1.5H17a4 4 0 0 0 4-4c0-4-4-7.5-9-7.5Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/></symbol>
+<symbol id="bi-wand" viewBox="0 0 24 24"><path d="m5 19 9-9"/><path d="m14 10 2-2"/><path d="M18 4v4M16 6h4M6 8V5M4.5 6.5h3"/></symbol>
+<symbol id="bi-install" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M12 7v6"/><path d="m9.5 10.5 2.5 2.5 2.5-2.5"/><path d="M10 18h4"/></symbol>
+<symbol id="bi-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6Z"/><path d="M10 19a2 2 0 0 0 4 0"/></symbol>
+<symbol id="bi-bell-off" viewBox="0 0 24 24"><path d="M9.5 4.2A6 6 0 0 1 18 9c0 2 .3 3.4.8 4.4"/><path d="M6.2 6.4C6.1 7.2 6 8 6 9c0 5-2 6-2 6h13"/><path d="M10 19a2 2 0 0 0 4 0"/><path d="m3 3 18 18"/></symbol>
+<symbol id="bi-save" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h10l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M8 3v5h6V3"/><path d="M8 21v-6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6"/></symbol>
+<symbol id="bi-type" viewBox="0 0 24 24"><path d="M3 7V5h11v2"/><path d="M8.5 5v14"/><path d="M6 19h5"/><path d="M15.5 13v2"/><path d="M13.5 15h4"/><path d="M15.5 15v5"/><path d="M14.5 20h2"/></symbol>
+<symbol id="bi-rows" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></symbol>
+<symbol id="bi-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="bi-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4"/><path d="m10.5 12.5 8.5-8.5 2 2-2 2"/><path d="m14.5 8.5 2.5 2.5"/></symbol>
+<symbol id="bi-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2.5h6"/></symbol>
+<symbol id="bi-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.2"/></symbol>
+<symbol id="bi-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></symbol>
+<symbol id="bi-lock-key" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.2" r="1.3"/><path d="M12 16.5v1.8"/></symbol>
+<symbol id="bi-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="bi-no-phone" viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M3 3l18 18"/></symbol>
+<symbol id="bi-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="19" cy="12" r="1.1"/></symbol>
+<symbol id="bi-logout" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="m15 8 4 4-4 4"/><path d="M19 12H9"/></symbol>
+<symbol id="bi-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></symbol>
+<symbol id="bi-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".9"/></symbol>
+<symbol id="bi-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></symbol>
+<symbol id="bi-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5L16.5 11"/><path d="M5 20h14"/></symbol>
+<symbol id="bi-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.5 5-3 14"/></symbol>
+<symbol id="bi-pin" viewBox="0 0 24 24"><path d="M8.5 4h7l-1.2 6 2.7 2.7H7l2.7-2.7Z"/><path d="M12 12.7V21"/></symbol>
+<symbol id="bi-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></symbol>
+<symbol id="bi-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a9 9 0 0 1 0 12"/></symbol>
+<symbol id="bi-vibrate" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8v8"/><path d="M20 8v8"/></symbol>
+<symbol id="bi-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+<symbol id="bi-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+<symbol id="bi-note" viewBox="0 0 24 24"><path d="M5 4h14v12l-4 4H5Z"/><path d="M15 20v-4h4"/><path d="M8 9h8"/><path d="M8 13h5"/></symbol>
+<symbol id="bi-megaphone" viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h2l9 5V5L6 10H4a1 1 0 0 0-1 1Z"/><path d="M18 9a4 4 0 0 1 0 6"/><path d="M8 14v4h2"/></symbol>
+<symbol id="bi-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+<symbol id="bi-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m5.5 17 4.5-4 3 2.5 2.2-2 3.3 3.5"/></symbol>
+<symbol id="bi-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></symbol>
+<symbol id="bi-upload" viewBox="0 0 24 24"><path d="M12 16V5"/><path d="m7.5 9 4.5-4.5L16.5 9"/><path d="M5 20h14"/></symbol>
+<symbol id="bi-bolt" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6Z"/></symbol>
+<symbol id="bi-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol>
+<symbol id="bi-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2M18 14h2v2M14 18h3M18 19h2"/></symbol>
+<symbol id="bi-edit" viewBox="0 0 24 24"><path d="m4 20 4.1-.9L19 8.2a2.2 2.2 0 0 0-3.1-3.1L5 16l-1 4Z"/><path d="m13.8 5.3 4.9 4.9"/></symbol>
+<symbol id="bi-leave" viewBox="0 0 24 24"><path d="M13 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6"/><path d="M10 12h10"/><path d="m17 8 4 4-4 4"/></symbol>
+<symbol id="bi-chat" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 8.5v6a2.5 2.5 0 0 1-2.5 2.5H10l-4.4 3.3c-.5.4-1.1 0-1.1-.6V17A2.5 2.5 0 0 1 4 14.5z"/></symbol>
+<symbol id="bi-tap" viewBox="0 0 24 24"><path d="M9 15.5V7.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5a1.5 1.5 0 0 1 3 0v.5"/><path d="M15 11.5a1.5 1.5 0 0 1 3 0V16a5 5 0 0 1-5 5h-1.2a4.5 4.5 0 0 1-3.6-1.8l-2.4-3a1.6 1.6 0 0 1 2.4-2.1L9 15.5"/></symbol>
+<symbol id="bi-phone" viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="2.5"/><path d="M10 18h4"/></symbol>
+<symbol id="bi-hourglass" viewBox="0 0 24 24"><path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3c0 4 2.5 5.5 5 9-2.5 3.5-5 5-5 9"/><path d="M17 3c0 4-2.5 5.5-5 9 2.5 3.5 5 5 5 9"/></symbol>
+</defs></svg>
+
   <div id="app-offline-banner" class="app-offline-banner" role="status" aria-live="polite" hidden><span aria-hidden="true">📡</span> <span id="app-offline-text">You're offline — new messages will arrive when your connection returns. Anything you send waits and goes by itself.</span></div>
 <div class="love-hearts" aria-hidden="true"><span>💗</span><span>💞</span><span>❤️</span><span>💗</span><span>💘</span><span>💞</span></div>
   <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
@@ -166,7 +222,7 @@
 
       <!-- v149: web entry that downloads the Android APK (hidden inside the Android app itself) -->
       <div class="download-app-link-row">
-        <a id="download-android-link" class="download-app-link" href="https://github.com/arifin-beta/betachat/releases/latest/download/app-release.apk" target="_blank" rel="noopener noreferrer" title="Download the BetaChat Android app (APK)"><span aria-hidden="true">⬇️</span><span>Download Android app</span></a>
+        <a id="download-android-link" class="download-app-link" href="https://github.com/arifin-beta/betachat/releases/latest/download/app-release.apk" target="_blank" rel="noopener noreferrer" title="Download the BetaChat Android app (APK)"><span aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-download"></use></svg></span><span>Download Android app</span></a>
       </div>
       </div>
     </div>
@@ -187,7 +243,7 @@
         <div class="sidebar-user"><div id="sidebar-user-name" class="sidebar-user-name"></div></div>
       </div>
       <div class="chat-search-wrap" id="chat-search-wrap">
-        <span aria-hidden="true">⌕</span><input id="chat-list-search" type="search" placeholder="Search conversations" aria-label="Search conversations" autocomplete="off" /><button id="chat-list-search-clear" class="chat-search-clear hidden" aria-label="Clear conversation search">×</button>
+        <span aria-hidden="true">⌕</span><input id="chat-list-search" type="search" placeholder="Search conversations" aria-label="Search conversations" title="Search conversations (press /)" autocomplete="off" /><button id="chat-list-search-clear" class="chat-search-clear hidden" aria-label="Clear conversation search">×</button>
       </div>
       <div id="chat-filters" class="chat-filters" role="tablist" aria-label="Filter conversations">
         <button type="button" class="chip active" id="chat-filter-all" role="tab" data-filter="all" aria-controls="chat-list" aria-selected="true" tabindex="0">All</button>
@@ -337,7 +393,7 @@
           <input id="bot-attachment-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="hidden" />
           <button type="button" id="poll-btn" class="icon-btn attach-btn" title="Create a poll" aria-label="Create a poll"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="12" width="3.4" height="8" rx="1"/><rect x="10.3" y="7" width="3.4" height="13" rx="1"/><rect x="16.6" y="4" width="3.4" height="16" rx="1"/></svg></button>
           <button type="button" id="format-toggle-btn" class="icon-btn attach-btn" title="Text formatting" aria-label="Text formatting"><b>Aa</b></button>
-          <button type="button" id="schedule-btn" class="icon-btn attach-btn" title="Schedule message" aria-label="Schedule message">⏰</button>
+          <button type="button" id="schedule-btn" class="icon-btn attach-btn" title="Schedule message" aria-label="Schedule message"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-clock"></use></svg></button>
           <button type="button" id="voice-btn" class="icon-btn attach-btn hidden" title="Record a voice message" aria-label="Record a voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg></button>
             </div>
           </div>
@@ -389,119 +445,119 @@
           <span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="manage-users-btn" class="chat-settings-row hidden" data-cap-show="global.admins" title="Manage users">
-          <span class="chat-settings-row-icon">🛡️</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-shield"></use></svg></span>
           <span class="chat-settings-row-label">Manage users</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="friends-btn" class="chat-settings-row" title="Friends">
-          <span class="chat-settings-row-icon">👥</span><span class="chat-settings-row-label">Friends</span><span id="friends-badge" class="badge-dot hidden"></span><span class="chat-settings-row-arrow">›</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-users"></use></svg></span><span class="chat-settings-row-label">Friends</span><span id="friends-badge" class="badge-dot hidden"></span><span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="owner-dashboard-btn" class="chat-settings-row hidden" data-cap-show="global.dashboard" title="Owner Dashboard">
-          <span class="chat-settings-row-icon">📊</span><span class="chat-settings-row-label">Owner Dashboard</span><span class="chat-settings-row-arrow">›</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-chart"></use></svg></span><span class="chat-settings-row-label">Owner Dashboard</span><span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="admin-dashboard-btn" class="chat-settings-row hidden" data-cap-show="moderation.dashboard" title="Admin dashboard — reports, help requests, members">
-          <span class="chat-settings-row-icon">🛡️</span><span class="chat-settings-row-label">Admin dashboard</span><span id="admin-dashboard-badge" class="badge-dot hidden"></span><span class="chat-settings-row-arrow">›</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-shield"></use></svg></span><span class="chat-settings-row-label">Admin dashboard</span><span id="admin-dashboard-badge" class="badge-dot hidden"></span><span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="reports-btn" class="chat-settings-row hidden" data-cap-show="moderation.reports" title="Reports">
-          <span class="chat-settings-row-icon">⚑</span><span class="chat-settings-row-label">Reports</span><span id="reports-badge" class="badge-dot hidden"></span><span class="chat-settings-row-arrow">›</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-flag"></use></svg></span><span class="chat-settings-row-label">Reports</span><span id="reports-badge" class="badge-dot hidden"></span><span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="bot-requests-btn" class="chat-settings-row hidden" data-cap-show="moderation.helpRequests" title="Admin help requests & bot conversations">
-          <span class="chat-settings-row-icon">🤖</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-bot"></use></svg></span>
           <span class="chat-settings-row-label">Admin & bot requests</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
         <div class="settings-section-label">Preferences</div>
         <button id="theme-toggle-btn" class="chat-settings-row" title="Toggle dark/light mode">
-          <span id="theme-toggle-icon" class="chat-settings-row-icon">🌙</span>
+          <span id="theme-toggle-icon" class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-moon"></use></svg></span>
           <span class="chat-settings-row-label">Dark / light mode</span>
         </button>
         <button id="birthday-toggle-btn" class="chat-settings-row settings-extra" title="Birthday theme" aria-pressed="false">
-          <span id="birthday-toggle-icon" class="chat-settings-row-icon">🎂</span>
+          <span id="birthday-toggle-icon" class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-cake"></use></svg></span>
           <span class="chat-settings-row-label">Birthday theme</span>
           <span id="birthday-toggle-status" class="chat-settings-row-sub">Off</span>
         </button>
         <button id="festive-skin-toggle-btn" class="chat-settings-row settings-extra" title="Festive skin">
-          <span class="chat-settings-row-icon">🎉</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-sparkles"></use></svg></span>
           <span class="chat-settings-row-label">Festive skin</span>
           <span id="festive-skin-toggle-status" class="chat-settings-row-sub">Off</span>
         </button>
         <button id="accent-color-btn" class="chat-settings-row settings-extra" title="Accent colour">
-          <span class="chat-settings-row-icon">🎨</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-palette"></use></svg></span>
           <span class="chat-settings-row-label">Accent colour</span>
           <span id="accent-color-status" class="chat-settings-row-sub">Default</span>
         </button>
         <button id="style-toggle-btn" class="chat-settings-row settings-extra" title="Style">
-          <span class="chat-settings-row-icon" aria-hidden="true">🎭</span>
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-wand"></use></svg></span>
           <span class="chat-settings-row-label">Style</span>
           <span id="style-toggle-status" class="chat-settings-row-sub">Native</span>
         </button>
         <button id="install-app-btn" class="chat-settings-row" title="Install app">
-          <span class="chat-settings-row-icon">📲</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-install"></use></svg></span>
           <span class="chat-settings-row-label">Install app</span>
           <span id="install-app-status" class="chat-settings-row-sub">Not installed</span>
         </button>
         <button id="notify-toggle-btn" class="chat-settings-row" title="Enable notifications">
-          <span id="notify-toggle-icon" class="chat-settings-row-icon">🔕</span>
+          <span id="notify-toggle-icon" class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-bell-off"></use></svg></span>
           <span class="chat-settings-row-label">Notifications</span>
           <span id="notify-toggle-status" class="chat-settings-row-sub"></span>
         </button>
         <button id="export-all-btn" class="chat-settings-row settings-extra" title="Backup all chats to a local file">
-          <span class="chat-settings-row-icon">💾</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-save"></use></svg></span>
           <span class="chat-settings-row-label">Export all chats</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="font-size-btn" class="chat-settings-row" title="Message text size">
-          <span class="chat-settings-row-icon">🔠</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-type"></use></svg></span>
           <span class="chat-settings-row-label">Text size</span>
           <span id="font-size-status" class="chat-settings-row-sub">Medium</span>
         </button>
         <button id="density-btn" class="chat-settings-row settings-extra" title="Compact chat list">
-          <span class="chat-settings-row-icon">📏</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-rows"></use></svg></span>
           <span class="chat-settings-row-label">Compact chat list</span>
           <span id="density-status" class="chat-settings-row-sub">Off</span>
         </button>
         <button id="theme-auto-btn" class="chat-settings-row settings-extra" title="Dark/light automatic by time of day">
-          <span class="chat-settings-row-icon">🌗</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-contrast"></use></svg></span>
           <span class="chat-settings-row-label">Auto dark mode (7 PM–7 AM)</span>
           <span id="theme-auto-status" class="chat-settings-row-sub">Off</span>
         </button>
         <button id="mention-keywords-btn" class="chat-settings-row settings-extra" title="Custom mention keywords for notifications">
-          <span class="chat-settings-row-icon">🔑</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-key"></use></svg></span>
           <span class="chat-settings-row-label">Mention keywords</span>
           <span id="mention-keywords-status" class="chat-settings-row-sub">None</span>
         </button>
         <button id="lock-timeout-btn" class="chat-settings-row settings-extra" title="Auto-lock locked chats after the app goes to the background">
-          <span class="chat-settings-row-icon">⏲</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-timer"></use></svg></span>
           <span class="chat-settings-row-label">Auto-lock timeout</span>
           <span id="lock-timeout-status" class="chat-settings-row-sub">Off</span>
         </button>
         <button id="lock-all-btn" class="chat-settings-row settings-extra" title="Lock every locked chat now">
-          <span class="chat-settings-row-icon">🔒</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-lock"></use></svg></span>
           <span class="chat-settings-row-label">Lock all chats now</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="active-devices-btn" class="chat-settings-row" title="Devices signed in to your account (settings sync between them)">
-          <span class="chat-settings-row-icon">💻</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-laptop"></use></svg></span>
           <span class="chat-settings-row-label">Active devices</span>
           <span id="active-devices-status" class="chat-settings-row-sub">1</span>
         </button>
         <button id="web-app-lock-btn" class="chat-settings-row" title="Require a PIN to unlock BetaChat on this device (auto-locks when you switch away)">
-          <span class="chat-settings-row-icon" aria-hidden="true">🔐</span>
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-lock-key"></use></svg></span>
           <span class="chat-settings-row-label">App lock (PIN)</span>
           <span id="web-app-lock-status" class="chat-settings-row-sub">Off</span>
         </button>
         <button id="scheduled-btn" class="chat-settings-row settings-extra" title="Messages scheduled to send later from this device">
-          <span class="chat-settings-row-icon">⏰</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-clock"></use></svg></span>
           <span class="chat-settings-row-label">Scheduled messages</span>
           <span id="scheduled-status" class="chat-settings-row-sub">0</span>
         </button>
         <button id="block-screenshots-btn" class="chat-settings-row native-only" title="Block screenshots and screen recording in the Android app">
-          <span class="chat-settings-row-icon">📵</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-no-phone"></use></svg></span>
           <span class="chat-settings-row-label">Block screenshots</span>
           <span id="block-screenshots-status" class="chat-settings-row-sub">On</span>
         </button>
         <button id="settings-more-toggle" class="chat-settings-row settings-more-toggle" type="button" aria-expanded="false" title="Show more settings">
-          <span class="chat-settings-row-icon" aria-hidden="true">⋯</span>
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-more"></use></svg></span>
           <span class="chat-settings-row-label">More settings</span>
           <span class="chat-settings-row-arrow" aria-hidden="true">⌄</span>
         </button>
@@ -509,35 +565,35 @@
       <div class="chat-settings-list settings-danger-zone">
         <div class="settings-section-label">Account actions</div>
         <button id="logout-btn" class="chat-settings-row danger" title="Sign out">
-          <span class="chat-settings-row-icon">⎋</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-logout"></use></svg></span>
           <span class="chat-settings-row-label">Sign out</span>
         </button>
       </div>
       <div class="chat-settings-list settings-about">
         <div class="settings-section-label">About</div>
         <button id="onboarding-btn" class="chat-settings-row" type="button" title="Show the quick tour again">
-          <span class="chat-settings-row-icon" aria-hidden="true">🧭</span>
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-compass"></use></svg></span>
           <span class="chat-settings-row-label">How BetaChat works</span>
           <span class="chat-settings-row-arrow" aria-hidden="true">›</span>
         </button>
         <button id="report-problem-btn" class="chat-settings-row" type="button" title="Copy app diagnostics to include in a bug report">
-          <span class="chat-settings-row-icon" aria-hidden="true">🛠️</span>
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-alert"></use></svg></span>
           <span class="chat-settings-row-label">Report a problem</span>
           <span class="chat-settings-row-sub">Copy diagnostics</span>
         </button>
         <!-- v149: native-only update row; web users get the direct APK download link below -->
         <button id="check-update-btn" class="chat-settings-row native-only" type="button" title="Check for an app update">
-          <span class="chat-settings-row-icon" aria-hidden="true">🔄</span>
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-refresh"></use></svg></span>
           <span class="chat-settings-row-label">Check for updates</span>
           <span id="check-update-status" class="chat-settings-row-sub">Tap to check</span>
         </button>
         <a class="chat-settings-row about-download-link" href="https://github.com/arifin-beta/betachat/releases/latest/download/app-release.apk" target="_blank" rel="noopener noreferrer" title="Download the BetaChat Android app (APK)">
-          <span class="chat-settings-row-icon" aria-hidden="true">⬇️</span>
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-download"></use></svg></span>
           <span class="chat-settings-row-label">Download Android app</span>
           <span class="chat-settings-row-arrow" aria-hidden="true">↗</span>
         </a>
         <a class="chat-settings-row about-github-link" href="https://github.com/arifin-beta/betachat" target="_blank" rel="noopener noreferrer" title="BetaChat source on GitHub">
-          <span class="chat-settings-row-icon" aria-hidden="true">☆</span>
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-code"></use></svg></span>
           <span class="chat-settings-row-label">Source on GitHub</span>
           <span class="chat-settings-row-arrow" aria-hidden="true">↗</span>
         </a>
@@ -562,111 +618,116 @@
       <div class="chat-settings-list">
         <div class="settings-section-label">Appearance</div>
         <button id="wallpaper-btn" class="chat-settings-row" title="Chat wallpaper">
-          <span class="chat-settings-row-icon">🎨</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-palette"></use></svg></span>
           <span class="chat-settings-row-label">Chat wallpaper</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
         <div class="settings-section-label">Privacy</div>
-        <button id="disappearing-btn" class="chat-settings-row" title="Disappearing messages">
-          <span class="chat-settings-row-icon">⏱</span>
+        <button id="disappearing-btn" class="chat-settings-row settings-extra" title="Disappearing messages">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-hourglass"></use></svg></span>
           <span class="chat-settings-row-label">Disappearing messages</span>
           <span id="disappearing-status" class="chat-settings-row-sub">Off</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="mute-chat-btn" class="chat-settings-row" title="Mute this chat">
-          <span class="chat-settings-row-icon">🔕</span><span class="chat-settings-row-label">Mute notifications</span><span id="mute-chat-status" class="chat-settings-row-sub">Off</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-bell-off"></use></svg></span><span class="chat-settings-row-label">Mute notifications</span><span id="mute-chat-status" class="chat-settings-row-sub">Off</span>
         </button>
         <button id="pin-chat-btn" class="chat-settings-row" title="Pin this chat to the top">
-          <span class="chat-settings-row-icon">📌</span><span id="pin-chat-label" class="chat-settings-row-label">Pin chat</span><span class="chat-settings-row-arrow">›</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-pin"></use></svg></span><span id="pin-chat-label" class="chat-settings-row-label">Pin chat</span><span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="archive-chat-btn" class="chat-settings-row" title="Archive this chat">
-          <span class="chat-settings-row-icon">🗄</span><span id="archive-chat-label" class="chat-settings-row-label">Archive chat</span><span class="chat-settings-row-arrow">›</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-archive"></use></svg></span><span id="archive-chat-label" class="chat-settings-row-label">Archive chat</span><span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="lock-chat-btn" class="chat-settings-row" title="Lock this chat with a password">
-          <span class="chat-settings-row-icon">🔒</span><span class="chat-settings-row-label">Lock chat</span><span id="lock-chat-status" class="chat-settings-row-sub">Off</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-lock"></use></svg></span><span class="chat-settings-row-label">Lock chat</span><span id="lock-chat-status" class="chat-settings-row-sub">Off</span>
         </button>
-        <button id="chat-notify-mode-btn" class="chat-settings-row" title="Notifications for this chat">
-          <span class="chat-settings-row-icon">🔔</span><span class="chat-settings-row-label">Notifications</span><span id="chat-notify-mode-status" class="chat-settings-row-sub">All</span>
+        <button id="chat-notify-mode-btn" class="chat-settings-row settings-extra" title="Notifications for this chat">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-bell"></use></svg></span><span class="chat-settings-row-label">Notifications</span><span id="chat-notify-mode-status" class="chat-settings-row-sub">All</span>
         </button>
-        <button id="chat-sound-btn" class="chat-settings-row" title="Sound for this chat">
-          <span class="chat-settings-row-icon">🔊</span><span class="chat-settings-row-label">Message sound</span><span id="chat-sound-status" class="chat-settings-row-sub">On</span>
+        <button id="chat-sound-btn" class="chat-settings-row settings-extra" title="Sound for this chat">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-volume"></use></svg></span><span class="chat-settings-row-label">Message sound</span><span id="chat-sound-status" class="chat-settings-row-sub">On</span>
         </button>
-        <button id="chat-vibrate-btn" class="chat-settings-row" title="Vibration for this chat">
-          <span class="chat-settings-row-icon">📳</span><span class="chat-settings-row-label">Vibration</span><span id="chat-vibrate-status" class="chat-settings-row-sub">On</span>
+        <button id="chat-vibrate-btn" class="chat-settings-row settings-extra" title="Vibration for this chat">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-vibrate"></use></svg></span><span class="chat-settings-row-label">Vibration</span><span id="chat-vibrate-status" class="chat-settings-row-sub">On</span>
         </button>
-        <button id="chat-silent-btn" class="chat-settings-row" title="Silent hours for this chat (e.g. 22:00-07:00)">
-          <span class="chat-settings-row-icon">🌙</span><span class="chat-settings-row-label">Silent hours</span><span id="chat-silent-status" class="chat-settings-row-sub">Off</span>
+        <button id="chat-silent-btn" class="chat-settings-row settings-extra" title="Silent hours for this chat (e.g. 22:00-07:00)">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-moon"></use></svg></span><span class="chat-settings-row-label">Silent hours</span><span id="chat-silent-status" class="chat-settings-row-sub">Off</span>
         </button>
-        <button id="chat-folder-btn" class="chat-settings-row" title="Assign this chat to a folder">
-          <span class="chat-settings-row-icon">📁</span><span class="chat-settings-row-label">Folder</span><span id="chat-folder-status" class="chat-settings-row-sub">None</span>
+        <button id="chat-folder-btn" class="chat-settings-row settings-extra" title="Assign this chat to a folder">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-folder"></use></svg></span><span class="chat-settings-row-label">Folder</span><span id="chat-folder-status" class="chat-settings-row-sub">None</span>
         </button>
-        <button id="new-folder-btn" class="chat-settings-row" title="Create a new chat folder">
-          <span class="chat-settings-row-icon">➕</span><span class="chat-settings-row-label">New folder…</span><span class="chat-settings-row-arrow">›</span>
+        <button id="new-folder-btn" class="chat-settings-row settings-extra" title="Create a new chat folder">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-plus"></use></svg></span><span class="chat-settings-row-label">New folder…</span><span class="chat-settings-row-arrow">›</span>
         </button>
-        <button id="chat-note-btn" class="chat-settings-row" title="Pin a local note at the top of this chat">
-          <span class="chat-settings-row-icon">📝</span><span class="chat-settings-row-label">Pinned note</span><span id="chat-note-status" class="chat-settings-row-sub">None</span>
+        <button id="chat-note-btn" class="chat-settings-row settings-extra" title="Pin a local note at the top of this chat">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-note"></use></svg></span><span class="chat-settings-row-label">Pinned note</span><span id="chat-note-status" class="chat-settings-row-sub">None</span>
         </button>
-        <button id="group-announce-btn" class="chat-settings-row" title="Local group announcement banner">
-          <span class="chat-settings-row-icon">📢</span><span class="chat-settings-row-label">Group announcement</span><span id="group-announce-status" class="chat-settings-row-sub">None</span>
+        <button id="group-announce-btn" class="chat-settings-row settings-extra" title="Local group announcement banner">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-megaphone"></use></svg></span><span class="chat-settings-row-label">Group announcement</span><span id="group-announce-status" class="chat-settings-row-sub">None</span>
         </button>
-        <button id="member-activity-btn" class="chat-settings-row" title="Member activity summary">
-          <span class="chat-settings-row-icon">📊</span><span class="chat-settings-row-label">Member activity</span><span class="chat-settings-row-arrow">›</span>
+        <button id="member-activity-btn" class="chat-settings-row settings-extra" title="Member activity summary">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-chart"></use></svg></span><span class="chat-settings-row-label">Member activity</span><span class="chat-settings-row-arrow">›</span>
         </button>
-        <button id="sound-toggle-btn" class="chat-settings-row" title="Sounds &amp; vibration across the app">
-          <span class="chat-settings-row-icon">🔔</span><span class="chat-settings-row-label">Sounds &amp; vibration</span><span id="sound-toggle-status" class="chat-settings-row-sub">On</span>
+        <button id="sound-toggle-btn" class="chat-settings-row settings-extra" title="Sounds &amp; vibration across the app">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-bell"></use></svg></span><span class="chat-settings-row-label">Sounds &amp; vibration</span><span id="sound-toggle-status" class="chat-settings-row-sub">On</span>
         </button>
         <div class="settings-section-label">Chat</div>
         <button id="search-btn" class="chat-settings-row" title="Search messages">
-          <span class="chat-settings-row-icon">🔍</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-search"></use></svg></span>
           <span class="chat-settings-row-label">Search messages</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="media-gallery-btn" class="chat-settings-row" title="Media, links and docs">
-          <span class="chat-settings-row-icon">🖼</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-image"></use></svg></span>
           <span class="chat-settings-row-label">Media, links &amp; docs</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
-        <button id="date-jump-btn" class="chat-settings-row" title="Jump to a date">
-          <span class="chat-settings-row-icon">📅</span>
+        <button id="date-jump-btn" class="chat-settings-row settings-extra" title="Jump to a date">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-calendar"></use></svg></span>
           <span class="chat-settings-row-label">Jump to date</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
-        <button id="export-chat-btn" class="chat-settings-row" title="Export this chat to a local file">
-          <span class="chat-settings-row-icon">📤</span>
+        <button id="export-chat-btn" class="chat-settings-row settings-extra" title="Export this chat to a local file">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-upload"></use></svg></span>
           <span class="chat-settings-row-label">Export chat</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
-        <button id="quick-react-btn" class="chat-settings-row" title="Choose the double-tap reaction emoji">
-          <span class="chat-settings-row-icon">⚡</span>
+        <button id="quick-react-btn" class="chat-settings-row settings-extra" title="Choose the double-tap reaction emoji">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-bolt"></use></svg></span>
           <span class="chat-settings-row-label">Double-tap reaction</span>
           <span id="quick-react-status" class="chat-settings-row-sub">❤️</span>
         </button>
         <button id="members-btn" class="chat-settings-row" title="View members">
-          <span class="chat-settings-row-icon">👥</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-users"></use></svg></span>
           <span id="chat-settings-members-label" class="chat-settings-row-label">Members</span>
           <span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="copy-invite-link-btn" class="chat-settings-row" title="Copy invite link">
-          <span class="chat-settings-row-icon">🔗</span><span class="chat-settings-row-label">Copy invite link</span><span class="chat-settings-row-arrow">›</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-link"></use></svg></span><span class="chat-settings-row-label">Copy invite link</span><span class="chat-settings-row-arrow">›</span>
         </button>
-        <button id="show-invite-qr-btn" class="chat-settings-row" title="Show invite QR code">
-          <span class="chat-settings-row-icon">🔳</span><span class="chat-settings-row-label">Show invite QR code</span><span class="chat-settings-row-arrow">›</span>
+        <button id="show-invite-qr-btn" class="chat-settings-row settings-extra" title="Show invite QR code">
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-qr"></use></svg></span><span class="chat-settings-row-label">Show invite QR code</span><span class="chat-settings-row-arrow">›</span>
         </button>
         <div class="settings-section-label" id="chat-settings-group-label">Group</div>
         <button id="group-edit-btn" class="chat-settings-row" title="Edit group details">
-          <span class="chat-settings-row-icon">✏️</span><span class="chat-settings-row-label">Edit group details</span><span class="chat-settings-row-arrow">›</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-edit"></use></svg></span><span class="chat-settings-row-label">Edit group details</span><span class="chat-settings-row-arrow">›</span>
         </button>
         <button id="add-member-btn" class="chat-settings-row" title="Add someone to this chat">
-          <span class="chat-settings-row-icon">➕</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-plus"></use></svg></span>
           <span class="chat-settings-row-label">Add member</span>
           <span class="chat-settings-row-arrow">›</span>
+        </button>
+        <button id="chat-settings-more-toggle" class="chat-settings-row chat-settings-more-toggle" type="button" aria-expanded="false" title="Show more chat options">
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-more"></use></svg></span>
+          <span class="chat-settings-row-label">More options</span>
+          <span class="chat-settings-row-arrow" aria-hidden="true">⌄</span>
         </button>
       </div>
 
       <div class="chat-settings-list settings-danger-zone">
         <div class="settings-section-label">Danger zone</div>
         <button id="leave-chat-btn" class="chat-settings-row danger" title="Leave this chat">
-          <span class="chat-settings-row-icon">🚪</span>
+          <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-leave"></use></svg></span>
           <span class="chat-settings-row-label">Leave chat</span>
         </button>
       </div>
@@ -848,19 +909,24 @@
       <div class="modal-header"><div class="modal-title" id="onboarding-title">Welcome to BetaChat</div><button id="onboarding-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
       <div class="onboarding-steps">
         <div class="onboarding-step">
-          <span class="onboarding-step-icon" aria-hidden="true">💬</span>
+          <span class="onboarding-step-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-chat"></use></svg></span>
           <div><strong>Chats &amp; groups</strong><p>Everything starts in Chats. Join a group with an invite code, or tap the + menu in a chat to send photos, files, polls and voice notes.</p></div>
           <span class="onboarding-step-num" aria-hidden="true">1</span>
         </div>
         <div class="onboarding-step">
-          <span class="onboarding-step-icon" aria-hidden="true">🔒</span>
+          <span class="onboarding-step-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-lock"></use></svg></span>
           <div><strong>Privacy that stays on</strong><p>Open a chat's menu → Lock chat to protect it with a password. Locked chats block copy, forward and select, and lock themselves again when you leave. In the Android app you can also block screenshots.</p></div>
           <span class="onboarding-step-num" aria-hidden="true">2</span>
         </div>
         <div class="onboarding-step">
-          <span class="onboarding-step-icon" aria-hidden="true">💻</span>
+          <span class="onboarding-step-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-laptop"></use></svg></span>
           <div><strong>Same settings, every device</strong><p>Pins, folders, theme and other preferences stay in sync. Check Settings → Active devices to see where you're signed in, or sign out everywhere at once.</p></div>
           <span class="onboarding-step-num" aria-hidden="true">3</span>
+        </div>
+        <div class="onboarding-step">
+          <span class="onboarding-step-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-tap"></use></svg></span>
+          <div><strong>Handy gestures</strong><p>Long-press (or right-click) a message for actions — react, reply, copy, forward, delete. Swipe a message right to reply, double-tap to send a quick reaction, and press <kbd>/</kbd> on a keyboard to search chats.</p></div>
+          <span class="onboarding-step-num" aria-hidden="true">4</span>
         </div>
       </div>
       <div class="modal-gap"></div>
@@ -1032,7 +1098,7 @@
         </label>
       </div>
       <button id="share-profile-btn" class="chat-settings-row" title="Share your profile">
-        <span class="chat-settings-row-icon">🔗</span><span class="chat-settings-row-label">Share my profile</span><span class="chat-settings-row-arrow">›</span>
+        <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-link"></use></svg></span><span class="chat-settings-row-label">Share my profile</span><span class="chat-settings-row-arrow">›</span>
       </button>
       <div class="modal-gap"></div>
       <button id="profile-save-btn" class="button full">Save</button>
@@ -1206,6 +1272,7 @@
       <div id="story-reaction-bar" class="story-reaction-bar"></div>
       <div id="story-viewers-count" class="story-viewers-count"></div>
     </div>
+    <div class="story-viewer-hint" aria-hidden="true">← → move · Esc close</div>
   </div>
 
   <!-- PROFILE VIEW (someone's profile page) -->
@@ -1859,16 +1926,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=164.0.0"></script>
-  <script src="js/audit-log.js?v=164.0.0"></script>
-  <script src="js/notify.js?v=164.0.0"></script>
-  <script src="js/sparkline.js?v=164.0.0"></script>
-  <script src="js/birthdays.js?v=164.0.0"></script>
-  <script src="js/anniversaries.js?v=164.0.0"></script>
-  <script src="js/voicenotes.js?v=164.0.0"></script>
-  <script src="js/sanitize.js?v=164.0.0"></script>
-  <script src="js/app.js?v=164.0.0"></script>
-  <script src="js/ui.js?v=164.0.0"></script>
+  <script src="js/permissions.js?v=165.0.0"></script>
+  <script src="js/audit-log.js?v=165.0.0"></script>
+  <script src="js/notify.js?v=165.0.0"></script>
+  <script src="js/sparkline.js?v=165.0.0"></script>
+  <script src="js/birthdays.js?v=165.0.0"></script>
+  <script src="js/anniversaries.js?v=165.0.0"></script>
+  <script src="js/voicenotes.js?v=165.0.0"></script>
+  <script src="js/sanitize.js?v=165.0.0"></script>
+  <script src="js/app.js?v=165.0.0"></script>
+  <script src="js/ui.js?v=165.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>

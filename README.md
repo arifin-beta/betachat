@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v164 · 30 December 2026 |
+| **Source snapshot** | v165 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,19 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### UX polish round (v165)
+
+- **Chat info declutter:** the in-chat settings sheet keeps the core actions up front (wallpaper, mute, pin, archive, lock, search, media, members, invite, group admin) and folds the rest (disappearing, per-chat notifications/sound/vibration/silent hours, folders, pinned note, group announcement, member activity, sounds & vibration, export, jump to date, double-tap reaction, invite QR) under a rotating **More options** toggle; Escape collapses it.
+- **Onboarding gestures step:** the welcome tour adds a 4th numbered step covering long-press/right-click message actions, swipe-to-reply, double-tap reaction and the `/` search shortcut.
+- **Toasts upgraded:** identical messages bump the visible toast instead of stacking clones, the stack is capped at 3, and any toast can be tapped to dismiss.
+- **Keyboard shortcut:** press `/` to jump to chat search (ignored while typing or when a modal is open); `Escape` clears or blurs the search.
+- **Small touches:** themed text selection, balanced headings, kbd style for shortcut hints.
+- **Chat list quick pin (desktop):** hovering or focusing a chat row reveals a pin button in the top-right corner (replaces the timestamp while hovered); it toggles pin with a toast. Touch devices keep long-press bulk actions.
+- **Chat info summary card + profile editor polish:** the chat info header becomes a rounded tokenized card behind the avatar/name/meta; the profile editor gets uppercase section labels, a roomier avatar card and clearer button spacing.
+- **Story viewer keyboard hint:** a subtle "← → move · Esc close" pill appears on desktop while viewing stories; the empty conversation card gains a subtle gesture tip line.
+- **Unified SVG icon system:** every emoji icon in Settings, Chat info, onboarding, the pinned marker, the quick-pin button, the schedule button, device rows and the download links is replaced by a self-hosted inline-SVG symbol sprite (~55 clean 24px line icons, stroke `currentColor`) that inherits theme and accent colours; theme and notification toggles swap SVG sun/moon and bell/bell-off live.
+- Tests: new `tests/ux-v165.cjs`; web 165.0.0 / cache `betachat-shell-v165`; Android 165.0.0 / versionCode 27.
 
 ### Security polish, declutter & onboarding (v164)
 

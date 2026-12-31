@@ -206,6 +206,7 @@ onboardingBackdrop.classList.add("hidden");
 const onboardingCloseBtn = makeEl();
 const onboardingDoneBtn = makeEl();
 const chatSettingsBackdrop = makeEl();
+const chatSettingsMoreToggle = makeEl();
 const webAppLockBtn = makeEl();
 const webAppLockStatus = makeEl();
 const screenWeblock = makeEl();
@@ -243,6 +244,7 @@ const ctx = {
   escapeHtml: (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
   escapeAttr: (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
   showToast: (msg, kind) => { toasts.push({ msg, kind }); },
+  iconSvg: (name) => '<svg data-icon="' + name + '"></svg>',
   currentGroupsCache: { g1: { name: "School Group" } },
   hadAuthenticatedSession: true,
   clearPushRegistration: () => {},
@@ -269,6 +271,7 @@ const ctx = {
   onboardingCloseBtn,
   onboardingDoneBtn,
   chatSettingsBackdrop,
+  chatSettingsMoreToggle,
   webAppLockBtn,
   webAppLockStatus,
   screenWeblock,
