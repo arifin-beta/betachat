@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "165.0.0";
-const BETACHAT_RELEASE = "v165";
+const BETACHAT_VERSION = "167.0.0";
+const BETACHAT_RELEASE = "v167";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -103,7 +103,10 @@ if (typeof window !== "undefined" && window.addEventListener) {
 // ---------- theme (applied immediately, before anything else renders) ----------
 (function () {
   // Dark is the default look; light mode is remembered when the user picks it.
-  const light = safeStorageGet("betachat-theme") === "light";
+  // v166: on a first visit (no saved choice) follow the OS colour scheme.
+  const storedTheme = safeStorageGet("betachat-theme");
+  const prefersLight = !storedTheme && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches;
+  const light = storedTheme === "light" || prefersLight;
   document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
   // Professional / Native style (Settings → Style, or the one-time welcome picker).
   // Native (friendly green) is the default; Professional (clean corporate blue) is opt-in.
@@ -205,8 +208,7 @@ function validTimestampMs(value) {
 }
 function timeLabel(ts) {
   const timestamp = validTimestampMs(ts);
-  if (timestamp === null) return "Date unavailable";
-  const d = new Date(timestamp);
+  if (timestamp === null) return "Date unavailable";  const d = new Date(timestamp);
   const key = Math.floor(timestamp / 60000) + "|" + calendarDay();
   const hit = timeLabelCache.get(key);
   if (hit !== undefined) return hit;
@@ -228,6 +230,12 @@ function timeLabel(ts) {
   if (timeLabelCache.size > 400) timeLabelCache.clear();     // bounded
   timeLabelCache.set(key, label);
   return label;
+}
+// v166: full local date/time for hover tooltips on chat-list + bubble timestamps.
+function fullTimeTitle(ts) {
+  const timestamp = validTimestampMs(ts);
+  if (timestamp === null) return "";
+  try { return new Date(timestamp).toLocaleString(); } catch (_) { return ""; }
 }
 // v138: bubble timestamps always show the clock ("8:15 AM"), never the date —
 // the date divider above the day already says "Today" / "Yesterday" / "Dec 15",
@@ -610,7 +618,7 @@ function showToast(message, tone) {
   toast.className = "app-toast " + (tone || "info");
   toast.dataset.msg = text;
   toast.title = "Tap to dismiss";
-  toast.innerHTML = `<span class="toast-mark">${tone === "error" ? "!" : tone === "success" ? "✓" : "i"}</span><span></span>`;
+  toast.innerHTML = `<span class="toast-mark">${iconSvg(tone === "error" ? "alert" : tone === "success" ? "check" : "info")}</span><span></span>`;
   toast.querySelector("span:last-child").textContent = text;
   toast.addEventListener("click", () => {
     if (toast.__bcToastTimer) clearTimeout(toast.__bcToastTimer);
@@ -3508,7 +3516,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v165 (" + (d.swNamespace || "betachat-shell-v165") + ")");
+    diagSet("owner-diag-version", "v167 (" + (d.swNamespace || "betachat-shell-v167") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -4599,6 +4607,11 @@ function updateNativeBars() {
 function updateThemeBtn() {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   themeToggleIcon.innerHTML = iconSvg(isDark ? "sun" : "moon");
+  // v166: keep the browser chrome colour in step with the active theme.
+  try {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", isDark ? "#0b1517" : "#f2f7f5");
+  } catch (_) {}
   updateNativeBars();
 }
 updateThemeBtn();
@@ -6952,6 +6965,11 @@ function renderChatList() {
     const lastRead = myReadsCache[g.code] || 0;
     if ((g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username) unreadCount++;
   });
+  // v167: surface the unread count in the browser tab title.
+  try {
+    const docTitle = unreadCount > 0 ? "(" + unreadCount + ") BetaChat" : "BetaChat";
+    if (document.title !== docTitle) document.title = docTitle;
+  } catch (_) {}
   if (groups.length === 0 && archivedGroups.length === 0 && privateGroups.length === 0) {
     let empty = chatListEl.querySelector(".empty-list-msg");
     const loadingChats = !chatQuery && !chatsLoadedOnce;
@@ -7009,6 +7027,7 @@ function renderChatList() {
       const nameHtml = escapeHtml(rowName) + bdayTag + (g.isDirect && otherMemberKeys(g)[0] ? sweetheartNameHtml(otherMemberKeys(g)[0]) : "") + (pinnedNow ? ' <span class="chat-row-pin" title="Pinned" aria-label="Pinned">' + pinIcon + '</span>' : "");
       const metaText = lockedNow ? "Locked chat" : (draftPreview ? "Draft: " + draftPreview : (g.lastMessage || (g.isDirect ? "Start a conversation" : memberCount + " member" + (memberCount !== 1 ? "s" : ""))));
       const timeText = privateNow ? "" : (g.lastActivity ? timeLabel(g.lastActivity) : "");
+      const timeTitle = privateNow ? "" : (typeof fullTimeTitle === "function" ? fullTimeTitle(g.lastActivity) : "");
       const active = activeChatCode === g.code;
       const kind = g.isDirect ? (g.isBotChat ? "bot" : "dm") : "group";
       const ariaLabel = "Open chat: " + rowName + (lockedNow ? " (locked)" : "") + (pinnedNow ? " (pinned)" : "");
@@ -7022,6 +7041,7 @@ function renderChatList() {
         row.setAttribute("role", "button");
         row.tabIndex = 0;
         row.setAttribute("aria-label", ariaLabel);
+        if (active) row.setAttribute("aria-current", "true");
         row.dataset.code = g.code;
         row.dataset.kind = kind;
         if (pinnedNow) row.setAttribute("draggable", "true");
@@ -7033,7 +7053,7 @@ function renderChatList() {
       </div>
       ${pendingRequests > 0 ? `<div class="chat-row-request-badge" title="Pending join requests">${pendingRequests}</div>` : ""}
       <button type="button" class="chat-row-quick-pin${pinnedNow ? " is-pinned" : ""}" tabindex="-1" aria-label="${pinnedNow ? "Unpin chat" : "Pin chat"}" title="${pinnedNow ? "Unpin chat" : "Pin chat"}">${typeof iconSvg === "function" ? iconSvg("pin") : ""}</button>
-      <div class="chat-row-trailing"><span class="chat-row-time">${escapeHtml(timeText)}</span>${unread ? '<span class="chat-row-unread-dot"></span>' : ""}</div>
+      <div class="chat-row-trailing"><span class="chat-row-time"${timeTitle ? ` title="${escapeAttr(timeTitle)}"` : ""}>${escapeHtml(timeText)}</span>${unread ? '<span class="chat-row-unread-dot"></span>' : ""}</div>
     `;
         const quickPinBtn = row.querySelector(".chat-row-quick-pin");
         if (quickPinBtn) {
@@ -7068,6 +7088,8 @@ function renderChatList() {
       } else {
         const prev = row.__bcChat || {};
         if (row.classList.contains("active") !== active) row.classList.toggle("active", active);
+        if (active) { if (row.getAttribute("aria-current") !== "true") row.setAttribute("aria-current", "true"); }
+        else if (row.hasAttribute("aria-current")) row.removeAttribute("aria-current");
         if (row.classList.contains("archived-row") !== archived) row.classList.toggle("archived-row", archived);
         if (row.classList.contains("bulk-selected") !== !!bulkSelected) row.classList.toggle("bulk-selected", !!bulkSelected);
         if (pinnedNow) row.setAttribute("draggable", "true"); else row.removeAttribute("draggable");
@@ -7119,7 +7141,7 @@ function renderChatList() {
         }
         if (prev.timeText !== timeText) {
           const timeEl = row.querySelector(".chat-row-time");
-          if (timeEl) timeEl.textContent = timeText;
+          if (timeEl) { timeEl.textContent = timeText; timeEl.title = timeTitle; }
         }
         if (prev.unread !== !!unread) {
           const trailing = row.querySelector(".chat-row-trailing");
@@ -11601,10 +11623,11 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
       ${questionMessage && isBotVisualQuestion(botFeatureUid() || "", questionMessage.id) ? '<span class="bot-answer-note">Choose the file again to retry.</span>' : ""}
     ` : "";
 
-    const timeInner = '<span class="msg-time">' + clockLabel(m.ts) + '</span>' +
+    const msgTimeTitle = typeof fullTimeTitle === "function" ? fullTimeTitle(m.ts) : "";
+    const timeInner = '<span class="msg-time"' + (msgTimeTitle ? ' title="' + escapeAttr(msgTimeTitle) + '"' : "") + '>' + clockLabel(m.ts) + '</span>' +
       (m.edited && !m.deleted ? '<span class="edited-tag">edited</span>' : "") +
       (m.forwarded && !m.deleted ? '<span class="forwarded-tag">forwarded</span>' : "") +
-      (m.expiresAt && !m.deleted ? '<span class="disappear-tag" title="Disappears automatically">⏱</span>' : "") +
+      (m.expiresAt && !m.deleted ? '<span class="disappear-tag" title="Disappears automatically">' + (typeof iconSvg === "function" ? iconSvg("timer") : "⏱") + '</span>' : "") +
       ticksHtml;
     const showSender = !mine && !m.deleted && !grouped;
     const senderInner = escapeHtml(senderLabel) + verifiedBadgeHtml(senderKeyForBadge);
@@ -13758,6 +13781,75 @@ if (typeof document !== "undefined") document.addEventListener("keydown", (e) =>
   if (chatSettingsBackdrop.classList.contains("extra-open")) setChatExtraOpen(false);
 });
 
+// ---------- v166: fresh timestamps + polish ----------
+// Keep relative chat-list times ("2m", "Yesterday") fresh while the app stays open.
+setInterval(() => {
+  try {
+    if (typeof document === "undefined" || document.visibilityState === "hidden") return;
+    if (!screenApp || screenApp.classList.contains("hidden")) return;
+    if (typeof myKey !== "function" || !myKey()) return;
+    if (typeof renderChatList === "function") renderChatList();
+  } catch (_) {}
+}, 60000);
+
+// ---------- v167: composer file paste + drag-drop, unread title, aria-current ----------
+function sendDroppedFile(file, caption) {
+  if (!file || !activeChatCode) return;
+  const type = String(file.type || "");
+  if (type.indexOf("image/") === 0) { sendImageFile(file, caption); return; }
+  if (type.indexOf("video/") === 0) { sendVideoFile(file, caption); return; }
+  sendGenericFile(file, caption);
+}
+function sendDroppedFiles(fileList, caption) {
+  const files = Array.from(fileList || []);
+  if (!files.length || !activeChatCode) return;
+  files.forEach((file, i) => sendDroppedFile(file, i === 0 ? caption : ""));
+}
+if (typeof draftInput !== "undefined" && draftInput) draftInput.addEventListener("paste", (e) => {
+  const data = e.clipboardData;
+  if (!data || !data.items || !activeChatCode) return;
+  const files = [];
+  for (let i = 0; i < data.items.length; i++) {
+    const item = data.items[i];
+    if (item && item.kind === "file" && typeof item.getAsFile === "function") {
+      const f = item.getAsFile();
+      if (f) files.push(f);
+    }
+  }
+  if (!files.length) return;
+  e.preventDefault();
+  sendDroppedFiles(files, String(draftInput.value || "").trim());
+});
+if (typeof chatView !== "undefined" && chatView) {
+  let dragDepth = 0;
+  const dragHasFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf("Files") >= 0);
+  chatView.addEventListener("dragenter", (e) => {
+    if (!dragHasFiles(e) || !activeChatCode) return;
+    e.preventDefault();
+    dragDepth++;
+    chatView.classList.add("file-drag-over");
+  });
+  chatView.addEventListener("dragover", (e) => {
+    if (!dragHasFiles(e) || !activeChatCode) return;
+    e.preventDefault();
+    try { e.dataTransfer.dropEffect = "copy"; } catch (_) {}
+  });
+  chatView.addEventListener("dragleave", (e) => {
+    if (!dragHasFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) chatView.classList.remove("file-drag-over");
+  });
+  chatView.addEventListener("drop", (e) => {
+    if (!dragHasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    chatView.classList.remove("file-drag-over");
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (!files || !files.length || !activeChatCode) return;
+    sendDroppedFiles(files, String(draftInput.value || "").trim());
+  });
+}
+
 // ---------- polls (groups only) ----------
 // Options are stored keyed by index ("0", "1", …) rather than as a real
 // array — simpler to validate in the database rules (each key/value pair is
@@ -14272,6 +14364,12 @@ function openLightbox(src, fullSrc, originalSrc) {
     nextBtn.addEventListener("click", (ev) => { ev.stopPropagation(); showItem((index + 1) % items.length); });
     backdrop.appendChild(prevBtn);
     backdrop.appendChild(nextBtn);
+    // v166: desktop keyboard hint, matching the story viewer pill.
+    const hint = document.createElement("div");
+    hint.className = "lightbox-hint";
+    hint.setAttribute("aria-hidden", "true");
+    hint.textContent = "← → move · Esc close";
+    backdrop.appendChild(hint);
   }
   let finished = false;
   let slowTimer = null;

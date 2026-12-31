@@ -75,6 +75,38 @@ assert.match(app, /iconSvg\(iconName\)/, "device rows use the SVG phone/laptop i
 assert.match(css, /\.bc-icon \{ width: 18px; height: 18px; display: block; fill: none; stroke: currentColor;/, "icon system styling exists");
 assert.match(css, /\.onboarding-step-icon \{[^}]*place-items: center; width: 40px; height: 40px;/, "onboarding icons become accent tiles");
 
+// v166 static gates: system colour scheme, fresh timestamps + tooltips, lightbox hint, toast icons
+assert.match(app, /window\.matchMedia\("\(prefers-color-scheme: light\)"\)\.matches/, "first visit follows the OS colour scheme");
+assert.match(app, /meta\.setAttribute\("content", isDark \? "#0b1517" : "#f2f7f5"\);/, "theme-color meta follows the active theme");
+assert.match(app, /function fullTimeTitle\(ts\) \{/, "full date/time tooltip helper exists");
+assert.match(app, /const timeTitle = privateNow \? "" : \(typeof fullTimeTitle === "function" \? fullTimeTitle\(g\.lastActivity\) : ""\);/, "chat list timestamps compute a full-date tooltip defensively");
+assert.ok(app.includes('class="chat-row-time"${timeTitle ?'), "chat list timestamps carry a title tooltip");
+assert.match(app, /const msgTimeTitle = typeof fullTimeTitle === "function" \? fullTimeTitle\(m\.ts\) : "";/, "message timestamps carry a full-date tooltip");
+assert.match(app, /toast\.innerHTML = `<span class="toast-mark">\$\{iconSvg\(tone === "error" \? "alert" : tone === "success" \? "check" : "info"\)\}<\/span>/, "toast marks use SVG icons");
+assert.match(app, /hint\.className = "lightbox-hint";/, "lightbox adds the desktop keyboard hint");
+assert.match(app, /\/\/ ---------- v166: fresh timestamps \+ polish ----------[\s\S]*?setInterval\(\(\) => \{[\s\S]*?renderChatList\(\);[\s\S]*?\}, 60000\)/, "chat list timestamps refresh every minute");
+assert.ok(html.includes('<symbol id="bi-check"') && html.includes('<symbol id="bi-info"'), "sprite has check + info toast icons");
+assert.match(css, /\.toast-mark svg \{ width: 13px; height: 13px; stroke-width: 2\.2; \}/, "toast icon mark is sized");
+assert.match(css, /\.lightbox-hint \{ display: block; position: fixed; left: 50%; bottom: 54px;/, "lightbox hint is styled for desktop");
+
+// v167 static gates: paste + drag-drop files, unread tab title, aria-current row
+assert.match(app, /function sendDroppedFiles\(fileList, caption\) \{/, "dropped/pasted file router exists");
+assert.match(app, /draftInput\.addEventListener\("paste", \(e\) => \{/, "composer accepts pasted image/file clipboard items");
+assert.match(app, /chatView\.addEventListener\("dragenter"[\s\S]*?chatView\.classList\.add\("file-drag-over"\);/, "dragging files over a chat shows the drop cue");
+assert.match(app, /chatView\.addEventListener\("drop"[\s\S]*?sendDroppedFiles\(files, String\(draftInput\.value \|\| ""\)\.trim\(\)\);/, "dropping files sends them to the open chat");
+assert.match(css, /\.chat-view\.file-drag-over::after \{ content: "Drop to send";/, "drop cue overlay is styled");
+assert.match(app, /const docTitle = unreadCount > 0 \? "\(" \+ unreadCount \+ "\) BetaChat" : "BetaChat";/, "unread count is shown in the tab title");
+assert.match(app, /if \(active\) row\.setAttribute\("aria-current", "true"\);/, "active chat row gets aria-current");
+assert.match(app, /else if \(row\.hasAttribute\("aria-current"\)\) row\.removeAttribute\("aria-current"\);/, "aria-current clears when a chat is no longer active");
+
+// v167b UI polish: SVG row arrows + native color-scheme
+assert.ok(html.includes('<symbol id="bi-chevron"') && html.includes('<symbol id="bi-external"'), "sprite has chevron + external icons");
+assert.ok(!/chat-settings-row-arrow"[^>]*>[›↗⌄]/.test(html), "row arrows are SVG, not text glyphs");
+assert.match(css, /\.chat-settings-row-arrow svg \{ width: 18px; height: 18px; \}/, "row arrow icons are sized");
+assert.match(css, /\.settings-more-toggle \.chat-settings-row-arrow,\s*\n\.chat-settings-more-toggle \.chat-settings-row-arrow \{ transform: rotate\(90deg\); \}/, "toggle chevrons point down when collapsed");
+assert.match(css, /html\[data-theme="dark"\] \{ color-scheme: dark; scrollbar-color: #2b3a3e #10181b; \}/, "dark theme declares native color-scheme");
+assert.match(css, /html\[data-theme="light"\] \{ color-scheme: light; scrollbar-color: #c7d5d1 #f3f6f5; \}/, "light theme declares native color-scheme");
+
 // ---------- fake DOM helpers ----------
 function makeClassList(initial) {
   const set = new Set(initial || []);
@@ -139,6 +171,7 @@ const toastCtx = {
   requestAnimationFrame: (fn) => { fn(); return 1; },
   setTimeout: (fn, ms) => { const id = ++timerSeq; timers.set(id, fn); return id; },
   clearTimeout: (id) => { timers.delete(id); },
+  iconSvg: (name) => '<svg data-icon="' + name + '"></svg>',
   console,
 };
 vm.createContext(toastCtx);
@@ -182,6 +215,7 @@ const ctx = {
   chatListSearchClear,
   chatSettingsBackdrop,
   chatSettingsMoreToggle,
+  setInterval: () => 0,
   console,
 };
 vm.createContext(ctx);
@@ -238,5 +272,31 @@ chatSettingsBackdrop.classList.remove("hidden");
 api.setChatExtraOpen(true);
 keydown(Object.assign(evBase(), { key: "Escape", target: {} }));
 assert.equal(chatSettingsBackdrop.classList.contains("extra-open"), false, "Escape collapses chat info extras");
+
+// ---------- 3. v167 sendDroppedFiles routing ----------
+const v167Start = app.indexOf("// ---------- v167:");
+const v167End = app.indexOf("// ---------- polls (groups only) ----------", v167Start);
+assert.ok(v167Start >= 0 && v167End > v167Start, "v167 block exists");
+const calls = [];
+const ctx167 = {
+  activeChatCode: "chat1",
+  sendImageFile: (f, c) => calls.push(["image", f.name, c]),
+  sendVideoFile: (f, c) => calls.push(["video", f.name, c]),
+  sendGenericFile: (f, c) => calls.push(["file", f.name, c]),
+  console,
+};
+vm.createContext(ctx167);
+vm.runInContext(app.slice(v167Start, v167End) + "\nthis.__api = { sendDroppedFiles };", ctx167);
+const dropped = [
+  { name: "a.png", type: "image/png" },
+  { name: "b.pdf", type: "application/pdf" },
+  { name: "c.mp4", type: "video/mp4" },
+];
+ctx167.__api.sendDroppedFiles(dropped, "hi");
+assert.equal(JSON.stringify(calls), JSON.stringify([["image", "a.png", "hi"], ["file", "b.pdf", ""], ["video", "c.mp4", ""]]), "dropped files route by type, caption only on the first");
+calls.length = 0;
+ctx167.activeChatCode = "";
+ctx167.__api.sendDroppedFiles(dropped, "hi");
+assert.equal(calls.length, 0, "dropping files with no open chat does nothing");
 
 console.log("PASS: v165 UX polish — chat info More options declutter, onboarding gestures step, toast dedupe/cap/tap-dismiss, / search shortcut + Escape clear");

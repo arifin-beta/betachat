@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v165 · 31 December 2026 |
+| **Source snapshot** | v167 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,23 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Composer file paste/drop, unread tab title & a11y polish (v167)
+
+- **Paste to send:** paste an image or file from the clipboard into the composer while a chat is open → it sends to that chat with your draft text as the caption.
+- **Drag & drop to send:** drag files onto the open chat → a dashed "Drop to send" overlay appears; dropping routes images/videos/files like the + menu. Desktop-first, touch devices unaffected.
+- **Unread count in the tab title:** the browser tab shows "(3) BetaChat" while unlocked chats have unread messages, and returns to "BetaChat" when caught up.
+- **Accessibility:** the active chat row gets `aria-current="true"` so screen readers announce the open conversation.
+- **UI arrows & native controls:** every settings-row chevron (`›`, `⌄`, `↗`) is now an SVG icon from the sprite (toggle chevrons rotate 90°→270° smoothly); `color-scheme` plus root scrollbar colours follow dark/light so native controls and scrollbars match the theme.
+- Web 167.0.0 / cache `betachat-shell-v167`; Android 167.0.0 / versionCode 29; `tests/ux-v165.cjs` extended (drop routing VM test + static gates).
+
+### Fresh timestamps, system theme & polish (v166)
+
+- **Follows the OS colour scheme on first visit:** with no saved theme choice the app now opens in light mode when the system prefers light (`prefers-color-scheme: light`) and dark otherwise; a saved choice, manual toggle and auto dark mode still win. The browser `theme-color` meta follows the active theme.
+- **Fresh timestamps:** chat-list relative times ("2m", "Yesterday") refresh every minute while the app is open, and chat-list + message timestamps show the full local date/time on hover (title tooltip).
+- **Desktop lightbox hint:** an "← → move · Esc close" pill appears while browsing a multi-photo gallery, matching the story viewer hint.
+- **SVG toast icons + bubble timer icon:** toast marks use the icon sprite (check / alert / info); the "disappears automatically" timer uses the SVG timer icon.
+- Web 166.0.0 / cache `betachat-shell-v166`; Android 166.0.0 / versionCode 28; `tests/ux-v165.cjs` and `tests/time-labels.cjs` updated.
 
 ### UX polish round (v165)
 

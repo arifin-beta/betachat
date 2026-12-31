@@ -46,7 +46,7 @@ assert.equal(context.messageTimestampMs({ ts: true }), 0);
 assert.equal(context.messageTimestampMs({ ts: [yesterday] }), 0);
 assert.equal(context.messageTimestampMs({}), 0);
 assert.equal(context.messageTimestampMs({ ts: 100 }), 100);
-assert.match(source, /const timeInner = '<span class="msg-time">' \+ clockLabel\(m\.ts\) \+ '<\/span>'/, "message bubbles use the clock helper instead of the list's date label");
+assert.match(source, /const timeInner = '<span class="msg-time"' \+ \(msgTimeTitle \? ' title="' \+ escapeAttr\(msgTimeTitle\) \+ '"' : ""\) \+ '>' \+ clockLabel\(m\.ts\) \+ '<\/span>'/, "message bubbles use the clock helper instead of the list's date label");
 assert.doesNotMatch(source, /const timeInner = '<span class="msg-time">' \+ timeLabel\(m\.ts\)/, "message bubbles no longer repeat the date inside every bubble");
 
 console.log("PASS: message times distinguish yesterday, recent weekdays, and earlier years");
