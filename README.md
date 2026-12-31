@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v178 · 31 December 2026 |
+| **Source snapshot** | v179 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,11 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Filter row with unread count badge (v179)
+
+- **Fix:** with unread messages the Unread chip grows by its count badge, which pushed the six-chip filter row past the sidebar again at 1280px, 1024/900px and 360/320px. Tightened row gap/padding (3px / 4px 8px 10px), chip padding (7px 4px), compact chip-count badge (margin 3px, padding 1px 4px) and the mid-width / narrow-phone rules. Verified with badge visible ("9+" and "99+") at 320, 360, 390, 721, 900, 1024, 1280px — scrollWidth == clientWidth.
+- **Release:** Web 179.0.0 / cache `betachat-shell-v179`; Android 179.0.0 / versionCode 41.
 
 ### Mobile keyboard fix (v178)
 

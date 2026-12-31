@@ -49,16 +49,17 @@ assert.match(
 // 6. v138/v174: all six conversation filters (Pinned added in v172) share one row at every
 //    supported width instead of clipping "Stories" off the edge of a 360px sidebar / 390px phone.
 const filtersRule = (theme.match(/html\[data-theme\] \.chat-filters \{[^}]*\}/) || [""])[0];
-assert.match(filtersRule, /gap:\s*4px; padding:\s*4px 10px 10px;/, "filter row uses the tighter gap and side padding");
-assert.match(theme, /html\[data-theme\] \.chip \{[^}]*flex:\s*1 0 auto;[^}]*padding:\s*7px 6px;/, "chips share the row evenly and fit all six across");
+assert.match(filtersRule, /gap:\s*3px; padding:\s*4px 8px 10px;/, "filter row uses the tighter gap and side padding");
+assert.match(theme, /html\[data-theme\] \.chip \{[^}]*flex:\s*1 0 auto;[^}]*padding:\s*7px 4px;/, "chips share the row evenly and fit all six across, even with the unread count badge");
+assert.match(theme, /html\[data-theme\] \.chip-count \{[^}]*margin-left: 3px; padding: 1px 4px;/, "unread chip count badge stays compact so the row still fits");
 assert.match(
   theme,
-  /@media \(min-width: 721px\) and \(max-width: 1024px\) \{[\s\S]*?html\[data-theme\] \.chat-filters \{ gap: 3px; padding-left: 8px; padding-right: 8px; \}[\s\S]*?html\[data-theme\] \.chat-filters \.chip \{ padding-left: 4px; padding-right: 4px; font-size: 11\.5px; \}/,
+  /@media \(min-width: 721px\) and \(max-width: 1024px\) \{[\s\S]*?html\[data-theme\] \.chat-filters \{ gap: 3px; padding-left: 8px; padding-right: 8px; \}[\s\S]*?html\[data-theme\] \.chat-filters \.chip \{ padding-left: 3px; padding-right: 3px; font-size: 11\.5px; \}/,
   "mid-width 318px sidebar tightens the chip row"
 );
 assert.match(
   theme,
-  /@media \(max-width: 349px\) \{[\s\S]*?html\[data-theme\] \.chat-filters \{ gap: 3px; padding-left: 8px; padding-right: 8px; \}[\s\S]*?html\[data-theme\] \.chat-filters \.chip \{ padding: 7px 5px; font-size: 11px; \}/,
+  /@media \(max-width: 349px\) \{[\s\S]*?html\[data-theme\] \.chat-filters \{ gap: 2px; padding-left: 6px; padding-right: 6px; \}[\s\S]*?html\[data-theme\] \.chat-filters \.chip \{ padding: 7px 4px; font-size: 11px; \}/,
   "narrow phones tighten the chip row instead of hiding a filter"
 );
 
