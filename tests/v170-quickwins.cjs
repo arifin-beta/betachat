@@ -41,6 +41,17 @@ assert.match(css, /\.whatsnew-modal \{/, "what's new modal styled");
 assert.match(css, /\.lightbox-stage img\.is-zoomed \{ cursor: zoom-out; \}/, "lightbox zoom state styled");
 assert.match(css, /\.story-reaction-bar button:active \{ transform: scale\(\.9\); \}/, "story reaction buttons get press feedback");
 
+// v171: chat list muted/silent flags, outbox per-item retry, story swipe
+assert.match(app, /const mutedNow = !privateNow && !lockedNow && typeof isChatMuted === "function" && isChatMuted\(g\.code\);/, "chat rows compute muted state");
+assert.match(app, /chat-row-flag-muted/, "muted indicator class exists");
+assert.match(app, /chat-row-flag-silent/, "silent hours indicator class exists");
+assert.match(app, /data-outbox-retry=/, "failed outbox rows get a Retry button");
+assert.match(app, /outbox-retry"\)\)\.forEach/, "outbox retry handlers are wired");
+assert.match(app, /const svContent = document\.getElementById\("story-viewer-content"\);/, "story viewer content ref exists");
+assert.match(app, /if \(Math\.abs\(dx\) > 55 && Math\.abs\(dx\) > Math\.abs\(dy\) \* 1\.4\)/, "story swipe threshold exists");
+assert.match(css, /\.chat-row-flag \{/, "chat row flag is styled");
+assert.match(css, /\.outbox-retry \{/, "outbox retry is styled");
+
 // ---------- VM harness for the v170 block ----------
 const start = app.indexOf("// ---------- v170: quick wins");
 const end = app.indexOf("// ---------- polls (groups only) ----------", start);

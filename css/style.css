@@ -2883,3 +2883,8 @@ html[data-theme="light"] { color-scheme: light; scrollbar-color: #c7d5d1 #f3f6f5
 }
 .story-reaction-bar button { transition: transform .12s ease, background-color .15s ease; }
 .story-reaction-bar button:active { transform: scale(.9); }
+
+/* ---------- v171: chat row flags, outbox retry, story swipe ---------- */
+.chat-row-flag { display: inline-flex; align-items: center; vertical-align: -2px; margin-left: 4px; opacity: .65; }
+.chat-row-flag svg { width: 13px; height: 13px; }
+.outbox-retry { color: var(--t-accent, var(--green)); font-size: 12px; margin-right: 2px; }

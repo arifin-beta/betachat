@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "170.0.0";
-const BETACHAT_RELEASE = "v170";
+const BETACHAT_VERSION = "171.0.0";
+const BETACHAT_RELEASE = "v171";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3516,7 +3516,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v170 (" + (d.swNamespace || "betachat-shell-v170") + ")");
+    diagSet("owner-diag-version", "v171 (" + (d.swNamespace || "betachat-shell-v171") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -7032,7 +7032,12 @@ function renderChatList() {
       }
       const draftPreview = !lockedNow && !privateNow ? draftPreviewSafe(g.code) : "";
       const pinIcon = typeof iconSvg === "function" ? iconSvg("pin") : "";
-      const nameHtml = escapeHtml(rowName) + bdayTag + (g.isDirect && otherMemberKeys(g)[0] ? sweetheartNameHtml(otherMemberKeys(g)[0]) : "") + (pinnedNow ? ' <span class="chat-row-pin" title="Pinned" aria-label="Pinned">' + pinIcon + '</span>' : "");
+      const mutedNow = !privateNow && !lockedNow && typeof isChatMuted === "function" && isChatMuted(g.code);
+      const silentNow = !privateNow && !lockedNow && typeof isWithinSilentHours === "function" && isWithinSilentHours(g.code);
+      const flagHtml = mutedNow
+        ? '<span class="chat-row-flag chat-row-flag-muted" title="Muted" aria-label="Muted">' + (typeof iconSvg === "function" ? iconSvg("bell-off") : "") + '</span>'
+        : (silentNow ? '<span class="chat-row-flag chat-row-flag-silent" title="Silent hours" aria-label="Silent hours">' + (typeof iconSvg === "function" ? iconSvg("moon") : "") + '</span>' : "");
+      const nameHtml = escapeHtml(rowName) + bdayTag + (g.isDirect && otherMemberKeys(g)[0] ? sweetheartNameHtml(otherMemberKeys(g)[0]) : "") + (pinnedNow ? ' <span class="chat-row-pin" title="Pinned" aria-label="Pinned">' + pinIcon + '</span>' : "") + flagHtml;
       const metaText = lockedNow ? "Locked chat" : (draftPreview ? "Draft: " + draftPreview : (g.lastMessage || (g.isDirect ? "Start a conversation" : memberCount + " member" + (memberCount !== 1 ? "s" : ""))));
       const timeText = privateNow ? "" : (g.lastActivity ? timeLabel(g.lastActivity) : "");
       const timeTitle = privateNow ? "" : (typeof fullTimeTitle === "function" ? fullTimeTitle(g.lastActivity) : "");
@@ -9091,6 +9096,25 @@ function prevStory() {
 }
 storyNavNext.addEventListener("click", nextStory);
 storyNavPrev.addEventListener("click", prevStory);
+// v171: swipe left/right on a story to move between stories (touch/pen only).
+const svContent = document.getElementById("story-viewer-content");
+if (svContent) {
+  let storySwipeStart = null;
+  svContent.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse") return;
+    storySwipeStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  });
+  svContent.addEventListener("pointerup", (e) => {
+    if (!storySwipeStart || e.pointerId !== storySwipeStart.id) return;
+    const dx = e.clientX - storySwipeStart.x;
+    const dy = e.clientY - storySwipeStart.y;
+    storySwipeStart = null;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) nextStory(); else prevStory();
+    }
+  });
+  svContent.addEventListener("pointercancel", () => { storySwipeStart = null; });
+}
 
 function deleteStory(authorKey, storyId) {
   appConfirm("Delete story?", "This story and its reactions will be removed.", "Delete").then((ok) => { if (!ok) return;
@@ -14112,8 +14136,19 @@ function renderOutboxPanel() {
   const items = outboxItems();
   if (!items.length) { panel.classList.add("hidden"); panel.innerHTML = ""; return; }
   panel.innerHTML = '<div class="outbox-head"><strong>Outbox</strong><span>' + items.length + ' waiting</span></div>' +
-    items.map((it) => '<div class="outbox-row"><span class="outbox-text">' + escapeHtml(String(it.label).slice(0, 80)) + '</span><span class="outbox-chat">' + escapeHtml((currentGroupsCache[it.code] && currentGroupsCache[it.code].name) || "") + '</span><button type="button" class="link-btn outbox-cancel" data-outbox-source="' + it.source + '" data-outbox-index="' + it.index + '" aria-label="Remove from outbox">Remove</button></div>').join("");
+    items.map((it) => '<div class="outbox-row"><span class="outbox-text">' + escapeHtml(String(it.label).slice(0, 80)) + '</span><span class="outbox-chat">' + escapeHtml((currentGroupsCache[it.code] && currentGroupsCache[it.code].name) || "") + '</span>' + (it.source === "failed" ? '<button type="button" class="link-btn outbox-retry" data-outbox-retry="' + it.index + '" aria-label="Retry sending">Retry</button>' : '') + '<button type="button" class="link-btn outbox-cancel" data-outbox-source="' + it.source + '" data-outbox-index="' + it.index + '" aria-label="Remove from outbox">Remove</button></div>').join("");
   panel.classList.remove("hidden");
+  Array.from(panel.querySelectorAll(".outbox-retry")).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.getAttribute("data-outbox-retry"));
+      if (!(idx >= 0 && idx < failedOutgoing.length)) return;
+      const item = failedOutgoing.splice(idx, 1)[0];
+      outgoingQueue.unshift(item);
+      if (typeof navigator === "undefined" || navigator.onLine) { try { if (typeof drainOutgoingQueue === "function") drainOutgoingQueue(); } catch (_) {} }
+      if (typeof updateConnectionUi === "function") updateConnectionUi();
+      renderOutboxPanel();
+    });
+  });
   Array.from(panel.querySelectorAll(".outbox-cancel")).forEach((btn) => {
     btn.addEventListener("click", () => {
       const source = btn.getAttribute("data-outbox-source");
