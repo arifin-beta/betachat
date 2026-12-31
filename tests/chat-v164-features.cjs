@@ -82,6 +82,10 @@ assert.match(app, /typeof chatEmptyMessagesHtml === "function" \? chatEmptyMessa
 assert.match(html, /id="screen-weblock" class="screen centered weblock-screen hidden" role="dialog" aria-modal="true"/, "app lock screen is a modal dialog");
 
 assert.match(app, /"betachat-devices-",/, "device registry key is synced via userPrefs");
+assert.match(v164Source, /function getDeviceId\(\) \{/, "per-device id helper exists");
+assert.match(v164Source, /function ensureThisDeviceInRegistry\(\) \{/, "ensure helper exists");
+assert.match(app, /betachat-device-id/, "device id is stored device-local");
+assert.match(app, /try \{ if \(typeof ensureThisDeviceInRegistry === "function" && ensureThisDeviceInRegistry\(\)\) schedulePrefsSync\(\); \} catch \(_\) \{\}/, "remote prefs hook re-adds this device and pushes");
 assert.match(app, /if \(typeof checkSignoutAllSignal === "function"\) checkSignoutAllSignal\(\);/, "remote prefs apply checks the signout-all signal");
 assert.match(app, /startPrefsSync\(\);\s*\n\s*try \{ registerThisDevice\(\); \} catch \(_\) \{\}/, "prefs sync boot registers this device");
 
@@ -285,7 +289,7 @@ const ctx = {
 vm.createContext(ctx);
 vm.runInContext(
   schedSource + "\n" + cpSource + "\n" + lockSource + "\n" + v164Source + "\n" +
-  "this.__api = { isCopyProtected, isScreenshotBlockingOn, applyScreenshotBlockSetting, renderScheduledList, refreshScheduledStatus, getDeviceRegistry, registerThisDevice, refreshActiveDevicesStatus, renderActiveDevicesList, signOutAllDevices, checkSignoutAllSignal, applyNativeShellUi, maybeShowOnboarding, onboardingSeen, openOnboardingModal, closeOnboardingModal, setSettingsExtraOpen, isWebAppLockEnabled, showWebAppLockScreen, hideWebAppLockScreen, setWebAppLockPin, clearWebAppLockPin, verifyWebAppLockPin, tryUnlockWebAppLock, refreshWebAppLockStatus, chatListSkeletonHtml, chatListEmptyHtml, chatEmptyMessagesHtml, messageSkeletonHtml, showMessagesSkeleton, DEVICE_REGISTRY_TTL_MS };",
+  "this.__api = { isCopyProtected, isScreenshotBlockingOn, applyScreenshotBlockSetting, renderScheduledList, refreshScheduledStatus, getDeviceRegistry, getDeviceId, ensureThisDeviceInRegistry, registerThisDevice, refreshActiveDevicesStatus, renderActiveDevicesList, signOutAllDevices, checkSignoutAllSignal, applyNativeShellUi, maybeShowOnboarding, onboardingSeen, openOnboardingModal, closeOnboardingModal, setSettingsExtraOpen, isWebAppLockEnabled, showWebAppLockScreen, hideWebAppLockScreen, setWebAppLockPin, clearWebAppLockPin, verifyWebAppLockPin, tryUnlockWebAppLock, refreshWebAppLockStatus, chatListSkeletonHtml, chatListEmptyHtml, chatEmptyMessagesHtml, messageSkeletonHtml, showMessagesSkeleton, DEVICE_REGISTRY_TTL_MS };",
   ctx
 );
 const api = ctx.__api;
@@ -339,26 +343,43 @@ local.removeItem("betachat-scheduled-alice");
 api.renderScheduledList();
 assert.match(scheduledListEl.innerHTML, /Nothing scheduled/, "empty state is shown");
 
-// 4. active devices: register, count, list, stale pruning, sign-out-all
+// 4. active devices: per-device ids, register, count, list, stale pruning, sign-out-all
 local.removeItem("betachat-devices-alice");
 local.removeItem("betachat-signout-seen-alice");
+local.removeItem("betachat-device-id");
 api.registerThisDevice();
 const reg = JSON.parse(local.getItem("betachat-devices-alice"));
+const myDeviceId = local.getItem("betachat-device-id");
+assert.ok(myDeviceId, "device id is stored locally");
 assert.equal(reg.devices.length, 1, "this device registered");
-assert.equal(reg.devices[0].key, "alice", "registry entry keyed by myKey");
+assert.equal(reg.devices[0].id, myDeviceId, "registry entry carries the per-device id");
+assert.equal(reg.devices[0].key, "alice", "registry entry keeps the account key");
 assert.equal(reg.devices[0].platform, "Web browser", "web platform label");
 assert.equal(activeDevicesStatus.textContent, "1", "device count shows 1");
 
-reg.devices.push({ key: "alice-pc", name: "Alice PC", platform: "Web browser", lastSeen: Date.now() - 60000 });
+// second signed-in device (different device id) is a separate row, not collapsed
+reg.devices.push({ id: "dev-other", key: "alice-pc", name: "Alice PC", platform: "Web browser", lastSeen: Date.now() - 60000 });
 local.setItem("betachat-devices-alice", JSON.stringify(reg));
+api.registerThisDevice();
+const regAfter = JSON.parse(local.getItem("betachat-devices-alice"));
+assert.equal(regAfter.devices.length, 2, "registering again keeps other devices separate");
+assert.equal(regAfter.devices.filter((d) => d.id === myDeviceId).length, 1, "this device appears once");
 api.refreshActiveDevicesStatus();
 assert.equal(activeDevicesStatus.textContent, "2", "device count shows 2");
 api.renderActiveDevicesList();
 assert.match(activeDevicesListEl.innerHTML, /Alice PC/, "other device is listed");
 assert.match(activeDevicesListEl.innerHTML, /\(this device\)/, "current device is marked");
 
+// remote last-write-wins dropped our entry -> ensure puts it back once
+local.setItem("betachat-devices-alice", JSON.stringify({ devices: [{ id: "dev-other", key: "alice-pc", name: "Alice PC", platform: "Web browser", lastSeen: Date.now() - 60000 }], signoutAllAt: 0 }));
+assert.equal(api.ensureThisDeviceInRegistry(), true, "ensure re-adds this device after remote overwrite");
+const ensured = JSON.parse(local.getItem("betachat-devices-alice"));
+assert.equal(ensured.devices.length, 2, "ensured registry has both devices");
+assert.ok(ensured.devices.some((d) => d.id === myDeviceId), "this device is back in the registry");
+assert.equal(api.ensureThisDeviceInRegistry(), false, "ensure is a no-op when already present");
+
 const staleReg = {
-  devices: reg.devices.concat([{ key: "old-dev", name: "Old", platform: "Web browser", lastSeen: Date.now() - 40 * 24 * 3600 * 1000 }]),
+  devices: ensured.devices.concat([{ id: "dev-old", key: "old-dev", name: "Old", platform: "Web browser", lastSeen: Date.now() - 40 * 24 * 3600 * 1000 }]),
   signoutAllAt: 0,
 };
 local.setItem("betachat-devices-alice", JSON.stringify(staleReg));
@@ -381,8 +402,8 @@ assert.equal(signOutCalls, signBeforeSignal + 1, "signal is handled only once");
 local.removeItem("betachat-signout-seen-alice");
 local.setItem("betachat-devices-alice", JSON.stringify({
   devices: [
-    { key: "alice", name: "alice", platform: "Web browser", lastSeen: Date.now() },
-    { key: "alice-pc", name: "Alice PC", platform: "Web browser", lastSeen: Date.now() },
+    { id: myDeviceId, key: "alice", name: "alice", platform: "Web browser", lastSeen: Date.now() },
+    { id: "dev-other", key: "alice-pc", name: "Alice PC", platform: "Web browser", lastSeen: Date.now() },
   ],
   signoutAllAt: 0,
 }));

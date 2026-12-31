@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "167.0.0";
-const BETACHAT_RELEASE = "v167";
+const BETACHAT_VERSION = "168.0.0";
+const BETACHAT_RELEASE = "v168";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3516,7 +3516,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v167 (" + (d.swNamespace || "betachat-shell-v167") + ")");
+    diagSet("owner-diag-version", "v168 (" + (d.swNamespace || "betachat-shell-v168") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -13315,6 +13315,7 @@ function applyRemotePrefs(obj) {
   applyingRemotePrefs = false;
   try { if (typeof checkSignoutAllSignal === "function") checkSignoutAllSignal(); } catch (_) {}
   try { if (typeof refreshActiveDevicesStatus === "function") refreshActiveDevicesStatus(); } catch (_) {}
+  try { if (typeof ensureThisDeviceInRegistry === "function" && ensureThisDeviceInRegistry()) schedulePrefsSync(); } catch (_) {}
   try {
     if (typeof renderFolderFilters === "function") renderFolderFilters();
     if (typeof renderChatList === "function") renderChatList();
@@ -13481,18 +13482,57 @@ function saveDeviceRegistry(rec) {
   try { localStorage.setItem(devicesStorageKey(), JSON.stringify({ devices: (rec && rec.devices) || [], signoutAllAt: Number(rec && rec.signoutAllAt) || 0 })); } catch (_) {}
 }
 function devicePlatformLabel() { return isNativeApp() ? "Android app" : "Web browser"; }
+// v168: each browser/install gets its own stable id so 3 signed-in devices show as 3 rows
+// (before, entries were keyed by the account myKey(), so every device overwrote the same row).
+function getDeviceId() {
+  try {
+    let id = safeStorageGet("betachat-device-id");
+    if (!id || typeof id !== "string") {
+      id = "d_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem("betachat-device-id", id);
+    }
+    return id;
+  } catch (_) { return "d_local"; }
+}
 function registerThisDevice() {
   const key = myKey();
   if (!key) return;
+  const did = getDeviceId();
   const rec = getDeviceRegistry();
   const now = Date.now();
-  const devices = (rec.devices || []).filter((d) => d && typeof d.key === "string" && now - (Number(d.lastSeen) || 0) < DEVICE_REGISTRY_TTL_MS);
-  const entry = { key, name: String((typeof username !== "undefined" && username) || key), platform: devicePlatformLabel(), lastSeen: now };
-  const idx = devices.findIndex((d) => d.key === key);
-  if (idx >= 0) devices[idx] = entry; else devices.push(entry);
+  const devices = (rec.devices || []).filter((d) => d && (typeof d.id === "string" || typeof d.key === "string") && now - (Number(d.lastSeen) || 0) < DEVICE_REGISTRY_TTL_MS);
+  const entry = { id: did, key, name: String((typeof username !== "undefined" && username) || key), platform: devicePlatformLabel(), lastSeen: now };
+  const idx = devices.findIndex((d) => d.id === did);
+  if (idx >= 0) devices[idx] = entry;
+  else {
+    // adopt a pre-v168 legacy entry (no id) that this device created
+    const legacyIdx = devices.findIndex((d) => !d.id && d.key === key);
+    if (legacyIdx >= 0) devices[legacyIdx] = entry;
+    else devices.push(entry);
+  }
+  if (devices.length > 20) devices.splice(0, devices.length - 20);
   rec.devices = devices;
   saveDeviceRegistry(rec);
   refreshActiveDevicesStatus();
+}
+// Called after remote prefs are applied: if this device's entry was dropped by a
+// last-write-wins sync from another device, put it back (and push the merged list).
+function ensureThisDeviceInRegistry() {
+  const key = myKey();
+  if (!key) return false;
+  const did = getDeviceId();
+  const rec = getDeviceRegistry();
+  const devices = rec.devices || [];
+  if (devices.some((d) => d && d.id === did)) return false;
+  const now = Date.now();
+  const entry = { id: did, key, name: String((typeof username !== "undefined" && username) || key), platform: devicePlatformLabel(), lastSeen: now };
+  const legacyIdx = devices.findIndex((d) => d && !d.id && d.key === key);
+  if (legacyIdx >= 0) { const next = devices.slice(); next[legacyIdx] = entry; rec.devices = next; }
+  else rec.devices = devices.concat([entry]);
+  if (rec.devices.length > 20) rec.devices.splice(0, rec.devices.length - 20);
+  saveDeviceRegistry(rec);
+  refreshActiveDevicesStatus();
+  return true;
 }
 function refreshActiveDevicesStatus() {
   if (!activeDevicesStatus) return;
@@ -13510,7 +13550,7 @@ function renderActiveDevicesList() {
   activeDevicesListEl.innerHTML = devices.map((d) => {
     const ts = Number(d.lastSeen) || 0;
     const seen = ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
-    const isThis = d.key === myKey();
+    const isThis = d.id ? d.id === getDeviceId() : d.key === myKey();
     const iconName = String(d.platform || "").indexOf("Android") === 0 ? "phone" : "laptop";
     return `<div class="v164-row"><span class="v164-row-icon" aria-hidden="true">${iconSvg(iconName)}</span><div class="v164-row-main"><strong>${escapeHtml(String(d.name || d.key))}${isThis ? " (this device)" : ""}</strong><small>${escapeHtml(String(d.platform || "Web browser"))} · last seen ${escapeHtml(seen)}</small></div></div>`;
   }).join("");
@@ -13526,9 +13566,10 @@ function doLocalSignOut() {
 function signOutAllDevices() {
   const key = myKey();
   if (!key) return;
+  const did = getDeviceId();
   const rec = getDeviceRegistry();
   rec.signoutAllAt = Date.now();
-  rec.devices = (rec.devices || []).filter((d) => d && d.key !== key);
+  rec.devices = (rec.devices || []).filter((d) => d && (d.id ? d.id !== did : d.key !== key));
   saveDeviceRegistry(rec);
   try { localStorage.setItem("betachat-signout-seen-" + key, String(rec.signoutAllAt)); } catch (_) {}
   schedulePrefsSync();

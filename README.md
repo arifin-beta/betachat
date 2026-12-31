@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v167 · 31 December 2026 |
+| **Source snapshot** | v168 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,13 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Active devices fix (v168)
+
+- **Bug fixed:** Active devices showed only one device even after signing in on three places — the device registry was keyed by the account (`myKey()`), so every device overwrote the same entry. Each browser/install now gets its own stable device id (`betachat-device-id`), entries keep `id + key + name + platform + lastSeen`, and when a remote prefs sync overwrites the registry this device re-adds itself automatically (`ensureThisDeviceInRegistry`) and pushes the merged list.
+- **Sign out all devices:** removes only this device's entry from the registry (other devices stay listed until they sign back in) and still signs out every device via the `signoutAllAt` signal.
+- Legacy pre-v168 entries (no id) are adopted on first register, so existing installs upgrade cleanly.
+- Web 168.0.0 / cache `betachat-shell-v168`; Android 168.0.0 / versionCode 30; `tests/chat-v164-features.cjs` updated (per-device id, second device row, remote-overwrite ensure, sign-out-all).
 
 ### Composer file paste/drop, unread tab title & a11y polish (v167)
 
