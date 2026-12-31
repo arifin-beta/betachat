@@ -1529,6 +1529,7 @@ function showApp() {
 // ---------- presence ----------
 let presenceRef = null;
 let presenceConnectedOff = null;
+let presenceConnectedNow = false;
 
 let presenceSelfHeal = null;   // off-switch for our own-presence listener (sign-out)
 function setupPresence() {
@@ -1538,9 +1539,14 @@ function setupPresence() {
   let connectedNow = false;
   const cb = cref.on("value", (snap) => {
     connectedNow = snap.val() === true;
+    presenceConnectedNow = connectedNow;
     if (!connectedNow) return;
     presenceRef.onDisconnect().set({ state: "offline", last_changed: firebase.database.ServerValue.TIMESTAMP });
-    presenceRef.set({ state: "online", last_changed: firebase.database.ServerValue.TIMESTAMP });
+    // v177: "online" only while the app is actually visible — a backgrounded/phone-locked
+    // tab keeps its socket open but is not reading or acknowledging messages, which made
+    // the header show a misleading green "online" next to single-tick messages.
+    const state = (typeof document !== "undefined" && document.visibilityState === "hidden") ? "offline" : "online";
+    presenceRef.set({ state, last_changed: firebase.database.ServerValue.TIMESTAMP });
   });
   // Presence is one node per account, so a second device signing out — or simply closing its
   // tab, which makes ITS onDisconnect write "offline" — flipped the whole account offline for
@@ -1557,16 +1563,23 @@ function setupPresence() {
     // Only ever REPAIR an existing record: if there is none yet, the .info/connected callback
     // above is about to write the first one, and writing it here too just doubles the traffic.
     if (!p || p.state === "online") return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
     presenceRef.set({ state: "online", last_changed: firebase.database.ServerValue.TIMESTAMP });
   });
   presenceSelfHeal = () => { ownRef.off("value", ownCb); };
   presenceConnectedOff = () => { cref.off("value", cb); };
 }
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+  if (!presenceRef || !presenceConnectedNow) return;
+  const state = document.visibilityState === "hidden" ? "offline" : "online";
+  presenceRef.set({ state, last_changed: firebase.database.ServerValue.TIMESTAMP });
+});
 // Marks us offline right away — used on sign-out, where the tab (and its
 // realtime connection) often stays open, so Firebase's own onDisconnect
 // detection wouldn't fire until much later, if at all.
 function goOffline() {
   if (presenceConnectedOff) { presenceConnectedOff(); presenceConnectedOff = null; }
+  presenceConnectedNow = false;
   if (presenceSelfHeal) { presenceSelfHeal(); presenceSelfHeal = null; }   // signed out: stay offline
   if (presenceRef) {
     presenceRef.onDisconnect().cancel();
@@ -6917,15 +6930,9 @@ function listenToMyChats() {
             // separate: it is only written when that chat is actually open and visible.
             if ((isNewActivity || isFirstSnapshot) && fromSomeoneElse) {
               if (isNewActivity) {
-                const deliveryCode = code;
-                // Do NOT ask for limitToLast(1): every chat carries the fixed "placeholder"
-                // marker and "placeholder" sorts AFTER Firebase push keys ("-..."), so the
-                // single last key is always "placeholder", never the new message. Ask for
-                // a few rows and pick the newest real incoming message instead.
-                db.ref("messages/" + deliveryCode).orderByKey().limitToLast(3).once("value").then((msnap) => {
-                  const msgId = latestIncomingMessageId(msnap.val() || {}, myKey());
-                  if (msgId) recordDelivery(deliveryCode, msgId);
-                }).catch(() => {});
+                // v177: backfill ALL recent incoming messages (last 40), not only the newest,
+                // so a burst of messages can't leave earlier ones stuck on one tick.
+                scheduleDeliveryBackfill(code, 150);
               } else {
                 // First snapshot = returning to a chat that changed while we were away.
                 // Queue it so a user with many chats doesn't fire every lookup at once
@@ -9966,32 +9973,80 @@ function recordDelivery(code, msgId) {
 // a phone connection, so first-snapshot checks wait for the chat list to paint and
 // run at most two at a time. Chats already read (and Bot chats) need no delivery
 // write, so they are skipped.
-const firstSnapshotDeliveryQueue = [];
+// v177: delivery receipts are backfilled for ALL recent incoming messages (last 40), not
+// just the newest one. Debounced per chat and capped at two concurrent lookups so a returning
+// user with many chats doesn't flood the database. Already-delivered ids are read once and skipped.
 const firstSnapshotDeliverySeen = new Set();
-let firstSnapshotDeliveryRunning = 0;
-const FIRST_SNAPSHOT_DELIVERY_LIMIT = 2;
+const deliveryBackfillQueue = [];
+const deliveryBackfillPending = new Set();
+const deliveryBackfillTimers = new Map();
+let deliveryBackfillRunning = 0;
+const DELIVERY_BACKFILL_LIMIT = 2;
+function scheduleDeliveryBackfill(code, delayMs) {
+  if (!code) return;
+  if (delayMs) {
+    const prev = deliveryBackfillTimers.get(code);
+    if (prev) clearTimeout(prev);
+    deliveryBackfillTimers.set(code, setTimeout(() => {
+      deliveryBackfillTimers.delete(code);
+      scheduleDeliveryBackfill(code, 0);
+    }, delayMs));
+    return;
+  }
+  const g = currentGroupsCache[code];
+  if (!g || g.isBotChat) return;
+  if (deliveryBackfillPending.has(code)) return;
+  const lastRead = Number(myReadsCache[code] || 0);
+  if (lastRead && lastRead >= Number(g.lastActivity || 0)) return;
+  deliveryBackfillPending.add(code);
+  deliveryBackfillQueue.push(code);
+  setTimeout(pumpDeliveryBackfill, 0);
+}
+function pumpDeliveryBackfill() {
+  while (deliveryBackfillRunning < DELIVERY_BACKFILL_LIMIT && deliveryBackfillQueue.length) {
+    const code = deliveryBackfillQueue.shift();
+    const me = myKey();
+    const g = currentGroupsCache[code];
+    if (!me || !g || g.isBotChat) { deliveryBackfillPending.delete(code); continue; }
+    deliveryBackfillRunning++;
+    Promise.all([
+      db.ref("messages/" + code).orderByKey().limitToLast(40).once("value"),
+      db.ref("deliveries/" + code + "/" + me).once("value"),
+    ]).then(([msnap, dsnap]) => {
+      const existing = dsnap.val() || {};
+      const val = msnap.val() || {};
+      const now = Date.now();
+      const patch = {};
+      let added = 0;
+      Object.keys(val).forEach((id) => {
+        if (id === "placeholder") return;
+        const m = val[id];
+        if (!m || typeof m !== "object" || m.deleted || m.system) return;
+        const sender = messageSenderKey(m);
+        if (!sender || sender === me) return;
+        if (existing[id]) return;
+        const logKey = me + "\u0001" + code + "\u0001" + id;
+        if (deliveredLogged.has(logKey)) return;
+        deliveredLogged.add(logKey);
+        patch[id] = now;
+        added++;
+      });
+      if (!added) return false;
+      return db.ref("deliveries/" + code + "/" + me).update(patch).catch(() => {
+        Object.keys(patch).forEach((id) => deliveredLogged.delete(me + "\u0001" + code + "\u0001" + id));
+        return false;
+      });
+    }).catch(() => {}).then(() => {
+      deliveryBackfillRunning--;
+      deliveryBackfillPending.delete(code);
+      pumpDeliveryBackfill();
+    });
+  }
+}
 function queueFirstSnapshotDelivery(code) {
   if (!code || firstSnapshotDeliverySeen.has(code)) return;
   firstSnapshotDeliverySeen.add(code);
-  firstSnapshotDeliveryQueue.push(code);
-  setTimeout(pumpFirstSnapshotDelivery, 700);
-}
-function pumpFirstSnapshotDelivery() {
-  while (firstSnapshotDeliveryRunning < FIRST_SNAPSHOT_DELIVERY_LIMIT && firstSnapshotDeliveryQueue.length) {
-    const code = firstSnapshotDeliveryQueue.shift();
-    const g = currentGroupsCache[code];
-    if (!g || g.isBotChat) continue;
-    const lastRead = Number(myReadsCache[code] || 0);
-    if (lastRead && lastRead >= Number(g.lastActivity || 0)) continue;
-    firstSnapshotDeliveryRunning++;
-    db.ref("messages/" + code).orderByKey().limitToLast(3).once("value").then((msnap) => {
-      const msgId = latestIncomingMessageId(msnap.val() || {}, myKey());
-      return msgId ? recordDelivery(code, msgId) : false;
-    }).catch(() => {}).then(() => {
-      firstSnapshotDeliveryRunning--;
-      pumpFirstSnapshotDelivery();
-    });
-  }
+  scheduleDeliveryBackfill(code, 700);
 }
 
 function refreshComposerBlockedState() {
