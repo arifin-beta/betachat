@@ -1055,6 +1055,8 @@ html[data-skin="love"] .msg-actions-toggle:focus-visible { outline: 2px solid va
 #screen-login .auth-divider::before, #screen-login .auth-divider::after { border-color: #e0ebe6; }
 #screen-login .forgot-password-link a { color: #208b72; font-weight: 600; }
 #screen-login .auth-password-hint { margin: 2px 0 0; text-align: center; color: #6c857e; font-size: 12px; line-height: 1.45; }
+.caps-hint { margin: -4px 0 10px; color: #b45309; font-size: 12px; font-weight: 600; }
+[data-theme="dark"] .caps-hint { color: #f5b95e; }
 #screen-login .download-app-link { color: #187b66; background: #f4fbf8; border-color: #cfe5dc; }
 #screen-login .download-app-link:hover { background: #e8f6ef; }
 #screen-login .error { color: #cf5d59; }

@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "176.0.0";
-const BETACHAT_RELEASE = "v176";
+const BETACHAT_VERSION = "177.0.0";
+const BETACHAT_RELEASE = "v177";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -1619,6 +1619,18 @@ document.querySelectorAll(".password-toggle").forEach((btn) => btn.addEventListe
   btn.textContent = reveal ? "Hide" : "Show";
   btn.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
 }));
+// v177: Caps Lock hint on password fields so a blocked sign-in explains itself.
+function wireCapsLockHint(input, hint) {
+  if (!input || !hint) return;
+  const update = (e) => {
+    try { hint.classList.toggle("hidden", !(e.getModifierState && e.getModifierState("CapsLock"))); } catch (_) {}
+  };
+  input.addEventListener("keydown", update);
+  input.addEventListener("keyup", update);
+  input.addEventListener("blur", () => hint.classList.add("hidden"));
+}
+wireCapsLockHint(signinPassword, el("signin-caps-hint"));
+wireCapsLockHint(signupPassword, el("signup-caps-hint"));
 
 function setAuthHeading(title, subtitle) {
   if (authCardTitle) authCardTitle.textContent = title;
@@ -2006,6 +2018,9 @@ const accountPasswordConfirm = el("account-password-confirm");
 const accountPasswordError = el("account-password-error");
 const accountPasswordSaveBtn = el("account-password-save-btn");
 const accountPasswordCancelBtn = el("account-password-cancel-btn");
+const accountPasswordCapsHint = el("account-password-caps-hint");
+wireCapsLockHint(accountPasswordNew, accountPasswordCapsHint);
+wireCapsLockHint(accountPasswordConfirm, accountPasswordCapsHint);
 let accountPasswordBusy = false;
 
 function authHasPasswordProvider(user) {
@@ -2015,7 +2030,9 @@ function refreshAccountPasswordRow() {
   const user = firebase.auth().currentUser;
   const hasPassword = authHasPasswordProvider(user);
   const googleUser = !!(user && isGoogleUser(user));
-  const show = !!user && (googleUser || hasPassword);
+  // v177: only Google accounts need this row (Set password / Change password after linking);
+  // ordinary username+password accounts manage their password via Forgot password.
+  const show = !!user && googleUser;
   if (accountPasswordBtn) accountPasswordBtn.classList.toggle("hidden", !show);
   if (accountPasswordLabel) accountPasswordLabel.textContent = hasPassword ? "Change password" : "Set password";
   if (accountPasswordStatus) accountPasswordStatus.textContent = hasPassword ? "Set" : "Google account";
@@ -3653,7 +3670,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v176 (" + (d.swNamespace || "betachat-shell-v176") + ")");
+    diagSet("owner-diag-version", "v177 (" + (d.swNamespace || "betachat-shell-v177") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};

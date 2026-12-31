@@ -50,8 +50,17 @@ check("Google accounts can set an account password from Settings", () => {
   assert.ok(html.includes('id="account-password-btn"'));
   assert.ok(html.includes('id="modal-account-password-backdrop"'));
   assert.match(app, /function refreshAccountPasswordRow\(\)/);
+  assert.match(app, /const show = !!user && googleUser;/);
   assert.match(app, /linkWithCredential\(firebase\.auth\.EmailAuthProvider\.credential\(user\.email, pw\)\)/);
   assert.match(app, /user\.updatePassword\(pw\)/);
+});
+check("password fields show a Caps Lock hint", () => {
+  assert.ok(html.includes('id="signin-caps-hint"'));
+  assert.ok(html.includes('id="signup-caps-hint"'));
+  assert.ok(html.includes('id="account-password-caps-hint"'));
+  assert.match(app, /function wireCapsLockHint\(input, hint\)/);
+  assert.match(app, /wireCapsLockHint\(signinPassword, el\("signin-caps-hint"\)\)/);
+  assert.match(app, /wireCapsLockHint\(accountPasswordNew, accountPasswordCapsHint\)/);
 });
 
 // ---- forgot-password focus + live region ----

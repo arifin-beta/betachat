@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v176 · 31 December 2026 |
+| **Source snapshot** | v177 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,15 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Presence visibility + delivery backfill (v177)
+
+- **Presence:** `setupPresence` now tracks the live connection and writes "online" only when `document.visibilityState !== "hidden"`; a `visibilitychange` listener flips presence offline/online as the tab is hidden/shown, so a backgrounded or phone-locked tab no longer shows a misleading green online next to single-tick messages.
+- **Delivery backfill:** new `scheduleDeliveryBackfill` / `pumpDeliveryBackfill` reads the last 40 messages plus the existing `deliveries/$code/$me` map, and writes all missing incoming message ids in one batched `update(patch)` (debounced per chat, two concurrent lookups, skips Bot chats / already-read chats / own / deleted / system / placeholder). New activity triggers a 150ms backfill; first snapshot keeps the 700ms delay.
+- **Caps Lock hint:** password fields (login, signup, Set/Change password modal) show "Caps Lock is on" while Caps Lock is active.
+- **Settings row scope:** the Set/Change password row now shows only for Google-linked accounts; ordinary username+password accounts use Forgot password.
+- **Tests:** `tests/message-receipts-info.cjs` updated for the backfill queue (static + VM test) and presence visibility.
+- **Release:** Web 177.0.0 / cache `betachat-shell-v177`; Android 177.0.0 / versionCode 39.
 
 ### Google account password + login polish (v176)
 

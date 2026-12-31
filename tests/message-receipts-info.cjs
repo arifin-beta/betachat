@@ -38,14 +38,16 @@ assert.match(app, /const pendingId = code \+ "\\u0001" \+ key;/, "pending keys a
 assert.match(app, /function recordDelivery\(code, msgId\)/, "recordDelivery helper exists");
 assert.match(app, /deliveries\/" \+ code \+ "\/" \+ me \+ "\/" \+ msgId\)\.transaction\(\(current\) => \(current === null \? Date\.now\(\) : undefined\)\)/, "delivery receipt uses a transaction that never overwrites an earlier timestamp");
 assert.match(app, /function latestIncomingMessageId\([\s\S]{0,220}if \(k === "placeholder"\) return false;/, "newest-message picker ignores the fixed placeholder marker");
-assert.match(app, /if \(isNewActivity\) \{[\s\S]{0,500}orderByKey\(\)\.limitToLast\(3\)\.once\("value"\)[\s\S]{0,220}latestIncomingMessageId\(msnap\.val\(\) \|\| \{\}, myKey\(\)\)[\s\S]{0,120}recordDelivery\(deliveryCode, msgId\)/, "new activity records delivery from a placeholder-safe lookup");
+assert.match(app, /if \(isNewActivity\) \{[\s\S]{0,300}scheduleDeliveryBackfill\(code, 150\);/, "new activity backfills recent deliveries (v177)");
 assert.match(app, /else \{\s*\/\/ First snapshot[\s\S]{0,300}queueFirstSnapshotDelivery\(code\);/, "delivery for the first group snapshot is queued instead of flooding login");
-assert.match(app, /function queueFirstSnapshotDelivery\(code\) \{\s*if \(!code \|\| firstSnapshotDeliverySeen\.has\(code\)\) return;[\s\S]{0,160}setTimeout\(pumpFirstSnapshotDelivery, 700\);/, "first-snapshot queue dedupes chats and waits for the chat list to paint");
-assert.match(app, /const FIRST_SNAPSHOT_DELIVERY_LIMIT = 2;/, "first-snapshot delivery lookups are limited to two at a time");
-assert.match(app, /function pumpFirstSnapshotDelivery\(\) \{[\s\S]{0,500}if \(!g \|\| g\.isBotChat\) continue;[\s\S]{0,220}if \(lastRead && lastRead >= Number\(g\.lastActivity \|\| 0\)\) continue;/, "first-snapshot queue skips Bot chats and chats already read");
-assert.match(app, /function pumpFirstSnapshotDelivery\(\) \{[\s\S]{0,1200}orderByKey\(\)\.limitToLast\(3\)\.once\("value"\)[\s\S]{0,260}latestIncomingMessageId\(msnap\.val\(\) \|\| \{\}, myKey\(\)\)[\s\S]{0,120}recordDelivery\(code, msgId\)/, "first-snapshot queue still writes delivery with the placeholder-safe lookup");
+assert.match(app, /function queueFirstSnapshotDelivery\(code\) \{\s*if \(!code \|\| firstSnapshotDeliverySeen\.has\(code\)\) return;[\s\S]{0,160}scheduleDeliveryBackfill\(code, 700\);/, "first-snapshot queue dedupes chats and waits for the chat list to paint");
+assert.match(app, /const DELIVERY_BACKFILL_LIMIT = 2;/, "delivery backfill lookups are limited to two at a time");
+assert.match(app, /function scheduleDeliveryBackfill\(code, delayMs\) \{[\s\S]{0,500}if \(!g \|\| g\.isBotChat\) return;[\s\S]{0,220}if \(lastRead && lastRead >= Number\(g\.lastActivity \|\| 0\)\) return;/, "backfill queue skips Bot chats and chats already read");
+assert.match(app, /function pumpDeliveryBackfill\(\) \{[\s\S]{0,800}orderByKey\(\)\.limitToLast\(40\)\.once\("value"\)[\s\S]{0,200}db\.ref\("deliveries\/" \+ code \+ "\/" \+ me\)\.once\("value"\)/, "backfill reads the last 40 messages plus existing deliveries");
+assert.match(app, /function pumpDeliveryBackfill\(\) \{[\s\S]{0,1600}db\.ref\("deliveries\/" \+ code \+ "\/" \+ me\)\.update\(patch\)/, "backfill writes missing deliveries in one update");
 assert.doesNotMatch(app, /orderByKey\(\)\.limitToLast\(1\)/, "global delivery lookup no longer asks for only the last key (which is 'placeholder')");
-assert.match(app, /orderByKey\(\)\.limitToLast\(3\)\.once\("value"\)[\s\S]{0,260}latestIncomingMessageId\(msnap\.val\(\) \|\| \{\}, myKey\(\)\)/, "every delivery lookup fetches an extra row and filters placeholder before delivery");
+assert.match(app, /presenceConnectedNow = connectedNow;/, "presence tracks the live connection flag for visibility changes");
+assert.match(app, /document\.visibilityState === "hidden"\) \? "offline" : "online";/, "presence goes offline while the tab is hidden");
 assert.doesNotMatch(app, /lastMessageId\s*:/, "no shipped code writes a groups field that database.rules.json does not allow");
 assert.match(app, /const storyRef = db\.ref\("messages\/" \+ dmCode\)\.push\(\);\s*storyRef\.set\(\{ sender: myKey\(\), ts: Date\.now\(\), text: reply \}\);\s*db\.ref\("groups\/" \+ dmCode\)\.update\(\{lastActivity:Date\.now\(\),lastSender:username,lastMessage:reply\.slice\(0,100\)\}\);/, "story replies still update the chat-list preview");
 assert.match(app, /const fwdRef=db\.ref\("messages\/"\+target\.code\)\.push\(\);\s*fwdRef\.set\(copy\)\.then\(\(\)\s*=>/, "forward writes through the pushed key with explicit set()");
@@ -86,12 +88,12 @@ assert.equal(
   "deleted/system messages do not produce delivery receipts"
 );
 
-// ---------- first-snapshot delivery queue (VM) ----------
-const queueStart = app.indexOf("const firstSnapshotDeliveryQueue = [];");
+// ---------- delivery backfill queue (VM, v177) ----------
+const queueStart = app.indexOf("const firstSnapshotDeliverySeen = new Set();");
 const queueEnd = app.indexOf("function refreshComposerBlockedState(", queueStart);
-assert(queueStart >= 0 && queueEnd > queueStart, "first-snapshot queue exists");
+assert(queueStart >= 0 && queueEnd > queueStart, "delivery backfill queue exists");
 const lookedUp = [];
-const delivered = [];
+const updated = [];
 const queueCtx = {
   currentGroupsCache: {
     botChat: { code: "botChat", isBotChat: true, lastActivity: 500 },
@@ -101,21 +103,34 @@ const queueCtx = {
   myReadsCache: { readChat: 500, unreadChat: 100 },
   myKey: () => "u1",
   messageSenderKey: (m) => (m && m.sender) || "",
-  latestIncomingMessageId: latestCtx.latestIncomingMessageId,
-  recordDelivery: (code, msgId) => { delivered.push(code + ":" + msgId); return Promise.resolve(true); },
+  deliveredLogged: new Set(),
   setTimeout: (fn) => { fn(); return 1; },
+  clearTimeout: () => {},
   db: {
-    ref: (p) => ({
-      orderByKey: () => ({
-        limitToLast: (n) => ({
-          once: () => {
-            lookedUp.push({ path: p, n });
-            const key = "-N" + p.split("/").pop();
-            return Promise.resolve({ val: () => ({ [key]: { sender: "u2", ts: 900 }, "placeholder": true }) });
-          },
+    ref: (p) => {
+      if (p.startsWith("deliveries/")) {
+        return {
+          once: () => { lookedUp.push(p); return Promise.resolve({ val: () => ({ "-Nold": 123 }) }); },
+          update: (patch) => { updated.push([p, patch]); return Promise.resolve(); },
+        };
+      }
+      return {
+        orderByKey: () => ({
+          limitToLast: (n) => ({
+            once: () => {
+              lookedUp.push(p + "?limit=" + n);
+              return Promise.resolve({ val: () => ({
+                "-Nold": { sender: "u2", ts: 100 },
+                "-Nnew": { sender: "u2", ts: 900 },
+                "-Nmine": { sender: "u1", ts: 901 },
+                "-Ndel": { sender: "u2", deleted: true },
+                "placeholder": true,
+              }) });
+            },
+          }),
         }),
-      }),
-    }),
+      };
+    },
   },
 };
 vm.createContext(queueCtx);
@@ -125,8 +140,10 @@ queueCtx.queueFirstSnapshotDelivery("readChat");
 queueCtx.queueFirstSnapshotDelivery("unreadChat");
 queueCtx.queueFirstSnapshotDelivery("unreadChat");
 setImmediate(() => {
-  assert.deepEqual(lookedUp, [{ path: "messages/unreadChat", n: 3 }], "first-snapshot queue only looks up unread, non-Bot chats and dedupes repeats");
-  assert.deepEqual(delivered, ["unreadChat:-NunreadChat"], "first-snapshot queue writes delivery for the newest incoming message");
+  assert.deepEqual(lookedUp, ["messages/unreadChat?limit=40", "deliveries/unreadChat/u1"], "backfill only looks up unread, non-Bot chats (last 40 + existing deliveries) and dedupes repeats");
+  assert.equal(updated.length, 1, "one batched update issued");
+  assert.equal(updated[0][0], "deliveries/unreadChat/u1", "update scoped to own delivery map");
+  assert.deepEqual(Object.keys(updated[0][1]), ["-Nnew"], "only the missing incoming message is written (own/deleted/placeholder/existing skipped)");
 });
 
 // ---------- receipt state machine (VM) ----------
