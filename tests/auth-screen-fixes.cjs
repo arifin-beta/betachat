@@ -59,6 +59,7 @@ check("password fields show a Caps Lock hint", () => {
   assert.ok(html.includes('id="signup-caps-hint"'));
   assert.ok(html.includes('id="account-password-caps-hint"'));
   assert.match(app, /function wireCapsLockHint\(input, hint\)/);
+  assert.match(app, /window\.matchMedia\("\(pointer: fine\)"\)\.matches\) return;/);
   assert.match(app, /wireCapsLockHint\(signinPassword, el\("signin-caps-hint"\)\)/);
   assert.match(app, /wireCapsLockHint\(accountPasswordNew, accountPasswordCapsHint\)/);
 });

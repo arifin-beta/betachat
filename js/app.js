@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "177.0.0";
-const BETACHAT_RELEASE = "v177";
+const BETACHAT_VERSION = "178.0.0";
+const BETACHAT_RELEASE = "v178";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -1619,15 +1619,24 @@ document.querySelectorAll(".password-toggle").forEach((btn) => btn.addEventListe
   btn.textContent = reveal ? "Hide" : "Show";
   btn.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
 }));
-// v177: Caps Lock hint on password fields so a blocked sign-in explains itself.
+// v177/v178: Caps Lock hint on password fields so a blocked sign-in explains itself.
+// Only physical-keyboard devices get this — mobile virtual keyboards have no Caps Lock
+// and some report a shifting modifier state, which toggled the hint on every key and
+// made the login layout jump / dismiss the keyboard.
 function wireCapsLockHint(input, hint) {
   if (!input || !hint) return;
+  if (typeof window !== "undefined" && window.matchMedia && !window.matchMedia("(pointer: fine)").matches) return;
+  let shown = false;
   const update = (e) => {
-    try { hint.classList.toggle("hidden", !(e.getModifierState && e.getModifierState("CapsLock"))); } catch (_) {}
+    let on = false;
+    try { on = !!(e.getModifierState && e.getModifierState("CapsLock")); } catch (_) {}
+    if (on === shown) return;
+    shown = on;
+    hint.classList.toggle("hidden", !on);
   };
   input.addEventListener("keydown", update);
   input.addEventListener("keyup", update);
-  input.addEventListener("blur", () => hint.classList.add("hidden"));
+  input.addEventListener("blur", () => { shown = false; hint.classList.add("hidden"); });
 }
 wireCapsLockHint(signinPassword, el("signin-caps-hint"));
 wireCapsLockHint(signupPassword, el("signup-caps-hint"));
@@ -3670,7 +3679,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v177 (" + (d.swNamespace || "betachat-shell-v177") + ")");
+    diagSet("owner-diag-version", "v178 (" + (d.swNamespace || "betachat-shell-v178") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
