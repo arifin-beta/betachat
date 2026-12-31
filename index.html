@@ -7,18 +7,18 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=172.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=172.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=173.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=173.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=172.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=172.0.0" />
+<link rel="stylesheet" href="css/style.css?v=173.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=173.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700;800&family=Caveat:wght@500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Onest:wght@400..800&family=Caveat:wght@500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="bc-sprite" aria-hidden="true" focusable="false"><defs>
@@ -105,7 +105,6 @@
     <div class="login-box splash-box">
       <div class="logo logo-hero"><span>B</span></div>
       <div class="title">BetaChat</div>
-      <div class="splash-tagline">YOUR PEOPLE, ONE PLACE</div>
       <div class="loader"></div>
       <div class="splash-loading-label">Loading…</div>
     </div>
@@ -150,7 +149,6 @@
           <span class="brand-name">BetaChat</span>
         </div>
         <div class="auth-welcome-copy">
-          <span class="eyebrow">YOUR PEOPLE, ONE PLACE</span>
           <h1>Stay close to<br><em>your people.</em></h1>
           <p>A bright little corner for sharing the everyday—messages, stories, and all the moments in between.</p>
         </div>
@@ -981,6 +979,7 @@
     <div class="modal whatsnew-modal" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
       <div class="modal-header"><div class="modal-title" id="whatsnew-title">What's new</div><button id="whatsnew-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
       <div class="whatsnew-list">
+        <div class="whatsnew-item"><strong>v173</strong><span>Fresh typography (Bricolage Grotesque + Onest), a calmer login hero without the tagline chip or dotted grid, and a softer thread background wash.</span></div>
         <div class="whatsnew-item"><strong>v172</strong><span>Smart app lock (PIN stays; auto-locks only after you're inactive — default 15 min, choose 1 min / 5 / 15 / 30 / 1 hour / immediately in Settings → Auto-lock after; quick tab switches no longer ask for the PIN), unread badge fix (the open chat never shows unread, read watermark now covers sender clock skew), per-chat unread numbers + tab title total, Outbox Retry all with auto-retry timer, swipe chat rows (left = mute, right = pin), lightbox Save, settings export/import JSON, ? keyboard shortcuts, undo toast for delete-for-me, Pinned filter, story hold-to-pause, focus + aria polish.</span></div>
         <div class="whatsnew-item"><strong>v171</strong><span>Muted (bell-off) and silent-hours (moon) icons on chat rows, per-message Retry in the Outbox panel, story swipe between stories.</span></div>
         <div class="whatsnew-item"><strong>v170</strong><span>Per-device Sign out, Settings search, What's new, lightbox zoom, guided Try-it tips, Outbox panel, screen-reader announcements.</span></div>
@@ -2000,16 +1999,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=172.0.0"></script>
-  <script src="js/audit-log.js?v=172.0.0"></script>
-  <script src="js/notify.js?v=172.0.0"></script>
-  <script src="js/sparkline.js?v=172.0.0"></script>
-  <script src="js/birthdays.js?v=172.0.0"></script>
-  <script src="js/anniversaries.js?v=172.0.0"></script>
-  <script src="js/voicenotes.js?v=172.0.0"></script>
-  <script src="js/sanitize.js?v=172.0.0"></script>
-  <script src="js/app.js?v=172.0.0"></script>
-  <script src="js/ui.js?v=172.0.0"></script>
+  <script src="js/permissions.js?v=173.0.0"></script>
+  <script src="js/audit-log.js?v=173.0.0"></script>
+  <script src="js/notify.js?v=173.0.0"></script>
+  <script src="js/sparkline.js?v=173.0.0"></script>
+  <script src="js/birthdays.js?v=173.0.0"></script>
+  <script src="js/anniversaries.js?v=173.0.0"></script>
+  <script src="js/voicenotes.js?v=173.0.0"></script>
+  <script src="js/sanitize.js?v=173.0.0"></script>
+  <script src="js/app.js?v=173.0.0"></script>
+  <script src="js/ui.js?v=173.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>

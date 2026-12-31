@@ -90,7 +90,7 @@ html[data-skin] .owner-tab[aria-selected="true"] { background: var(--party-grad)
 .owner-panel > .owner-card { margin: 0 0 12px; }
 .owner-panel > .owner-card:last-child { margin-bottom: 2px; }
 .owner-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.owner-panel-head h4 { margin: 0; font-family: 'Fraunces', serif; font-size: 16px; font-weight: 600; color: var(--t-text); }
+.owner-panel-head h4 { margin: 0; font-family: 'Bricolage Grotesque', serif; font-size: 16px; font-weight: 600; color: var(--t-text); }
 .owner-subhead {
   margin: 14px 0 6px; color: var(--t-text-3);
   font-size: 10px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
@@ -402,7 +402,7 @@ html[data-skin] .owner-acc-item[aria-expanded="true"] .owner-tab { color: var(--
 .admin-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .admin-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 11px;
   border: 1px solid var(--t-border); border-radius: 11px; background: var(--t-surface-2); }
-.admin-tile-num { font: 700 21px/1 'Fraunces', Georgia, serif; color: var(--t-text); }
+.admin-tile-num { font: 700 21px/1 'Bricolage Grotesque', Georgia, serif; color: var(--t-text); }
 .admin-tile-label { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
   color: var(--t-text-3); overflow-wrap: anywhere; }
 /* the sheet title must never be squeezed by the scope chip next to it */
@@ -666,7 +666,7 @@ html[data-skin] .owner-acc-item[aria-expanded="true"] .owner-tab { color: var(--
 .owner-status-card-label { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
   color: var(--t-text-3); overflow-wrap: break-word; }
 .owner-status-card-value { display: flex; align-items: center; gap: 6px; min-height: 22px;
-  font: 700 17px/1.2 'Fraunces', Georgia, serif; color: var(--t-text); overflow-wrap: break-word; }
+  font: 700 17px/1.2 'Bricolage Grotesque', Georgia, serif; color: var(--t-text); overflow-wrap: break-word; }
 /* status dot: themed accent while healthy, muted when a feature is simply off,
    the warning colour when the owning section reports a fault */
 .owner-status-card-value::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%;
@@ -757,7 +757,7 @@ html[data-skin] .owner-acc-item[aria-expanded="true"] .owner-tab { color: var(--
   }
   #modal-owner-dashboard-backdrop .owner-titlebar h3,
   #modal-admin-dashboard-backdrop .owner-titlebar h3 {
-    font: 600 25px/1.15 'Fraunces', Georgia, serif;
+    font: 600 25px/1.15 'Bricolage Grotesque', Georgia, serif;
     letter-spacing: -.025em;
   }
   .owner-titlebar-right { gap: 12px; }

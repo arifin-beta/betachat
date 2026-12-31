@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v172 · 31 December 2026 |
+| **Source snapshot** | v173 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,13 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Fresh typography + calmer surfaces (v173)
+
+- **New type pairing:** Bricolage Grotesque for brand, headings and the login hero; Onest for all UI copy. Replaces the overused Inter + Fraunces pairing and drops the italic-serif hero.
+- **Login cleanup:** removed the "YOUR PEOPLE, ONE PLACE" eyebrow chip (login + splash) and the dotted grid behind the login screen; the soft corner glows stay.
+- **Thread surface:** the chat thread's dotted grid became a quiet top wash, so no decorative grid backgrounds remain.
+- **Release:** Web 173.0.0 / cache `betachat-shell-v173`; Android 173.0.0 / versionCode 35. Verified with `impeccable detect` (0 anti-patterns, 0 advisories).
 
 ### Smart app lock + unread fix (v172)
 
