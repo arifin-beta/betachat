@@ -7,14 +7,14 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=171.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=171.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=172.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=172.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=171.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=171.0.0" />
+<link rel="stylesheet" href="css/style.css?v=172.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=172.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -264,6 +264,7 @@
         <button type="button" class="chip" id="chat-filter-dm" role="tab" data-filter="dm" aria-controls="chat-list" aria-selected="false" tabindex="-1">Chats</button>
         <button type="button" class="chip" id="chat-filter-group" role="tab" data-filter="group" aria-controls="chat-list" aria-selected="false" tabindex="-1">Groups</button>
         <button type="button" class="chip" id="chat-filter-unread" role="tab" data-filter="unread" aria-controls="chat-list" aria-selected="false" tabindex="-1">Unread<span id="unread-chip-count" class="chip-count" hidden></span></button>
+        <button type="button" class="chip" id="chat-filter-pinned" role="tab" data-filter="pinned" aria-controls="chat-list" aria-selected="false" tabindex="-1">Pinned</button>
         <button type="button" class="chip" id="chat-filter-stories" role="tab" data-filter="stories" aria-controls="stories-bar" aria-selected="false" tabindex="-1">Stories</button>
       </div>
       <div id="folder-filters" class="folder-filters hidden" aria-label="Chat folders"></div>
@@ -310,7 +311,7 @@
           </div>
           <div class="chat-header-actions">
             <button type="button" id="bot-memory-open" class="icon-btn bot-only-control hidden" aria-label="Bot memory settings" title="Bot memory settings">✧</button>
-            <button id="chat-settings-btn" class="icon-btn" title="Chat info"><svg viewBox="0 0 24 24" aria-hidden="true" class="dots-v"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="legacy-gear" style="display:none"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a1.7 1.7 0 0 0 .3 1.9l.1.1-2.1 2.1-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-3v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.1-2.1.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H5.3v-3h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2.1-2.1.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h3v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.1 2.1-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v3h-.2a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+            <button id="chat-settings-btn" class="icon-btn" aria-label="Chat info" title="Chat info"><svg viewBox="0 0 24 24" aria-hidden="true" class="dots-v"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="legacy-gear" style="display:none"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a1.7 1.7 0 0 0 .3 1.9l.1.1-2.1 2.1-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-3v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.1-2.1.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H5.3v-3h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2.1-2.1.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h3v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 2.1 2.1-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v3h-.2a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
           </div>
         </div>
         <!-- v160: multi-select toolbar -->
@@ -335,7 +336,7 @@
         </div>
         <div id="search-bar" class="search-bar hidden">
           <input id="search-input" class="input" aria-label="Search messages" placeholder="Search messages…" />
-          <button id="search-close-btn" class="icon-btn" title="Close search">✕</button>
+          <button id="search-close-btn" class="icon-btn" aria-label="Close search" title="Close search">✕</button>
           <div class="search-filters">
             <label class="search-filter-chip"><input type="checkbox" id="search-media-only" /> Media/files only</label>
             <select id="search-sender" class="input search-filter-input" aria-label="Filter by sender"><option value="">Everyone</option></select>
@@ -384,7 +385,7 @@
             <div id="reply-preview-sender" class="reply-preview-sender"></div>
             <div id="reply-preview-text" class="reply-preview-text"></div>
           </div>
-          <button id="reply-preview-cancel" class="icon-btn" title="Cancel reply">✕</button>
+          <button id="reply-preview-cancel" class="icon-btn" aria-label="Cancel reply" title="Cancel reply">✕</button>
         </div>
         <div id="mention-picker" class="mention-picker hidden"></div>
         <div id="broadcast-readonly-note" class="broadcast-readonly-note hidden" role="note">📢 This is an announcement channel — only the owner and admins can post here. Members are hidden.</div>
@@ -416,7 +417,7 @@
             <span id="voice-time" class="voice-time">0:00</span>
             <span id="voice-hint" class="voice-hint">Recording… (swipe up to cancel)</span>
             <button type="button" id="voice-pause" class="icon-btn" title="Pause recording" aria-label="Pause recording">⏸</button>
-            <button type="button" id="voice-cancel" class="icon-btn" title="Cancel recording">✕</button>
+            <button type="button" id="voice-cancel" class="icon-btn" aria-label="Cancel recording" title="Cancel recording">✕</button>
             <button type="button" id="voice-send" class="button small">Send</button>
           </div>
           <textarea id="draft-input" class="input" aria-label="Message" placeholder="Message" maxlength="4000" rows="1" enterkeyhint="send" autocomplete="off"></textarea>
@@ -559,10 +560,15 @@
           <span class="chat-settings-row-label">Active devices</span>
           <span id="active-devices-status" class="chat-settings-row-sub">1</span>
         </button>
-        <button id="web-app-lock-btn" class="chat-settings-row" title="Require a PIN to unlock BetaChat on this device (auto-locks when you switch away)">
+        <button id="web-app-lock-btn" class="chat-settings-row" title="Require a PIN to unlock BetaChat on this device">
           <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-lock-key"></use></svg></span>
           <span class="chat-settings-row-label">App lock (PIN)</span>
           <span id="web-app-lock-status" class="chat-settings-row-sub">Off</span>
+        </button>
+        <button id="web-app-lock-timeout-btn" class="chat-settings-row" type="button" title="Lock BetaChat automatically after this much inactivity (default 15 min)">
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-clock"></use></svg></span>
+          <span class="chat-settings-row-label">Auto-lock after</span>
+          <span id="web-app-lock-timeout-status" class="chat-settings-row-sub">15 min</span>
         </button>
         <button id="scheduled-btn" class="chat-settings-row settings-extra" title="Messages scheduled to send later from this device">
           <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-clock"></use></svg></span>
@@ -573,6 +579,22 @@
           <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-no-phone"></use></svg></span>
           <span class="chat-settings-row-label">Block screenshots</span>
           <span id="block-screenshots-status" class="chat-settings-row-sub">On</span>
+        </button>
+        <button id="settings-export-btn" class="chat-settings-row settings-extra" type="button" title="Export BetaChat settings to a JSON file (theme, accent, mutes, silent hours)">
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-save"></use></svg></span>
+          <span class="chat-settings-row-label">Export settings</span>
+          <span class="chat-settings-row-sub">JSON file</span>
+        </button>
+        <button id="settings-import-btn" class="chat-settings-row settings-extra" type="button" title="Import BetaChat settings from a JSON file">
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-upload"></use></svg></span>
+          <span class="chat-settings-row-label">Import settings</span>
+          <span class="chat-settings-row-sub">JSON file</span>
+        </button>
+        <input id="settings-import-input" type="file" accept="application/json,.json" class="hidden" aria-label="Choose settings file" />
+        <button id="shortcuts-help-btn" class="chat-settings-row" type="button" title="Keyboard shortcuts">
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-rows"></use></svg></span>
+          <span class="chat-settings-row-label">Keyboard shortcuts</span>
+          <span class="chat-settings-row-sub">Press ?</span>
         </button>
         <button id="settings-more-toggle" class="chat-settings-row settings-more-toggle" type="button" aria-expanded="false" title="Show more settings">
           <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-more"></use></svg></span>
@@ -625,7 +647,7 @@
     <div class="modal chat-settings-modal">
       <div class="modal-header">
         <div class="modal-title">Chat info</div>
-        <button id="chat-settings-close-btn" class="icon-btn">✕</button>
+        <button id="chat-settings-close-btn" class="icon-btn" aria-label="Close chat info">✕</button>
       </div>
 
       <div class="chat-settings-summary">
@@ -959,11 +981,29 @@
     <div class="modal whatsnew-modal" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
       <div class="modal-header"><div class="modal-title" id="whatsnew-title">What's new</div><button id="whatsnew-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
       <div class="whatsnew-list">
+        <div class="whatsnew-item"><strong>v172</strong><span>Smart app lock (PIN stays; auto-locks only after you're inactive — default 15 min, choose 1 min / 5 / 15 / 30 / 1 hour / immediately in Settings → Auto-lock after; quick tab switches no longer ask for the PIN), unread badge fix (the open chat never shows unread, read watermark now covers sender clock skew), per-chat unread numbers + tab title total, Outbox Retry all with auto-retry timer, swipe chat rows (left = mute, right = pin), lightbox Save, settings export/import JSON, ? keyboard shortcuts, undo toast for delete-for-me, Pinned filter, story hold-to-pause, focus + aria polish.</span></div>
+        <div class="whatsnew-item"><strong>v171</strong><span>Muted (bell-off) and silent-hours (moon) icons on chat rows, per-message Retry in the Outbox panel, story swipe between stories.</span></div>
         <div class="whatsnew-item"><strong>v170</strong><span>Per-device Sign out, Settings search, What's new, lightbox zoom, guided Try-it tips, Outbox panel, screen-reader announcements.</span></div>
         <div class="whatsnew-item"><strong>v169</strong><span>Active devices shows browser + OS labels and refreshes last-seen; paste/drop respects lock and announcement gates.</span></div>
         <div class="whatsnew-item"><strong>v168</strong><span>Fixed Active devices showing only one device — every signed-in device is now listed separately.</span></div>
         <div class="whatsnew-item"><strong>v167</strong><span>Paste or drag-and-drop files to send, unread count in the tab title, SVG row arrows, system colour scheme.</span></div>
         <div class="whatsnew-item"><strong>v165–v166</strong><span>Unified SVG icons, Settings declutter, onboarding, app PIN lock, skeletons, OS colour scheme.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KEYBOARD SHORTCUTS MODAL (v172) -->
+  <div id="modal-shortcuts-backdrop" class="modal-backdrop hidden">
+    <div class="modal shortcuts-modal" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+      <div class="modal-header"><div class="modal-title" id="shortcuts-title">Keyboard shortcuts</div><button id="shortcuts-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
+      <div class="shortcuts-list">
+        <div class="shortcuts-row"><kbd>/</kbd><span>Jump to conversation search</span></div>
+        <div class="shortcuts-row"><kbd>Esc</kbd><span>Close a dialog, clear search, or exit the lightbox</span></div>
+        <div class="shortcuts-row"><kbd>Enter</kbd><span>Send message (desktop) · Shift+Enter for a new line</span></div>
+        <div class="shortcuts-row"><kbd>Ctrl</kbd>+<kbd>Enter</kbd><span>Send message on phones/tablets</span></div>
+        <div class="shortcuts-row"><kbd>?</kbd><span>Open this shortcut list</span></div>
+        <div class="shortcuts-row"><kbd>←</kbd><kbd>→</kbd><span>Move between photos in the lightbox · move stories when a story is open</span></div>
+        <div class="shortcuts-row"><kbd>Ctrl</kbd>+<kbd>F</kbd><span>Search inside the current chat</span></div>
       </div>
     </div>
   </div>
@@ -1293,7 +1333,7 @@
         <div id="story-viewer-name" class="story-viewer-name"></div>
         <div id="story-viewer-time" class="story-viewer-time"></div>
       </div>
-      <button id="story-viewer-close" class="icon-btn small-icon-btn">✕</button>
+      <button id="story-viewer-close" class="icon-btn small-icon-btn" aria-label="Close story">✕</button>
     </div>
     <div id="story-viewer-content" class="story-viewer-content"></div>
     <div class="story-viewer-nav">
@@ -1960,16 +2000,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=171.0.0"></script>
-  <script src="js/audit-log.js?v=171.0.0"></script>
-  <script src="js/notify.js?v=171.0.0"></script>
-  <script src="js/sparkline.js?v=171.0.0"></script>
-  <script src="js/birthdays.js?v=171.0.0"></script>
-  <script src="js/anniversaries.js?v=171.0.0"></script>
-  <script src="js/voicenotes.js?v=171.0.0"></script>
-  <script src="js/sanitize.js?v=171.0.0"></script>
-  <script src="js/app.js?v=171.0.0"></script>
-  <script src="js/ui.js?v=171.0.0"></script>
+  <script src="js/permissions.js?v=172.0.0"></script>
+  <script src="js/audit-log.js?v=172.0.0"></script>
+  <script src="js/notify.js?v=172.0.0"></script>
+  <script src="js/sparkline.js?v=172.0.0"></script>
+  <script src="js/birthdays.js?v=172.0.0"></script>
+  <script src="js/anniversaries.js?v=172.0.0"></script>
+  <script src="js/voicenotes.js?v=172.0.0"></script>
+  <script src="js/sanitize.js?v=172.0.0"></script>
+  <script src="js/app.js?v=172.0.0"></script>
+  <script src="js/ui.js?v=172.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>

@@ -38,6 +38,7 @@ for (const id of ["active-devices-btn", "active-devices-status", "scheduled-btn"
   "scheduled-close-btn", "modal-active-devices-backdrop", "active-devices-list", "active-devices-close-btn",
   "signout-all-devices-btn", "settings-more-toggle", "onboarding-btn", "modal-onboarding-backdrop",
   "onboarding-done-btn", "onboarding-close-btn", "web-app-lock-btn", "web-app-lock-status",
+  "web-app-lock-timeout-btn", "web-app-lock-timeout-status",
   "screen-weblock", "weblock-pin-input", "weblock-error", "weblock-unlock-btn"]) {
   assert.ok(html.includes('id="' + id + '"'), "index.html has #" + id);
 }
@@ -66,7 +67,13 @@ assert.match(v164Source, /function showWebAppLockScreen\(\) \{/, "web app lock s
 assert.match(v164Source, /function tryUnlockWebAppLock\(\) \{/, "web app lock unlock helper exists");
 assert.match(v164Source, /verifyChatLockRecord\(rec, String\(pin == null \? "" : pin\)\)/, "PIN reuses the chat-lock PBKDF2 verifier");
 assert.match(v164Source, /addEventListener\("visibilitychange",[\s\S]*?showWebAppLockScreen\(\);/, "auto-lock when the tab is hidden and shown again");
-assert.match(v164Source, /addEventListener\("blur",[\s\S]*?showWebAppLockScreen\(\);/, "auto-lock on window blur");
+assert.doesNotMatch(v164Source, /addEventListener\("blur"/, "no instant lock on window blur (quick tab/window switches stay unlocked)");
+assert.match(v164Source, /const WEB_LOCK_TIMEOUT_VALUES = \[0, 1, 5, 15, 30, 60\];/, "auto-lock timeout options exist");
+assert.match(v164Source, /const WEB_LOCK_DEFAULT_TIMEOUT_MIN = 15;/, "auto-lock defaults to 15 minutes");
+assert.match(v164Source, /function getWebAppLockTimeoutMinutes\(\) \{[\s\S]*?WEB_LOCK_DEFAULT_TIMEOUT_MIN;/, "missing/invalid timeout falls back to 15 min");
+assert.match(v164Source, /function checkWebAppAutoLock\(now\) \{[\s\S]*?showWebAppLockScreen\(\);/, "auto-lock checks inactivity before locking");
+assert.match(v164Source, /function armWebAppLockWhileHidden\(\) \{[\s\S]*?setTimeout\(/, "background lock is armed for the remaining timeout");
+assert.match(v164Source, /webAppLockTimeoutBtn\.addEventListener\("click"/, "auto-lock timeout row cycles the value");
 assert.match(v164Source, /classList\.add\("weblock-open"\)/, "lock screen freezes page scroll behind it");
 assert.match(v164Source, /classList\.add\("shake"\)/, "wrong PIN shakes the lock card");
 assert.match(v164Source, /settingsMoreToggle\.classList\.toggle\("is-open", !!open\)/, "More settings toggles the is-open chevron class");
@@ -218,6 +225,8 @@ const chatSettingsBackdrop = makeEl();
 const chatSettingsMoreToggle = makeEl();
 const webAppLockBtn = makeEl();
 const webAppLockStatus = makeEl();
+const webAppLockTimeoutBtn = makeEl();
+const webAppLockTimeoutStatus = makeEl();
 const screenWeblock = makeEl();
 screenWeblock.classList.add("hidden");
 const weblockBox = makeEl();
@@ -284,6 +293,8 @@ const ctx = {
   chatSettingsMoreToggle,
   webAppLockBtn,
   webAppLockStatus,
+  webAppLockTimeoutBtn,
+  webAppLockTimeoutStatus,
   screenWeblock,
   weblockBox,
   weblockPinInput,
@@ -295,7 +306,7 @@ const ctx = {
 vm.createContext(ctx);
 vm.runInContext(
   schedSource + "\n" + cpSource + "\n" + lockSource + "\n" + v164Source + "\n" +
-  "this.__api = { isCopyProtected, isScreenshotBlockingOn, applyScreenshotBlockSetting, renderScheduledList, refreshScheduledStatus, getDeviceRegistry, getDeviceId, ensureThisDeviceInRegistry, registerThisDevice, signOutDeviceById, checkDeviceKickedSignal, refreshActiveDevicesStatus, renderActiveDevicesList, signOutAllDevices, checkSignoutAllSignal, applyNativeShellUi, maybeShowOnboarding, onboardingSeen, openOnboardingModal, closeOnboardingModal, setSettingsExtraOpen, isWebAppLockEnabled, showWebAppLockScreen, hideWebAppLockScreen, setWebAppLockPin, clearWebAppLockPin, verifyWebAppLockPin, tryUnlockWebAppLock, refreshWebAppLockStatus, chatListSkeletonHtml, chatListEmptyHtml, chatEmptyMessagesHtml, messageSkeletonHtml, showMessagesSkeleton, DEVICE_REGISTRY_TTL_MS };",
+  "this.__api = { isCopyProtected, isScreenshotBlockingOn, applyScreenshotBlockSetting, renderScheduledList, refreshScheduledStatus, getDeviceRegistry, getDeviceId, ensureThisDeviceInRegistry, registerThisDevice, signOutDeviceById, checkDeviceKickedSignal, refreshActiveDevicesStatus, renderActiveDevicesList, signOutAllDevices, checkSignoutAllSignal, applyNativeShellUi, maybeShowOnboarding, onboardingSeen, openOnboardingModal, closeOnboardingModal, setSettingsExtraOpen, isWebAppLockEnabled, showWebAppLockScreen, hideWebAppLockScreen, setWebAppLockPin, clearWebAppLockPin, verifyWebAppLockPin, tryUnlockWebAppLock, refreshWebAppLockStatus, getWebAppLockTimeoutMinutes, setWebAppLockTimeoutMinutes, webAppLockTimeoutLabel, noteWebAppActivity, checkWebAppAutoLock, armWebAppLockWhileHidden, WEB_LOCK_TIMEOUT_VALUES, chatListSkeletonHtml, chatListEmptyHtml, chatEmptyMessagesHtml, messageSkeletonHtml, showMessagesSkeleton, DEVICE_REGISTRY_TTL_MS };",
   ctx
 );
 const api = ctx.__api;
@@ -498,20 +509,63 @@ assert.equal(chatSettingsBackdrop.classList.contains("hidden"), true, "settings 
   assert.equal(weblockError.textContent, "", "error clears after unlock");
   assert.equal(bodyClasses.has("weblock-open"), false, "page scroll is released after unlock");
 
-  // auto-lock when the tab is hidden then visible again
+  // v173 smart auto-lock: default 15 minutes, quick tab switch does NOT lock
+  assert.equal(api.getWebAppLockTimeoutMinutes(), 15, "auto-lock defaults to 15 minutes");
+  assert.equal(webAppLockTimeoutStatus.textContent, "15 min", "auto-lock status shows 15 min");
+  assert.equal(api.webAppLockTimeoutLabel(0), "Immediately", "label for 0 is Immediately");
+  assert.equal(api.webAppLockTimeoutLabel(60), "1 hour", "label for 60 is 1 hour");
+
+  // quick switch away and back: still unlocked
   doc.visibilityState = "hidden";
   (docListeners.visibilitychange || []).forEach((fn) => fn());
   assert.equal(screenWeblock.classList.contains("hidden"), true, "does not lock while the tab is just hidden");
   doc.visibilityState = "visible";
   (docListeners.visibilitychange || []).forEach((fn) => fn());
-  assert.equal(screenWeblock.classList.contains("hidden"), false, "returning to the tab re-locks the app");
+  assert.equal(screenWeblock.classList.contains("hidden"), true, "returning within the timeout keeps the app unlocked");
 
-  // unlock again, then blur the window -> locks
+  // user got a blur (e.g. clicked another window): no immediate lock
+  assert.equal((winListeners.blur || []).length, 0, "no blur listener locks the app instantly");
+
+  // idle longer than the timeout -> locks on return
+  api.noteWebAppActivity(Date.now() - 16 * 60000);
+  doc.visibilityState = "hidden";
+  (docListeners.visibilitychange || []).forEach((fn) => fn());
+  doc.visibilityState = "visible";
+  (docListeners.visibilitychange || []).forEach((fn) => fn());
+  assert.equal(screenWeblock.classList.contains("hidden"), false, "returning after the timeout re-locks the app");
+
+  // unlock resets inactivity; foreground idle check locks after the timeout
   weblockPinInput.value = "2468";
   await api.tryUnlockWebAppLock();
   assert.equal(screenWeblock.classList.contains("hidden"), true, "unlocked again");
-  (winListeners.blur || []).forEach((fn) => fn());
-  assert.equal(screenWeblock.classList.contains("hidden"), false, "window blur shows the lock screen");
+  assert.equal(api.checkWebAppAutoLock(), false, "recent activity does not lock");
+  api.noteWebAppActivity(Date.now() - 16 * 60000);
+  assert.equal(api.checkWebAppAutoLock(), true, "inactivity past the timeout locks the app");
+  assert.equal(screenWeblock.classList.contains("hidden"), false, "lock screen shown after inactivity");
+  weblockPinInput.value = "2468";
+  await api.tryUnlockWebAppLock();
+  assert.equal(screenWeblock.classList.contains("hidden"), true, "unlocked after idle lock");
+
+  // user can choose a different timeout (cycles 15 -> 30 -> 60 -> 0 immediately)
+  webAppLockTimeoutBtn.click();
+  assert.equal(api.getWebAppLockTimeoutMinutes(), 30, "timeout cycles to 30 min");
+  webAppLockTimeoutBtn.click();
+  assert.equal(api.getWebAppLockTimeoutMinutes(), 60, "timeout cycles to 60 min");
+  assert.equal(local.getItem("betachat-weblock-timeout"), "60", "chosen timeout is stored");
+  webAppLockTimeoutBtn.click();
+  assert.equal(api.getWebAppLockTimeoutMinutes(), 0, "timeout cycles to Immediately");
+  doc.visibilityState = "hidden";
+  (docListeners.visibilitychange || []).forEach((fn) => fn());
+  assert.equal(screenWeblock.classList.contains("hidden"), false, "Immediately locks as soon as the tab is hidden");
+  doc.visibilityState = "visible";
+  (docListeners.visibilitychange || []).forEach((fn) => fn());
+  assert.equal(screenWeblock.classList.contains("hidden"), false, "stays locked after returning in Immediately mode");
+  weblockPinInput.value = "2468";
+  await api.tryUnlockWebAppLock();
+  assert.equal(screenWeblock.classList.contains("hidden"), true, "unlocked from Immediately lock");
+  // invalid stored values fall back to the 15 min default
+  local.setItem("betachat-weblock-timeout", "999");
+  assert.equal(api.getWebAppLockTimeoutMinutes(), 15, "invalid stored timeout falls back to 15 min");
 
   api.clearWebAppLockPin();
   assert.equal(api.isWebAppLockEnabled(), false, "clearing removes the PIN");

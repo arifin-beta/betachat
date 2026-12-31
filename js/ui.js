@@ -26,6 +26,7 @@
     dm: "<strong>No direct chats yet</strong>Start one from the compose button.",
     group: "<strong>No groups yet</strong>Create a group or join one with an invite code.",
     unread: "<strong>You're all caught up</strong>New messages will show up here.",
+    pinned: "<strong>No pinned chats yet</strong>Pin a chat to keep it here.",
   };
   function currentFilter() { return sidebar.dataset.filter || "all"; }
   function syncStoriesPanel(name) {
@@ -69,14 +70,15 @@
   function updateFilterEmpty() {
     if (!filterEmpty) return;
     const f = currentFilter();
-    if (f !== "dm" && f !== "group" && f !== "unread") { filterEmpty.classList.add("hidden"); return; }
+    if (f !== "dm" && f !== "group" && f !== "unread" && f !== "pinned") { filterEmpty.classList.add("hidden"); return; }
     const rows = chatList.querySelectorAll(".chat-row");
-    const wanted = f === "dm" ? "dm" : f === "unread" ? "unread" : "group";
+    const wanted = f === "dm" ? "dm" : f === "unread" ? "unread" : f === "pinned" ? "pinned" : "group";
     let visible = 0;
     rows.forEach((r) => {
       const k = r.dataset.kind;
       if (wanted === "dm") { if (k === "dm" || k === "bot") visible++; }
       else if (wanted === "unread") { if (r.querySelector(".chat-row-unread-dot")) visible++; }
+      else if (wanted === "pinned") { if (r.classList.contains("chat-row-pinned")) visible++; }
       else if (k === "group") visible++;
     });
     const show = rows.length > 0 && visible === 0;

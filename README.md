@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v171 · 31 December 2026 |
+| **Source snapshot** | v172 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,31 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Smart app lock + unread fix (v172)
+
+- **Complaint fixed:** switching tabs/windows no longer asks for the app PIN right away. The PIN system and lock screen are unchanged — only *when* it locks is smarter.
+- **WhatsApp-style inactivity lock:** BetaChat locks after a period without interaction (pointer/touch/key/wheel), default **15 minutes**. Returning to the tab within that window stays unlocked; coming back after it (or staying idle in the foreground past the timer) shows the PIN screen.
+- **User chooses the time:** new Settings row **Auto-lock after** cycles `Immediately · 1 min · 5 min · 15 min · 30 min · 1 hour` (stored as `betachat-weblock-timeout`, default 15 min when unset/invalid). `Immediately` locks as soon as the tab is hidden. The chosen timeout is included in Settings export/import; the PIN hash is never exported.
+- Removed the instant `window.blur` lock and the instant return-from-hidden lock; the background timer arms the lock for the remaining timeout while the tab is hidden.
+- **Unread badge stuck fix:** markRead/markAllChatsAsRead now write a read watermark = `max(Date.now(), lastActivity, newest message ts) + 1` (client number, rules only check owner) instead of bare server timestamp. A sender device clock running ahead of server time could make `lastActivity > read` forever, leaving old already-seen messages counted unread; the chat currently open in a visible tab is also excluded from unread counts/badges and tab-title total.
+- Web stays 172.0.0 / cache `betachat-shell-v172`; Android 172.0.0 / versionCode 34. `tests/chat-v164-features.cjs` extended for the inactivity logic; `tests/v172-polish.cjs` covers the unread watermark fix.
+
+### Polish round: unread numbers, outbox retry all, chat swipe, shortcuts (v172)
+
+- **Per-chat unread numbers + tab title total:** unread chat rows show a numeric badge (last 40 messages counted, 99+ cap) alongside the dot; the browser tab title shows the total unread messages across chats (falls back to unread chat count until counts load). Counts are cached per `lastRead:lastActivity` stamp, so re-renders do not refetch.
+- **Outbox Retry all + auto-retry timer:** the Outbox panel header shows a **Retry all** button when anything failed and a live `auto-retry Ns` countdown; every 20s while online, failed items move back to the queue and drain.
+- **Chat row swipe (touch/pen):** swipe a chat row left to toggle mute, right to toggle pin (64px horizontal threshold, ignores vertical scrolls and mouse).
+- **Lightbox Save:** a **Save** link downloads the currently shown photo (`download` attribute, filename `betachat-photo-N`), next to Open original.
+- **Settings export / import (JSON):** Settings → More settings → Export settings writes a JSON file of design + notification preferences only (theme, accent, skin, muted chats, silent hours, pins, folders, voice speed, …); Import settings merges whitelisted keys and reloads. Device ids, drafts, hidden messages, edit history and app-lock hashes are never exported.
+- **`?` keyboard shortcuts modal:** press `?` (or Settings → Keyboard shortcuts) for the list; `Ctrl/Cmd+F` now focuses the in-chat search.
+- **Undo toast for delete-for-me:** deleting a message for yourself shows an **Undo** action that restores it locally.
+- **Pinned filter chip:** new Pinned chip next to Unread filters the chat list to pinned chats (with its own empty state).
+- **Story hold-to-pause:** holding a finger on a story pauses the auto-advance timer; releasing resumes the remaining time.
+- **Accessibility:** all `.icon-btn` buttons now have `aria-label`s (6 missing ones added) and a global `:focus-visible` ring.
+- Web 172.0.0 / cache `betachat-shell-v172`; Android 172.0.0 / versionCode 34; new `tests/v172-polish.cjs` (static + VM behaviour tests) added to the release suite.
+- Already present before v172 and kept (no work needed): per-chat draft save, jump-to-latest pill with unseen count, "New messages" divider, reply quote "View in chat" jump, lightbox swipe, message search, voice-note playback speed, scheduled messages.
+- **Deferred (needs backend / higher risk):** true virtualized 1000+ message list; server-side Firebase refresh-token revoke (Admin SDK / Cloud Function); FCM push notifications (needs backend).
 
 ### Chat flags, outbox retry & story swipe (v171)
 

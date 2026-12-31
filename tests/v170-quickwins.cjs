@@ -133,7 +133,7 @@ assert.equal(api.getTryItState().dismissed, true, "close button dismisses the ca
 
 // mark all read (skips locked chats)
 api.markAllChatsAsRead();
-assert.equal(ctx.myReadsCache.g1, 500, "unread unlocked chat marked read");
+assert.ok(ctx.myReadsCache.g1 >= 500, "unread unlocked chat marked read (watermark covers lastActivity)");
 assert.equal(ctx.myReadsCache.g2, 0, "locked chat stays unread");
 assert.deepEqual(dbWrites, ["reads/g1/alice"], "only the unlocked unread chat writes a read stamp");
 assert.ok(toasts.some((t) => /caught up/i.test(t.msg)), "caught up toast shown");

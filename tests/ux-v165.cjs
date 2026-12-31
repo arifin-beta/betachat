@@ -95,7 +95,7 @@ assert.match(app, /draftInput\.addEventListener\("paste", \(e\) => \{/, "compose
 assert.match(app, /chatView\.addEventListener\("dragenter"[\s\S]*?chatView\.classList\.add\("file-drag-over"\);/, "dragging files over a chat shows the drop cue");
 assert.match(app, /chatView\.addEventListener\("drop"[\s\S]*?sendDroppedFiles\(files, String\(draftInput\.value \|\| ""\)\.trim\(\)\);/, "dropping files sends them to the open chat");
 assert.match(css, /\.chat-view\.file-drag-over::after \{ content: "Drop to send";/, "drop cue overlay is styled");
-assert.match(app, /const docTitle = unreadCount > 0 \? "\(" \+ unreadCount \+ "\) BetaChat" : "BetaChat";/, "unread count is shown in the tab title");
+assert.match(app, /const docTitle = total > 0 \? "\(" \+ total \+ "\) BetaChat" : "BetaChat";/, "unread count is shown in the tab title");
 assert.match(app, /if \(active\) row\.setAttribute\("aria-current", "true"\);/, "active chat row gets aria-current");
 assert.match(app, /else if \(row\.hasAttribute\("aria-current"\)\) row\.removeAttribute\("aria-current"\);/, "aria-current clears when a chat is no longer active");
 
@@ -147,6 +147,10 @@ function makeEl(tag) {
         if (!this.__lastSpan) this.__lastSpan = makeEl("SPAN");
         return this.__lastSpan;
       }
+      if (sel === ".toast-text") {
+        if (!this.__textSpan) this.__textSpan = makeEl("SPAN");
+        return this.__textSpan;
+      }
       if (sel === ".chat-settings-row-label") {
         if (!this.__label) this.__label = makeEl("SPAN");
         return this.__label;
@@ -159,7 +163,7 @@ function makeEl(tag) {
 }
 
 // ---------- 1. showToast: dedupe, cap at 3, tap to dismiss ----------
-const toastStart = app.indexOf("function showToast(message, tone) {");
+const toastStart = app.indexOf("function showToast(message, tone, action) {");
 const toastEnd = app.indexOf("// Existing feedback calls now receive", toastStart);
 assert.ok(toastStart >= 0 && toastEnd > toastStart, "showToast source exists");
 const toastSource = app.slice(toastStart, toastEnd);

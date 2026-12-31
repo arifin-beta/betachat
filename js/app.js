@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "171.0.0";
-const BETACHAT_RELEASE = "v171";
+const BETACHAT_VERSION = "172.0.0";
+const BETACHAT_RELEASE = "v172";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -599,16 +599,17 @@ function iconSvg(name, extraClass) {
 
 // Lightweight in-app feedback replaces disruptive browser alert dialogs.
 const toastStack = el("toast-stack");
-function showToast(message, tone) {
+function showToast(message, tone, action) {
   if (!toastStack || !message) return;
   const text = String(message);
-  const arm = (node) => {
+  const hasAction = !!(action && action.label && typeof action.onClick === "function");
+  const arm = (node, ms) => {
     if (node.__bcToastTimer) clearTimeout(node.__bcToastTimer);
-    node.__bcToastTimer = setTimeout(() => { node.classList.remove("shown"); setTimeout(() => node.remove(), 180); }, 3600);
+    node.__bcToastTimer = setTimeout(() => { node.classList.remove("shown"); setTimeout(() => node.remove(), 180); }, ms || 3600);
   };
   // v165: duplicate messages bump the visible toast instead of stacking clones.
   const existing = Array.from(toastStack.children).find((t) => t.dataset && t.dataset.msg === text);
-  if (existing) {
+  if (existing && !hasAction) {
     existing.classList.remove("shown");
     requestAnimationFrame(() => existing.classList.add("shown"));
     arm(existing);
@@ -618,8 +619,24 @@ function showToast(message, tone) {
   toast.className = "app-toast " + (tone || "info");
   toast.dataset.msg = text;
   toast.title = "Tap to dismiss";
-  toast.innerHTML = `<span class="toast-mark">${iconSvg(tone === "error" ? "alert" : tone === "success" ? "check" : "info")}</span><span></span>`;
-  toast.querySelector("span:last-child").textContent = text;
+  toast.innerHTML = `<span class="toast-mark">${iconSvg(tone === "error" ? "alert" : tone === "success" ? "check" : "info")}</span><span class="toast-text"></span>`;
+  toast.querySelector(".toast-text").textContent = text;
+  // v172: optional Undo-style action button inside the toast.
+  if (hasAction) {
+    const actionBtn = document.createElement("button");
+    actionBtn.type = "button";
+    actionBtn.className = "toast-action";
+    actionBtn.textContent = String(action.label);
+    actionBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (toast.__bcToastTimer) clearTimeout(toast.__bcToastTimer);
+      toast.classList.remove("shown");
+      setTimeout(() => toast.remove(), 180);
+      try { action.onClick(); } catch (_) {}
+    });
+    toast.appendChild(actionBtn);
+    toast.title = "";
+  }
   toast.addEventListener("click", () => {
     if (toast.__bcToastTimer) clearTimeout(toast.__bcToastTimer);
     toast.classList.remove("shown");
@@ -628,7 +645,7 @@ function showToast(message, tone) {
   toastStack.appendChild(toast);
   while (toastStack.children.length > 3) toastStack.firstElementChild.remove();
   requestAnimationFrame(() => toast.classList.add("shown"));
-  arm(toast);
+  arm(toast, hasAction ? 6500 : 3600);
 }
 // Existing feedback calls now receive the same message as a polished toast.
 window.alert = (message) => showToast(message, /couldn.t|failed|error|blocked/i.test(String(message)) ? "error" : "success");
@@ -927,6 +944,8 @@ const onboardingCloseBtn = el("onboarding-close-btn");
 const onboardingDoneBtn = el("onboarding-done-btn");
 const webAppLockBtn = el("web-app-lock-btn");
 const webAppLockStatus = el("web-app-lock-status");
+const webAppLockTimeoutBtn = el("web-app-lock-timeout-btn");
+const webAppLockTimeoutStatus = el("web-app-lock-timeout-status");
 const screenWeblock = el("screen-weblock");
 const weblockBox = el("weblock-box");
 const weblockPinInput = el("weblock-pin-input");
@@ -3516,7 +3535,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v171 (" + (d.swNamespace || "betachat-shell-v171") + ")");
+    diagSet("owner-diag-version", "v172 (" + (d.swNamespace || "betachat-shell-v172") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -5986,6 +6005,12 @@ function hideMessageForMe(code, id) {
   next.add(id);
   try { localStorage.setItem(hiddenMsgsStorageKey(code), JSON.stringify(Array.from(next))); } catch (_) {}
 }
+// v172: undo for delete-for-me.
+function unhideMessageForMe(code, id) {
+  if (!code || !id) return;
+  const next = hiddenMsgIds(code).filter((x) => x !== id);
+  try { localStorage.setItem(hiddenMsgsStorageKey(code), JSON.stringify(next)); } catch (_) {}
+}
 // v163: local edit history per account + chat (rules only allow edited:true, so the
 // timestamp / editor / old text are remembered on this device whenever an edit is seen).
 function editHistoryStorageKey(code) { return "betachat-edit-history-" + myKey() + "-" + code; }
@@ -6966,11 +6991,8 @@ function renderChatList() {
     const lastRead = myReadsCache[g.code] || 0;
     if ((g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username) unreadCount++;
   });
-  // v167: surface the unread count in the browser tab title.
-  try {
-    const docTitle = unreadCount > 0 ? "(" + unreadCount + ") BetaChat" : "BetaChat";
-    if (document.title !== docTitle) document.title = docTitle;
-  } catch (_) {}
+  // v167/v172: surface the unread total in the browser tab title (per-chat message counts when known).
+  try { if (typeof updateUnreadTitle === "function") updateUnreadTitle(unreadCount); } catch (_) {}
   // v170: unread chip count + Mark all read visibility.
   try {
     const chipCount = document.getElementById("unread-chip-count");
@@ -7008,7 +7030,12 @@ function renderChatList() {
       const lastRead = myReadsCache[g.code] || 0;
       // v163: a locked chat inside the Private folder must not leak activity — no
       // unread dot, no timestamp, no pending-request badge for a phone-picker.
-      const unread = !privateNow && (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
+      // v172 fix: the chat currently open in a visible tab never shows unread.
+      const viewingNow = typeof isActivelyViewingChat === "function" && isActivelyViewingChat(g.code);
+      const unread = !privateNow && !viewingNow && (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
+      // v172: numeric per-chat unread count once known (dot stays for the Unread filter + has() styles).
+      const unreadMsgN = unread && typeof knownUnreadMsgCount === "function" ? knownUnreadMsgCount(g) : null;
+      const unreadBadgeHtml = unreadMsgN ? '<span class="chat-row-unread-badge" aria-label="' + unreadMsgN + ' unread messages">' + (unreadMsgN > 99 ? "99+" : String(unreadMsgN)) + '</span>' : "";
       const pendingRequests = privateNow ? 0 : (joinRequestCounts[g.code] || 0);
 
       // For DMs, show the other person's live display name + photo instead of
@@ -7045,7 +7072,7 @@ function renderChatList() {
       const kind = g.isDirect ? (g.isBotChat ? "bot" : "dm") : "group";
       const ariaLabel = "Open chat: " + rowName + (lockedNow ? " (locked)" : "") + (pinnedNow ? " (pinned)" : "");
       const bulkSelected = typeof isChatBulkSelected === "function" && isChatBulkSelected(g.code);
-      const nextParts = { avatarHtml, nameHtml, metaText, pendingRequests, timeText, unread: !!unread, active, kind, ariaLabel, pinned: pinnedNow, hasDraft: !!draftPreview, bulkSelected };
+      const nextParts = { avatarHtml, nameHtml, metaText, pendingRequests, timeText, unread: !!unread, unreadMsgN: unreadMsgN || null, active, kind, ariaLabel, pinned: pinnedNow, hasDraft: !!draftPreview, bulkSelected };
 
       let row = existingRows.get(g.code);
       if (!row) {
@@ -7066,7 +7093,7 @@ function renderChatList() {
       </div>
       ${pendingRequests > 0 ? `<div class="chat-row-request-badge" title="Pending join requests">${pendingRequests}</div>` : ""}
       <button type="button" class="chat-row-quick-pin${pinnedNow ? " is-pinned" : ""}" tabindex="-1" aria-label="${pinnedNow ? "Unpin chat" : "Pin chat"}" title="${pinnedNow ? "Unpin chat" : "Pin chat"}">${typeof iconSvg === "function" ? iconSvg("pin") : ""}</button>
-      <div class="chat-row-trailing"><span class="chat-row-time"${timeTitle ? ` title="${escapeAttr(timeTitle)}"` : ""}>${escapeHtml(timeText)}</span>${unread ? '<span class="chat-row-unread-dot"></span>' : ""}</div>
+      <div class="chat-row-trailing"><span class="chat-row-time"${timeTitle ? ` title="${escapeAttr(timeTitle)}"` : ""}>${escapeHtml(timeText)}</span>${unread ? '<span class="chat-row-unread-dot"></span>' : ""}${unreadBadgeHtml}</div>
     `;
         const quickPinBtn = row.querySelector(".chat-row-quick-pin");
         if (quickPinBtn) {
@@ -7096,6 +7123,8 @@ function renderChatList() {
           event.preventDefault();
           activateRow();
         });
+        // v172: touch swipe actions — left = toggle mute, right = toggle pin.
+        if (typeof attachChatRowSwipe === "function") attachChatRowSwipe(row);
         row.__bcChat = nextParts;
         existingRows.set(g.code, row);
       } else {
@@ -7167,6 +7196,23 @@ function renderChatList() {
             }
           } else if (dot) {
             dot.remove();
+          }
+        }
+        // v172: keep the numeric unread badge in sync when a count arrives/changes.
+        const nextBadgeN = unread ? unreadMsgN : null;
+        if ((prev.unreadMsgN || null) !== (nextBadgeN || null)) {
+          const trailingBadge = row.querySelector(".chat-row-trailing");
+          let badgeEl = row.querySelector(".chat-row-unread-badge");
+          if (trailingBadge && nextBadgeN) {
+            if (!badgeEl) {
+              badgeEl = document.createElement("span");
+              badgeEl.className = "chat-row-unread-badge";
+              trailingBadge.appendChild(badgeEl);
+            }
+            badgeEl.textContent = nextBadgeN > 99 ? "99+" : String(nextBadgeN);
+            badgeEl.setAttribute("aria-label", nextBadgeN + " unread messages");
+          } else if (badgeEl) {
+            badgeEl.remove();
           }
         }
         row.__bcChat = nextParts;
@@ -7250,6 +7296,8 @@ function renderChatList() {
     return sum + n;
   }, 0);
   updateAppBadge(Object.keys(currentGroupsCache).length === 0 ? 0 : unreadCount + totalPendingRequests);
+  // v172: fetch per-chat unread message counts for unread chats (cached per activity/read stamp).
+  try { if (typeof fetchUnreadMsgCountsFor === "function") fetchUnreadMsgCountsFor(Object.values(currentGroupsCache)); } catch (_) {}
 }
 
 // ---------- create / join ----------
@@ -9000,6 +9048,7 @@ function showCurrentStory() {
   }
   renderStoryReactionBar(storyViewerKey, story, isMine);
 
+  storyDeadlineAt = Date.now() + STORY_DURATION_MS;
   storyViewerTimer = setTimeout(nextStory, STORY_DURATION_MS);
 }
 
@@ -9102,18 +9151,26 @@ if (svContent) {
   let storySwipeStart = null;
   svContent.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "mouse") return;
-    storySwipeStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    storySwipeStart = { x: e.clientX, y: e.clientY, id: e.pointerId, paused: false };
+    // v172: hold to pause the story timer while the finger is down.
+    if (typeof storyPause === "function") storySwipeStart.paused = !!storyPause();
   });
   svContent.addEventListener("pointerup", (e) => {
     if (!storySwipeStart || e.pointerId !== storySwipeStart.id) return;
     const dx = e.clientX - storySwipeStart.x;
     const dy = e.clientY - storySwipeStart.y;
+    const start = storySwipeStart;
     storySwipeStart = null;
     if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
       if (dx < 0) nextStory(); else prevStory();
+    } else if (start.paused && typeof storyResume === "function") {
+      storyResume();
     }
   });
-  svContent.addEventListener("pointercancel", () => { storySwipeStart = null; });
+  svContent.addEventListener("pointercancel", () => {
+    if (storySwipeStart && storySwipeStart.paused && typeof storyResume === "function") storyResume();
+    storySwipeStart = null;
+  });
 }
 
 function deleteStory(authorKey, storyId) {
@@ -9703,12 +9760,39 @@ function cleanupChatListeners() {
   otherDeliveries = {};
 }
 
+// v172 fix: a chat you are looking at right now is never "unread", even if the sender's
+// device clock is ahead of ours (lastActivity/ts come from the sender's Date.now()).
+function isActivelyViewingChat(code) {
+  try {
+    if (!code || typeof activeChatCode === "undefined" || activeChatCode !== code) return false;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return false;
+    return true;
+  } catch (_) { return false; }
+}
+// Read watermark that cannot be beaten by a sender's fast clock: it always covers the
+// chat's own lastActivity (and the newest loaded message ts) as well as our clock.
+function readWatermarkForChat(code) {
+  let latest = 0;
+  try { const g = currentGroupsCache[code]; latest = Number(g && g.lastActivity || 0); } catch (_) {}
+  try {
+    if (typeof activeChatCode !== "undefined" && activeChatCode === code && typeof lastRenderedMsgs !== "undefined" && Array.isArray(lastRenderedMsgs)) {
+      for (const m of lastRenderedMsgs) { const ts = Number(m && m.ts || 0); if (ts > latest) latest = ts; }
+    }
+  } catch (_) {}
+  return Math.max(Date.now(), latest) + 1;
+}
 function markRead(code) {
   if (!code) return;
   // "Seen" means someone actually looked at the chat: a background tab or a locked phone
   // showing the last open chat must not report messages as read.
   if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-  db.ref("reads/" + code + "/" + myKey()).set(firebase.database.ServerValue.TIMESTAMP).catch(() => {});
+  const stamp = readWatermarkForChat(code);
+  const prev = Number(myReadsCache[code] || 0);
+  if (stamp > prev) {
+    myReadsCache[code] = stamp;
+    try { if (typeof renderChatList === "function") renderChatList(); } catch (_) {}
+  }
+  db.ref("reads/" + code + "/" + myKey()).set(stamp).catch(() => {});
 }
 // Delivery writes must settle before seen is written, so the sender can observe
 // 1 tick -> 2 ticks -> 3 ticks instead of both receipts racing each other. A short
@@ -12251,7 +12335,15 @@ function deleteMessage(msgId) {
     if (!choice) return;
     if (choice === "me") {
       deleteMessagesForMe(code, [msgId]);
-      showToast("Message deleted for you", "success");
+      // v172: delete-for-me is reversible locally -> Undo action in the toast.
+      showToast("Message deleted for you", "success", {
+        label: "Undo",
+        onClick: () => {
+          if (typeof unhideMessageForMe === "function") unhideMessageForMe(code, msgId);
+          if (activeChatCode === code) renderMessages(lastRenderedMsgs);
+          showToast("Message restored", "success");
+        },
+      });
       return;
     }
     if (choice === "everyone") {
@@ -13741,8 +13833,13 @@ if (onboardingBtn) onboardingBtn.addEventListener("click", () => {
   openOnboardingModal();
 });
 
-// 7) Web app lock — optional PIN gate with auto-lock on blur / background.
+// 7) Web app lock — optional PIN gate with smart auto-lock after inactivity (v173).
+// Like WhatsApp: the app locks only after you have been inactive for the chosen time
+// (default 15 min). A quick tab/window switch no longer asks for the PIN.
+const WEB_LOCK_TIMEOUT_VALUES = [0, 1, 5, 15, 30, 60];
+const WEB_LOCK_DEFAULT_TIMEOUT_MIN = 15;
 function webAppLockStorageKey() { return "betachat-weblock-" + myKey(); }
+function webAppLockTimeoutStorageKey() { return "betachat-weblock-timeout"; }
 function getWebAppLockRecord() {
   try {
     const rec = JSON.parse(safeStorageGet(webAppLockStorageKey()) || "null");
@@ -13750,18 +13847,44 @@ function getWebAppLockRecord() {
   } catch (_) { return null; }
 }
 function isWebAppLockEnabled() { return !!getWebAppLockRecord(); }
+function getWebAppLockTimeoutMinutes() {
+  const raw = safeStorageGet(webAppLockTimeoutStorageKey());
+  if (raw === null || raw === undefined || raw === "") return WEB_LOCK_DEFAULT_TIMEOUT_MIN;
+  const n = Number(raw);
+  return WEB_LOCK_TIMEOUT_VALUES.indexOf(n) >= 0 ? n : WEB_LOCK_DEFAULT_TIMEOUT_MIN;
+}
+function webAppLockTimeoutLabel(m) {
+  if (m === 0) return "Immediately";
+  return m >= 60 ? (m / 60) + " hour" : m + " min";
+}
+function refreshWebAppLockTimeoutUi() {
+  if (webAppLockTimeoutStatus) webAppLockTimeoutStatus.textContent = webAppLockTimeoutLabel(getWebAppLockTimeoutMinutes());
+}
+function setWebAppLockTimeoutMinutes(m) {
+  const n = WEB_LOCK_TIMEOUT_VALUES.indexOf(Number(m)) >= 0 ? Number(m) : WEB_LOCK_DEFAULT_TIMEOUT_MIN;
+  try { localStorage.setItem(webAppLockTimeoutStorageKey(), String(n)); } catch (_) {}
+  refreshWebAppLockTimeoutUi();
+  return n;
+}
 let webAppLockActive = false;
+let webAppLockLastActiveAt = Date.now();
+let webAppLockTimer = null;
+let webAppLockHiddenAt = 0;
 function refreshWebAppLockStatus() {
   if (webAppLockStatus) webAppLockStatus.textContent = isWebAppLockEnabled() ? "On" : "Off";
+  refreshWebAppLockTimeoutUi();
 }
 function hideWebAppLockScreen() {
   webAppLockActive = false;
+  // A fresh unlock (or sign-out) restarts the inactivity window.
+  webAppLockLastActiveAt = Date.now();
   if (screenWeblock) screenWeblock.classList.add("hidden");
   if (weblockError) weblockError.textContent = "";
   try { document.body.classList.remove("weblock-open"); } catch (_) {}
 }
 function showWebAppLockScreen() {
   if (!isWebAppLockEnabled()) return;
+  clearWebAppLockTimer();
   webAppLockActive = true;
   if (weblockError) weblockError.textContent = "";
   if (weblockPinInput) weblockPinInput.value = "";
@@ -13826,7 +13949,7 @@ if (webAppLockBtn) webAppLockBtn.addEventListener("click", () => {
     });
     return;
   }
-  appPrompt("Set app PIN", "Choose a 4–6 digit PIN (entering it unlocks the app after you switch away):", { placeholder: "4–6 digits", okLabel: "Next" }).then((val) => {
+  appPrompt("Set app PIN", "Choose a 4–6 digit PIN. BetaChat asks for it when you come back after being inactive (default 15 min — change it under Auto-lock after):", { placeholder: "4–6 digits", okLabel: "Next" }).then((val) => {
     if (val === null) return;
     const pin = String(val).trim();
     if (!/^\d{4,6}$/.test(pin)) { showToast("Use a 4–6 digit PIN", "error"); return; }
@@ -13837,18 +13960,78 @@ if (webAppLockBtn) webAppLockBtn.addEventListener("click", () => {
     });
   });
 });
+if (webAppLockTimeoutBtn) webAppLockTimeoutBtn.addEventListener("click", () => {
+  const cur = getWebAppLockTimeoutMinutes();
+  const next = WEB_LOCK_TIMEOUT_VALUES[(WEB_LOCK_TIMEOUT_VALUES.indexOf(cur) + 1) % WEB_LOCK_TIMEOUT_VALUES.length];
+  setWebAppLockTimeoutMinutes(next);
+  showToast(next === 0 ? "Auto-lock: immediately" : "Auto-lock after " + webAppLockTimeoutLabel(next).toLowerCase(), "success");
+});
 refreshWebAppLockStatus();
-let webAppLockHiddenAt = 0;
+
+// Smart auto-lock: inactivity is measured from the last real interaction.
+function noteWebAppActivity(now) {
+  if (webAppLockActive) return;
+  webAppLockLastActiveAt = typeof now === "number" ? now : Date.now();
+}
+function webAppLockIdleMs(now) {
+  return (typeof now === "number" ? now : Date.now()) - webAppLockLastActiveAt;
+}
+function clearWebAppLockTimer() {
+  if (!webAppLockTimer) return;
+  try { clearTimeout(webAppLockTimer); } catch (_) {}
+  webAppLockTimer = null;
+}
+function webAppLockShouldLock(now) {
+  if (!isWebAppLockEnabled() || webAppLockActive) return false;
+  if (typeof myKey === "function" && !myKey()) return false;
+  const ms = getWebAppLockTimeoutMinutes() * 60000;
+  if (ms <= 0) return document.visibilityState === "hidden";
+  return webAppLockIdleMs(now) >= ms;
+}
+function checkWebAppAutoLock(now) {
+  if (!webAppLockShouldLock(now)) return false;
+  showWebAppLockScreen();
+  return true;
+}
+function armWebAppLockWhileHidden() {
+  clearWebAppLockTimer();
+  if (!isWebAppLockEnabled() || webAppLockActive) return;
+  if (typeof myKey === "function" && !myKey()) return;
+  const ms = getWebAppLockTimeoutMinutes() * 60000;
+  if (ms <= 0) { showWebAppLockScreen(); return; }
+  const left = Math.max(0, ms - webAppLockIdleMs());
+  webAppLockTimer = setTimeout(() => {
+    webAppLockTimer = null;
+    if (document.visibilityState === "hidden") checkWebAppAutoLock();
+  }, left);
+}
+if (typeof document !== "undefined") {
+  const webAppActivityHandler = () => noteWebAppActivity();
+  ["pointerdown", "keydown", "touchstart", "wheel"].forEach((ev) => {
+    try { document.addEventListener(ev, webAppActivityHandler, { passive: true, capture: true }); }
+    catch (_) { try { document.addEventListener(ev, webAppActivityHandler, true); } catch (_) {} }
+  });
+}
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
   if (!isWebAppLockEnabled()) return;
-  if (document.visibilityState === "hidden") webAppLockHiddenAt = Date.now();
-  else if (webAppLockHiddenAt) { webAppLockHiddenAt = 0; if (myKey()) showWebAppLockScreen(); }
+  if (document.visibilityState === "hidden") {
+    webAppLockHiddenAt = Date.now();
+    armWebAppLockWhileHidden();
+    return;
+  }
+  const wasHidden = !!webAppLockHiddenAt;
+  webAppLockHiddenAt = 0;
+  clearWebAppLockTimer();
+  if (!wasHidden || webAppLockActive) return;
+  // Returning within the chosen timeout keeps the app unlocked; after it, lock.
+  if (webAppLockShouldLock()) showWebAppLockScreen();
 });
-if (typeof window !== "undefined") window.addEventListener("blur", () => {
-  if (!isWebAppLockEnabled() || webAppLockActive) return;
-  if (typeof myKey !== "function" || !myKey()) return;
-  showWebAppLockScreen();
-});
+// Foreground inactivity check (every 15s) — locks the app after the chosen idle time.
+if (typeof setInterval === "function") setInterval(() => {
+  try {
+    if (document.visibilityState === "visible" && getWebAppLockTimeoutMinutes() > 0) checkWebAppAutoLock();
+  } catch (_) {}
+}, 15000);
 
 // 8) Loading skeletons + richer empty states.
 function chatListSkeletonHtml() {
@@ -14031,9 +14214,12 @@ function markAllChatsAsRead() {
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
     const lastRead = myReadsCache[g.code] || 0;
     if ((g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username) {
-      myReadsCache[g.code] = g.lastActivity;
+      // v172 fix: watermark covers lastActivity too, so a sender clock running ahead
+      // (lastActivity in the future of server time) can no longer leave the chat unread.
+      const stamp = typeof readWatermarkForChat === "function" ? readWatermarkForChat(g.code) : Math.max(Date.now(), Number(g.lastActivity || 0)) + 1;
+      myReadsCache[g.code] = stamp;
       marked++;
-      try { db.ref("reads/" + g.code + "/" + myKey()).set(firebase.database.ServerValue.TIMESTAMP).catch(() => {}); } catch (_) {}
+      try { db.ref("reads/" + g.code + "/" + myKey()).set(stamp).catch(() => {}); } catch (_) {}
     }
   });
   if (marked) {
@@ -14135,9 +14321,13 @@ function renderOutboxPanel() {
   if (!panel) return;
   const items = outboxItems();
   if (!items.length) { panel.classList.add("hidden"); panel.innerHTML = ""; return; }
-  panel.innerHTML = '<div class="outbox-head"><strong>Outbox</strong><span>' + items.length + ' waiting</span></div>' +
+  const autoNext = (typeof outboxAutoNextAt === "number" && outboxAutoNextAt) ? outboxAutoNextAt : (Date.now() + 20000);
+  const autoText = failedOutgoing.length ? (" · auto-retry " + Math.max(1, Math.ceil((autoNext - Date.now()) / 1000)) + "s") : "";
+  panel.innerHTML = '<div class="outbox-head"><strong>Outbox</strong><span id="outbox-head-count">' + items.length + ' waiting' + autoText + '</span>' + (failedOutgoing.length ? '<button type="button" class="link-btn outbox-retry-all" id="outbox-retry-all">Retry all</button>' : '') + '</div>' +
     items.map((it) => '<div class="outbox-row"><span class="outbox-text">' + escapeHtml(String(it.label).slice(0, 80)) + '</span><span class="outbox-chat">' + escapeHtml((currentGroupsCache[it.code] && currentGroupsCache[it.code].name) || "") + '</span>' + (it.source === "failed" ? '<button type="button" class="link-btn outbox-retry" data-outbox-retry="' + it.index + '" aria-label="Retry sending">Retry</button>' : '') + '<button type="button" class="link-btn outbox-cancel" data-outbox-source="' + it.source + '" data-outbox-index="' + it.index + '" aria-label="Remove from outbox">Remove</button></div>').join("");
   panel.classList.remove("hidden");
+  const retryAllBtn = document.getElementById("outbox-retry-all");
+  if (retryAllBtn) retryAllBtn.addEventListener("click", () => { if (typeof outboxRetryAll === "function") outboxRetryAll(); });
   Array.from(panel.querySelectorAll(".outbox-retry")).forEach((btn) => {
     btn.addEventListener("click", () => {
       const idx = Number(btn.getAttribute("data-outbox-retry"));
@@ -14661,6 +14851,13 @@ function openLightbox(src, fullSrc, originalSrc) {
   link.textContent = "Open original";
   link.addEventListener("click", (ev) => ev.stopPropagation());
   backdrop.appendChild(link);
+  // v172: Save (download) button for the photo currently shown.
+  const saveLink = document.createElement("a");
+  saveLink.className = "lightbox-save";
+  saveLink.textContent = "Save";
+  saveLink.setAttribute("download", "betachat-photo");
+  saveLink.addEventListener("click", (ev) => ev.stopPropagation());
+  backdrop.appendChild(saveLink);
   let counter = null;
   let prevBtn = null, nextBtn = null;
   if (items.length > 1) {
@@ -14739,6 +14936,11 @@ function openLightbox(src, fullSrc, originalSrc) {
     img.src = preview;
     if (original && original !== preview && original !== full) { link.href = original; link.style.display = ""; }
     else link.style.display = "none";
+    const saveHref = original || full || preview;
+    try {
+      if (saveHref) { saveLink.href = saveHref; saveLink.style.display = ""; saveLink.download = "betachat-photo-" + (index + 1); }
+      else saveLink.style.display = "none";
+    } catch (_) {}
     if (counter) counter.textContent = (index + 1) + " / " + items.length;
     const done = () => { if (token !== loadToken || finished) return; finish(); };
     if (full) {
@@ -15921,3 +16123,287 @@ if ("serviceWorker" in navigator) {
   list.addEventListener("contextmenu", (e) => { if (fired) { fired = false; e.preventDefault(); } });
   list.addEventListener("click", (e) => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
 })();
+
+
+// ---------- v172: polish round — unread numbers, outbox retry all, chat swipe, lightbox save, settings export/import, shortcuts, story hold ----------
+// Per-chat unread message counts (from the last 40 messages) + total in the tab title.
+const unreadMsgCountCache = {};
+const unreadMsgCountPending = {};
+var outboxAutoNextAt = 0;
+var storyDeadlineAt = 0;
+function unreadMsgCountStamp(g) { return String(myReadsCache[g.code] || 0) + ":" + String(g.lastActivity || 0); }
+function knownUnreadMsgCount(g) {
+  if (!g || !g.code) return null;
+  const c = unreadMsgCountCache[g.code];
+  return c && c.stamp === unreadMsgCountStamp(g) ? c.n : null;
+}
+function updateUnreadTitle(chatCountFallback) {
+  let total = 0;
+  Object.values(currentGroupsCache).forEach((g) => {
+    if (!g || !g.code) return;
+    if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
+    if (typeof isActivelyViewingChat === "function" && isActivelyViewingChat(g.code)) return;
+    const lastRead = myReadsCache[g.code] || 0;
+    if ((g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username) {
+      const n = knownUnreadMsgCount(g);
+      total += n == null ? 1 : Math.max(1, n);
+    }
+  });
+  if (!total && chatCountFallback > 0) total = chatCountFallback;
+  try {
+    const docTitle = total > 0 ? "(" + total + ") BetaChat" : "BetaChat";
+    if (document.title !== docTitle) document.title = docTitle;
+  } catch (_) {}
+  return total;
+}
+function applyUnreadCountToRow(code, n) {
+  try {
+    const row = document.querySelector('.chat-row[data-code="' + String(code).replace(/"/g, '\\"') + '"]');
+    if (!row) return;
+    const trailing = row.querySelector(".chat-row-trailing");
+    if (!trailing) return;
+    let badge = trailing.querySelector(".chat-row-unread-badge");
+    if (!(n > 0)) { if (badge) badge.remove(); return; }
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.className = "chat-row-unread-badge";
+      trailing.appendChild(badge);
+    }
+    badge.textContent = n > 99 ? "99+" : String(n);
+    badge.setAttribute("aria-label", n + " unread messages");
+  } catch (_) {}
+}
+function fetchUnreadMsgCountsFor(groups) {
+  if (typeof db === "undefined" || !db || typeof db.ref !== "function") return;
+  (groups || []).forEach((g) => {
+    if (!g || !g.code) return;
+    const lastRead = myReadsCache[g.code] || 0;
+    if (!((g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username)) return;
+    if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
+    if (typeof isChatLocked === "function" && isChatLocked(g.code)) return;
+    if (typeof isActivelyViewingChat === "function" && isActivelyViewingChat(g.code)) return;
+    const stamp = unreadMsgCountStamp(g);
+    const cached = unreadMsgCountCache[g.code];
+    if (cached && cached.stamp === stamp) return;
+    if (unreadMsgCountPending[g.code] === stamp) return;
+    unreadMsgCountPending[g.code] = stamp;
+    try {
+      db.ref("messages/" + g.code).orderByKey().limitToLast(40).once("value").then((snap) => {
+        let n = 0;
+        try {
+          snap.forEach((child) => {
+            const m = child.val();
+            if (!m || typeof m !== "object") return;
+            if (m.system || m.deleted) return;
+            const sender = m.sender;
+            if (!sender || sender === username || sender === myKey()) return;
+            const ts = Number(m.ts || 0);
+            if (!ts || (ts > lastRead && ts <= (g.lastActivity || ts))) n++;
+          });
+        } catch (_) {}
+        unreadMsgCountCache[g.code] = { stamp, n };
+        if (unreadMsgCountPending[g.code] === stamp) delete unreadMsgCountPending[g.code];
+        applyUnreadCountToRow(g.code, n);
+        updateUnreadTitle(0);
+      }).catch(() => { delete unreadMsgCountPending[g.code]; });
+    } catch (_) { delete unreadMsgCountPending[g.code]; }
+  });
+}
+
+// Swipe a chat row on touch/pen: left = mute toggle, right = pin toggle.
+function attachChatRowSwipe(row) {
+  if (!row || typeof row.addEventListener !== "function") return;
+  let start = null;
+  row.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse") return;
+    if (e.target && e.target.closest && e.target.closest("button")) return;
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId, code: row.dataset ? row.dataset.code : "" };
+  });
+  row.addEventListener("pointerup", (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const code = start.code;
+    start = null;
+    if (!code || Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (typeof isChatBulkSelectionActive === "function" && isChatBulkSelectionActive()) return;
+    if (dx < 0) {
+      const next = !isChatMuted(code);
+      setChatNotifyMode(code, next ? "muted" : "all");
+      showToast(next ? "Chat muted" : "Chat unmuted", "success");
+    } else {
+      const willPin = !isChatPinned(code);
+      setChatPinned(code, willPin);
+      showToast(willPin ? "Chat pinned" : "Chat unpinned", "success");
+    }
+    renderChatList();
+  });
+  row.addEventListener("pointercancel", () => { start = null; });
+}
+
+// Story hold-to-pause: pausing clears the auto-advance timer; resume schedules the remaining time.
+function storyPause() {
+  try {
+    if (typeof storyViewer === "undefined" || !storyViewer || storyViewer.classList.contains("hidden")) return false;
+    if (!storyViewerTimer) return false;
+    clearTimeout(storyViewerTimer);
+    storyViewerTimer = null;
+    return true;
+  } catch (_) { return false; }
+}
+function storyResume() {
+  try {
+    if (typeof storyViewer === "undefined" || !storyViewer || storyViewer.classList.contains("hidden")) return;
+    if (storyViewerTimer) return;
+    const total = typeof STORY_DURATION_MS === "number" ? STORY_DURATION_MS : 5000;
+    const left = Math.max(1200, Math.min(total, storyDeadlineAt - Date.now()));
+    storyDeadlineAt = Date.now() + left;
+    storyViewerTimer = setTimeout(nextStory, left);
+  } catch (_) {}
+}
+
+// Outbox: Retry all + auto-retry countdown (retries failed items when online).
+function outboxRetryAll() {
+  if (typeof failedOutgoing === "undefined" || !failedOutgoing.length) return 0;
+  let moved = 0;
+  while (failedOutgoing.length) {
+    const item = failedOutgoing.shift();
+    if (item) { outgoingQueue.push(item); moved++; }
+  }
+  outboxAutoNextAt = 0;
+  if (typeof navigator === "undefined" || navigator.onLine) {
+    try { if (typeof drainOutgoingQueue === "function") drainOutgoingQueue(); } catch (_) {}
+  }
+  if (typeof updateConnectionUi === "function") updateConnectionUi();
+  if (typeof renderOutboxPanel === "function") renderOutboxPanel();
+  if (moved && typeof showToast === "function") showToast("Retrying " + moved + " message" + (moved === 1 ? "" : "s") + "…", "info");
+  return moved;
+}
+function outboxAutoTick() {
+  try {
+    if (typeof failedOutgoing === "undefined" || !failedOutgoing || !failedOutgoing.length) { outboxAutoNextAt = 0; return; }
+    if (typeof navigator === "undefined" || !navigator.onLine) return;
+    const now = Date.now();
+    if (!outboxAutoNextAt) outboxAutoNextAt = now + 20000;
+    if (now >= outboxAutoNextAt) { outboxAutoNextAt = 0; outboxRetryAll(); return; }
+    const countEl = document.getElementById("outbox-head-count");
+    if (countEl) {
+      const secs = Math.max(1, Math.ceil((outboxAutoNextAt - now) / 1000));
+      countEl.textContent = (outgoingQueue.length + failedOutgoing.length) + " waiting · auto-retry " + secs + "s";
+    }
+  } catch (_) {}
+}
+if (typeof setInterval === "function") setInterval(outboxAutoTick, 1000);
+
+// Settings export / import (JSON) — only design + notification preferences, never secrets, drafts, locks or device ids.
+const SETTINGS_EXPORT_PREFIXES = [
+  "betachat-accent", "betachat-chat-accent-", "betachat-chat-folder-", "betachat-chat-theme-",
+  "betachat-compact-list", "betachat-festive-skin", "betachat-skin", "betachat-style", "betachat-text-size",
+  "betachat-theme", "betachat-muted-", "betachat-notify-mode-", "betachat-notify-sound-", "betachat-notify-vibrate-",
+  "betachat-silent-", "betachat-pinned-", "betachat-pinned-order-", "betachat-archived-", "betachat-folders-",
+  "betachat-quick-react-", "betachat-voice-speed-", "betachat-mention-keywords-", "betachat-block-screenshots",
+  "betachat-tryit-v1", "betachat-lock-timeout", "betachat-weblock-timeout",
+];
+function isExportableSettingKey(key) {
+  const k = String(key || "");
+  if (!k) return false;
+  // App-lock PIN records (betachat-weblock-<account>) must never leave the device;
+  // only the non-secret auto-lock timeout preference is exportable.
+  if (k.indexOf("betachat-weblock-") === 0) return k === "betachat-weblock-timeout";
+  return SETTINGS_EXPORT_PREFIXES.some((p) => k === p || k.indexOf(p) === 0);
+}
+function exportSettingsJson() {
+  const settings = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (isExportableSettingKey(k)) settings[k] = localStorage.getItem(k);
+    }
+  } catch (_) {}
+  const payload = {
+    app: "BetaChat",
+    version: typeof BETACHAT_VERSION !== "undefined" ? BETACHAT_VERSION : "",
+    exportedAt: new Date().toISOString(),
+    settings,
+  };
+  try {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "betachat-settings.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 1500);
+    showToast("Settings exported (" + Object.keys(settings).length + " saved)", "success");
+  } catch (_) {
+    showToast("Couldn't export settings", "error");
+  }
+  return payload;
+}
+function importSettingsFromJson(text) {
+  let parsed;
+  try { parsed = JSON.parse(String(text || "")); } catch (_) { throw new Error("That file isn't valid JSON."); }
+  const settings = parsed && parsed.settings && typeof parsed.settings === "object" ? parsed.settings : null;
+  if (!settings) throw new Error("Not a BetaChat settings file.");
+  let n = 0;
+  Object.keys(settings).forEach((k) => {
+    if (isExportableSettingKey(k) && typeof settings[k] === "string") {
+      try { localStorage.setItem(k, settings[k]); n++; } catch (_) {}
+    }
+  });
+  showToast(n ? "Imported " + n + " settings — reloading…" : "No settings found in that file", n ? "success" : "error");
+  if (n) setTimeout(() => { try { location.reload(); } catch (_) {} }, 900);
+  return n;
+}
+const settingsExportBtn = document.getElementById("settings-export-btn");
+const settingsImportBtn = document.getElementById("settings-import-btn");
+const settingsImportInput = document.getElementById("settings-import-input");
+if (settingsExportBtn) settingsExportBtn.addEventListener("click", exportSettingsJson);
+if (settingsImportBtn && settingsImportInput) settingsImportBtn.addEventListener("click", () => settingsImportInput.click());
+if (settingsImportInput) settingsImportInput.addEventListener("change", () => {
+  const file = settingsImportInput.files && settingsImportInput.files[0];
+  if (!file) return;
+  try {
+    const reader = new FileReader();
+    reader.onload = () => { try { importSettingsFromJson(reader.result); } catch (err) { showToast(err && err.message ? err.message : "Couldn't import settings", "error"); } };
+    reader.onerror = () => showToast("Couldn't read that file", "error");
+    reader.readAsText(file);
+  } catch (_) { showToast("Couldn't read that file", "error"); }
+  settingsImportInput.value = "";
+});
+
+// Keyboard shortcuts help modal ("?" or Settings → Keyboard shortcuts).
+const shortcutsBackdrop = document.getElementById("modal-shortcuts-backdrop");
+const shortcutsCloseBtn = document.getElementById("shortcuts-close-btn");
+const shortcutsHelpBtn = document.getElementById("shortcuts-help-btn");
+function openShortcutsModal() { if (shortcutsBackdrop) shortcutsBackdrop.classList.remove("hidden"); }
+function closeShortcutsModal() { if (shortcutsBackdrop) shortcutsBackdrop.classList.add("hidden"); }
+if (shortcutsHelpBtn) shortcutsHelpBtn.addEventListener("click", openShortcutsModal);
+if (shortcutsCloseBtn) shortcutsCloseBtn.addEventListener("click", closeShortcutsModal);
+if (shortcutsBackdrop) shortcutsBackdrop.addEventListener("click", (e) => { if (e.target === shortcutsBackdrop) closeShortcutsModal(); });
+if (typeof document !== "undefined") document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented) return;
+  // Ctrl+F / Cmd+F: search inside the open chat.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key || "").toLowerCase() === "f") {
+    try {
+      if (typeof screenApp === "undefined" || !screenApp || screenApp.classList.contains("hidden")) return;
+      if (typeof chatView === "undefined" || !chatView || chatView.classList.contains("hidden")) return;
+      if (typeof searchBtn === "undefined" || !searchBtn) return;
+      e.preventDefault();
+      if (typeof searchBar !== "undefined" && searchBar && searchBar.classList.contains("hidden")) searchBtn.click();
+      if (typeof searchInput !== "undefined" && searchInput) searchInput.focus();
+    } catch (_) {}
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (typeof isTypingTarget === "function" && isTypingTarget(e.target)) return;
+  if (e.key === "?") {
+    try { if (typeof screenApp === "undefined" || !screenApp || screenApp.classList.contains("hidden")) return; } catch (_) { return; }
+    e.preventDefault();
+    openShortcutsModal();
+    return;
+  }
+  if (e.key === "Escape" && shortcutsBackdrop && !shortcutsBackdrop.classList.contains("hidden")) closeShortcutsModal();
+});
