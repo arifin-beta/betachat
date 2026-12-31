@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "163.0.0";
-const BETACHAT_RELEASE = "v163";
+const BETACHAT_VERSION = "164.0.0";
+const BETACHAT_RELEASE = "v164";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -873,6 +873,31 @@ const chatNoteClear = el("chat-note-clear");
 const groupAnnounceBanner = el("group-announce-banner");
 const groupAnnounceText = el("group-announce-text");
 const scheduleBtn = el("schedule-btn");
+const activeDevicesBtn = el("active-devices-btn");
+const activeDevicesStatus = el("active-devices-status");
+const scheduledBtn = el("scheduled-btn");
+const scheduledStatus = el("scheduled-status");
+const blockScreenshotsBtn = el("block-screenshots-btn");
+const blockScreenshotsStatus = el("block-screenshots-status");
+const scheduledBackdrop = el("modal-scheduled-backdrop");
+const scheduledListEl = el("scheduled-list");
+const scheduledCloseBtn = el("scheduled-close-btn");
+const activeDevicesBackdrop = el("modal-active-devices-backdrop");
+const activeDevicesListEl = el("active-devices-list");
+const activeDevicesCloseBtn = el("active-devices-close-btn");
+const signoutAllDevicesBtn = el("signout-all-devices-btn");
+const settingsMoreToggle = el("settings-more-toggle");
+const onboardingBtn = el("onboarding-btn");
+const onboardingBackdrop = el("modal-onboarding-backdrop");
+const onboardingCloseBtn = el("onboarding-close-btn");
+const onboardingDoneBtn = el("onboarding-done-btn");
+const webAppLockBtn = el("web-app-lock-btn");
+const webAppLockStatus = el("web-app-lock-status");
+const screenWeblock = el("screen-weblock");
+const weblockBox = el("weblock-box");
+const weblockPinInput = el("weblock-pin-input");
+const weblockError = el("weblock-error");
+const weblockUnlockBtn = el("weblock-unlock-btn");
 const voicePause = el("voice-pause");
 const memberActivityBackdrop = el("modal-member-activity-backdrop");
 const memberActivityCloseBtn = el("member-activity-close-btn");
@@ -1362,6 +1387,7 @@ function init() {
       try { draftInput.value = ""; autosizeDraft(); } catch (_) {}
       setSendStatus("", "");
       updateConnectionUi();
+      try { if (typeof hideWebAppLockScreen === "function") hideWebAppLockScreen(); } catch (_) {}
       screenApp.classList.add("hidden");
       screenLogin.classList.remove("hidden");
     }
@@ -1386,6 +1412,7 @@ function afterFirstChatPaint(cb) {
 function showApp() {
   screenLogin.classList.add("hidden");
   screenApp.classList.remove("hidden");
+  try { if (typeof isWebAppLockEnabled === "function" && isWebAppLockEnabled()) showWebAppLockScreen(); } catch (_) {}
   maybeShowFirstRunStylePicker(); // one-time welcome: let a first-time visitor pick a look
   // The role is finally knowable now (username was just set) — let the permission
   // model re-decide, so the Owner dashboard row appears on this pass rather than
@@ -2130,18 +2157,18 @@ function suspendedReasonFor(key) {
   return (v && typeof v === "object" && v.reason) ? v.reason : "";
 }
 function setSuspended(key, until, reason) {
-  if (!canBlock(myKey(), key)) { window.alert("You can't suspend this account."); return; }
+  if (!canBlock(myKey(), key)) { showToast("You can't suspend this account.", "error"); return; }
   const untilMs = Number(until);
   if (!(untilMs > Date.now())) return;
   const patch = { until: untilMs, at: Date.now(), by: String(myKey() || "").slice(0, 60), reason: String(reason || "").trim().slice(0, 240) };
   db.ref("suspended/" + key).set(patch)
     .then(() => logAudit("User suspended", "", { category: "administration", meta: { User: key, Until: new Date(patch.until).toISOString(), Reason: patch.reason } }).then(loadAuditLog))
-    .catch((err) => window.alert("Couldn't suspend user: " + err.message));
+    .catch((err) => showToast("Couldn't suspend user: " + err.message, "error"));
 }
 function liftSuspension(key) {
   db.ref("suspended/" + key).remove()
     .then(() => logAudit("User suspension lifted", "", { category: "administration", meta: { User: key } }).then(loadAuditLog))
-    .catch((err) => window.alert("Couldn't lift suspension: " + err.message));
+    .catch((err) => showToast("Couldn't lift suspension: " + err.message, "error"));
 }
 // Owner can block/unblock anyone (except other owners). Admins can only
 // block/unblock ordinary (non-admin, non-owner) users — this stops admins
@@ -2157,11 +2184,11 @@ function setBlocked(key, blocked, reason) {
     if (blocked) {
       db.ref("blocked/" + key).set({ blocked: true, reason: (reason || "").trim(), by: myKey(), at: Date.now() })
         .then(() => logAudit("User blocked", "", { category: "administration", meta: { User: key, Reason: (reason || "").trim() } }).then(loadAuditLog))
-        .catch((err) => window.alert("Couldn't block user: " + err.message));
+        .catch((err) => showToast("Couldn't block user: " + err.message, "error"));
     } else {
       db.ref("blocked/" + key).remove()
         .then(() => logAudit("User unblocked", "", { category: "administration", meta: { User: key } }).then(loadAuditLog))
-        .catch((err) => window.alert("Couldn't unblock user: " + err.message));
+        .catch((err) => showToast("Couldn't unblock user: " + err.message, "error"));
     }
     return;
   }
@@ -2177,7 +2204,7 @@ function setBlocked(key, blocked, reason) {
   }).then((res) => {
     if (!res.ok) return res.json().then((j) => { throw new Error(j.error || "Request failed"); });
   }).catch((err) => {
-    window.alert("Couldn't update block status: " + err.message);
+    showToast("Couldn't update block status: " + err.message, "error");
   });
 }
 function verifiedBadgeHtml(key) {
@@ -3454,7 +3481,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v163 (" + (d.swNamespace || "betachat-shell-v163") + ")");
+    diagSet("owner-diag-version", "v164 (" + (d.swNamespace || "betachat-shell-v164") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -4216,7 +4243,7 @@ wallpaperUploadInput.addEventListener("change", () => {
   const file = wallpaperUploadInput.files[0];
   if (!file || !activeChatCode) return;
   resizeFitDataUrl(file, 1000, 0.6).then((dataUrl) => {
-    if (dataUrl.length > 900000) { window.alert("That image is too large — try a smaller photo."); return; }
+    if (dataUrl.length > 900000) { showToast("That image is too large — try a smaller photo.", "error"); return; }
     openWallpaperCrop(dataUrl);
   });
   wallpaperUploadInput.value = "";
@@ -4268,13 +4295,13 @@ appLockToggle.addEventListener("change", () => {
     return;
   }
   if (!NativeBiometric) {
-    window.alert("Biometric unlock isn't available on this build.");
+    showToast("Biometric unlock isn't available on this build.", "error");
     appLockToggle.checked = false;
     return;
   }
   NativeBiometric.isAvailable().then((result) => {
     if (!result.isAvailable) {
-      window.alert("No fingerprint/face unlock is set up on this device.");
+      showToast("No fingerprint/face unlock is set up on this device.", "error");
       appLockToggle.checked = false;
       return;
     }
@@ -5807,9 +5834,9 @@ function updateNotifyBtn() {
 updateNotifyBtn();
 notifyToggleBtn.addEventListener("click", () => {
   if (isNativeApp()) return; // button is hidden here, but guard anyway
-  if (!("Notification" in window)) { window.alert("Notifications aren't supported in this browser."); return; }
-  if (Notification.permission === "granted") { window.alert("Notifications are already on for this browser."); return; }
-  if (Notification.permission === "denied") { window.alert("Notifications are blocked — enable them in your browser's site settings."); return; }
+  if (!("Notification" in window)) { showToast("Notifications aren't supported in this browser.", "error"); return; }
+  if (Notification.permission === "granted") { showToast("Notifications are already on for this browser."); return; }
+  if (Notification.permission === "denied") { showToast("Notifications are blocked — enable them in your browser's site settings.", "error"); return; }
   Notification.requestPermission().then(updateNotifyBtn);
 });
 function muteStorageKey(code) { return "betachat-muted-" + code; }
@@ -6040,6 +6067,12 @@ function getChatLockRecord(code) {
 function isChatLocked(code) { return !!getChatLockRecord(code); }
 function isChatUnlocked(code) { return unlockedChats.has(code); }
 function isChatLockGateActive(code) { return isChatLocked(code) && !isChatUnlocked(code); }
+// v164: copy-protection for chats that have a lock record. The buttons are
+// hidden in the message action row and the clipboard gate below stops the
+// fallback copy paths while the chat is locked.
+function isCopyProtected(code) {
+  try { return typeof isChatLocked === "function" && !!code && isChatLocked(code); } catch (_) { return false; }
+}
 // Compact SHA-256 (UTF-8 in, hex out) used only as the non-SubtleCrypto fallback.
 function sha256HexUtf8(text) {
   const K = [
@@ -6624,7 +6657,7 @@ function handleInviteLink() {
     const g = snap.val();
     if (g.members && g.members[myKey()]) { openChat(cleanCode); return; }
     db.ref("joinRequests/" + cleanCode + "/" + myKey()).set({name:username,ts:Date.now(),via:"invite_link"}).then(() => {
-      history.replaceState({}, "", location.pathname); window.alert("Join request sent. A group admin will approve it soon.");
+      history.replaceState({}, "", location.pathname); showToast("Join request sent. A group admin will approve it soon.", "success");
     });
   });
 }
@@ -6894,9 +6927,12 @@ function renderChatList() {
   });
   if (groups.length === 0 && archivedGroups.length === 0 && privateGroups.length === 0) {
     let empty = chatListEl.querySelector(".empty-list-msg");
-    const emptyClass = "empty-list-msg" + (chatQuery ? " search-empty-list no-results" : "");
+    const loadingChats = !chatQuery && !chatsLoadedOnce;
+    const emptyClass = "empty-list-msg" + (chatQuery ? " search-empty-list no-results" : "") + (loadingChats ? " loading-list" : "");
     const emptyHtml = chatQuery ? noResultsInnerHtml(chatQuery)
-      : (!chatsLoadedOnce ? "Loading your chats…" : "No chats yet. Create one or join with an invite code.");
+      : (loadingChats
+        ? (typeof chatListSkeletonHtml === "function" ? chatListSkeletonHtml() : "Loading your chats…")
+        : (typeof chatListEmptyHtml === "function" ? chatListEmptyHtml() : "No chats yet. Create one or join with an invite code."));
     const sig = emptyClass + "\u0001" + emptyHtml;
     if (!empty) {
       empty = document.createElement("div");
@@ -7219,7 +7255,7 @@ joinBtn.addEventListener("click", () => {
       .then(() => {
         joinCodeInput.value = "";
         modalBackdrop.classList.add("hidden");
-        window.alert("অনুরোধ পাঠানো হয়েছে। ঐ চ্যাটের একজন Admin অনুমোদন করলে আপনি যোগ দিতে পারবেন।");
+        showToast("অনুরোধ পাঠানো হয়েছে। ঐ চ্যাটের একজন Admin অনুমোদন করলে আপনি যোগ দিতে পারবেন।", "success");
       })
       .catch(() => { joinError.textContent = "Couldn't send join request. Check the code and try again."; })
       .finally(() => { joinBtn.disabled = false; });
@@ -9470,6 +9506,7 @@ function openChat(code) {
 // unlocked chats, and again after a locked chat is unlocked (or its lock is removed).
 function enterOpenChatSession(code) {
   if (!code || activeChatCode !== code) return;
+  try { if (typeof showMessagesSkeleton === "function") showMessagesSkeleton(); } catch (_) {}
   restoreDraft(code);
   applyWallpaper(code);
   messagePageLimit = MESSAGE_PAGE;
@@ -10061,7 +10098,7 @@ function openActiveDmProfile() {
 copyInviteLinkBtn.addEventListener("click", () => {
   if (!activeChatCode) return;
   const link = location.origin + location.pathname + "?join=" + encodeURIComponent(activeChatCode);
-  const done = () => window.alert("Invite link copied. Opening it sends a join request to group admins.");
+  const done = () => showToast("Invite link copied. Opening it sends a join request to group admins.", "success");
   const fallback = () => {
     // Clipboard API can be unavailable or denied (http, older WebViews, permission
     // policies) — try the legacy path, then let the user copy it by hand.
@@ -10610,7 +10647,7 @@ membersListEl.addEventListener("click", (e) => {
   const approveAllBtn = e.target.closest(".approve-all-requests-btn");
   if (approveAllBtn) {
     const code = activeChatCode;
-    if (!code || !isGroupAdmin(currentGroupsCache[code], myKey())) { window.alert("Only a group admin can approve requests."); return; }
+    if (!code || !isGroupAdmin(currentGroupsCache[code], myKey())) { showToast("Only a group admin can approve requests.", "error"); return; }
     const section = approveAllBtn.closest(".join-requests-section");
     let list = [];
     try { list = JSON.parse((section && section.dataset.requests) || "[]"); } catch (_) { list = []; }
@@ -10624,7 +10661,7 @@ membersListEl.addEventListener("click", (e) => {
         .then(() => db.ref(`joinRequests/${code}/${item.key}`).remove()));
     });
     chain.then(() => { membersBtn.click(); showToast("Approved " + list.length + " requests", "success"); })
-      .catch((err) => { approveAllBtn.disabled = false; approveAllBtn.textContent = "Approve all"; window.alert("Couldn't approve all: " + (err && err.message || err)); });
+      .catch((err) => { approveAllBtn.disabled = false; approveAllBtn.textContent = "Approve all"; showToast("Couldn't approve all: " + (err && err.message || err), "error"); });
     return;
   }
   const approveBtn = e.target.closest(".approve-request-btn");
@@ -10634,22 +10671,22 @@ membersListEl.addEventListener("click", (e) => {
     const name = approveBtn.dataset.name;
     // v55 defense-in-depth: the buttons only render for group admins, and the
     // rules only let group admins write these paths — refuse either way.
-    if (!code || !isGroupAdmin(currentGroupsCache[code], myKey())) { window.alert("Only a group admin can approve requests."); return; }
+    if (!code || !isGroupAdmin(currentGroupsCache[code], myKey())) { showToast("Only a group admin can approve requests.", "error"); return; }
     db.ref(`groups/${code}/members/${key}`).set(name)
       .then(() => db.ref(`usergroups/${key}/${code}`).set(true))
       .then(() => db.ref(`joinRequests/${code}/${key}`).remove())
       .then(() => membersBtn.click())
-      .catch((err) => window.alert("Couldn't approve: " + err.message));
+      .catch((err) => showToast("Couldn't approve: " + err.message, "error"));
     return;
   }
   const denyBtn = e.target.closest(".deny-request-btn");
   if (denyBtn) {
     const code = activeChatCode;
     const key = denyBtn.dataset.key;
-    if (!code || !isGroupAdmin(currentGroupsCache[code], myKey())) { window.alert("Only a group admin can deny requests."); return; }
+    if (!code || !isGroupAdmin(currentGroupsCache[code], myKey())) { showToast("Only a group admin can deny requests.", "error"); return; }
     db.ref(`joinRequests/${code}/${key}`).remove()
       .then(() => membersBtn.click())
-      .catch((err) => window.alert("Couldn't deny: " + err.message));
+      .catch((err) => showToast("Couldn't deny: " + err.message, "error"));
     return;
   }
 });
@@ -11312,14 +11349,14 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   if (msgs.length === 0) {
     let empty = existingNodes.get("control:empty");
     if (empty) existingNodes.delete("control:empty");
-    const emptyClass = searchQuery ? "search-no-results" : "empty-messages";
-    const emptyText = searchQuery ? "No messages match your search." : "No messages yet. Say hello.";
+    const emptyClass = searchQuery ? "search-no-results" : "empty-messages empty-chat-card";
+    const emptyHtml = searchQuery ? "No messages match your search."
+      : (typeof chatEmptyMessagesHtml === "function" ? chatEmptyMessagesHtml() : "No messages yet. Say hello.");
     if (!empty) {
       empty = document.createElement("div");
-      empty.textContent = emptyText;
     }
+    if (empty.__bcEmptyHtml !== emptyHtml) { empty.innerHTML = emptyHtml; empty.__bcEmptyHtml = emptyHtml; }
     if (empty.className !== emptyClass) empty.className = emptyClass;
-    if (empty.textContent !== emptyText) empty.textContent = emptyText;
     orderedItems.push(empty);
     bcReconcileChildren(messagesEl, orderedItems);
     return;
@@ -11498,10 +11535,10 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
     const actionsInner = m.deleted ? "" : `
         ${botAnswer && questionMessage && !isBotVisualQuestion(botFeatureUid() || "", questionMessage.id) ? `<button type="button" class="msg-action-btn bot-regenerate-btn" data-bot-regenerate="${escapeAttr(questionMessage.id)}" data-bot-quote="${escapeAttr(questionMessage.replyTo && questionMessage.replyTo.id || "")}" aria-label="Retry / regenerate" title="Retry / regenerate">↻</button>` : ""}
         <button class="msg-action-btn msg-react-btn" aria-label="React" title="React"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
-        ${(m.text || m.fileName || m.poll) ? `<button class="msg-action-btn msg-copy-btn" aria-label="Copy" title="Copy"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ""}
-        <button class="msg-action-btn msg-select-btn" aria-label="Select message" title="Select"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="4"/><polyline points="8 12 11 15 16 9"/></svg></button>
+        ${(m.text || m.fileName || m.poll) && !isCopyProtected(activeChatCode) ? `<button class="msg-action-btn msg-copy-btn" aria-label="Copy" title="Copy"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ""}
+        ${!isCopyProtected(activeChatCode) ? `<button class="msg-action-btn msg-select-btn" aria-label="Select message" title="Select"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="4"/><polyline points="8 12 11 15 16 9"/></svg></button>` : ""}
         <button class="msg-action-btn msg-reply-btn" aria-label="Reply" title="Reply"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></button>
-        <button class="msg-action-btn msg-forward-btn" aria-label="Forward" title="Forward"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg></button>
+        ${!isCopyProtected(activeChatCode) ? `<button class="msg-action-btn msg-forward-btn" aria-label="Forward" title="Forward"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg></button>` : ""}
         <button class="msg-action-btn msg-pin-btn${isPinned ? " is-pinned" : ""}" aria-label="${isPinned ? "Unpin" : "Pin"}" title="${isPinned ? "Unpin" : "Pin"}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
         ${mine ? `<button class="msg-action-btn msg-info-btn" aria-label="Message info" title="Message info"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></button>` : ""}
         ${(m.edited || (typeof getEditHistory === "function" && getEditHistory(activeChatCode, m.id).length)) ? `<button class="msg-action-btn msg-history-btn" aria-label="Edit history" title="Edit history"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button>` : ""}
@@ -11966,10 +12003,11 @@ let forwardBulkDrafts = null;
 let forwardTargetCode = null;
 function closeForwardModal() { forwardModalBackdrop.classList.add("hidden"); forwardMessageDraft = null; forwardBulkDrafts = null; forwardTargetCode = null; }
 function openForwardPicker(drafts) {
+  if (typeof isCopyProtected === "function" && isCopyProtected(activeChatCode)) { showToast("Forwarding is blocked while this chat is locked", "error"); return; }
   const list = (drafts || []).filter((m) => m && !m.deleted);
   if (!list.length) return;
   const choices = Object.values(currentGroupsCache).filter((g) => g.code !== activeChatCode);
-  if (!choices.length) { window.alert("Create or join another chat before forwarding."); return; }
+  if (!choices.length) { showToast("Create or join another chat before forwarding.", "error"); return; }
   forwardMessageDraft = list[0];
   forwardBulkDrafts = list.length > 1 ? list : null;
   forwardTargetCode = null; forwardSendBtn.disabled = true; forwardChatList.innerHTML = "";
@@ -12136,6 +12174,7 @@ function messageCopyText(m) {
   return String(m.text || m.fileName || m.file || "");
 }
 function copyMessageText(msgId) {
+  if (typeof isCopyProtected === "function" && isCopyProtected(activeChatCode)) { showToast("Copy is blocked while this chat is locked", "error"); return; }
   const m = lastRenderedMsgs.find((x) => x.id === msgId);
   const text = messageCopyText(m);
   if (!text) { showToast("Nothing to copy"); return; }
@@ -12159,6 +12198,7 @@ function updateSelectionUi() {
 }
 function startSelectionMode(msgId) {
   if (!activeChatCode) return;
+  if (typeof isCopyProtected === "function" && isCopyProtected(activeChatCode)) { showToast("Selecting messages is blocked while this chat is locked", "error"); return; }
   if (typeof closeReactionPicker === "function") closeReactionPicker();
   if (typeof closeAllMessageActions === "function") closeAllMessageActions(null);
   selectMode = true;
@@ -13137,7 +13177,7 @@ const SYNC_PREF_PREFIXES = [
   "betachat-pinned-", "betachat-pinned-order-", "betachat-archived-", "betachat-chat-theme-", "betachat-chat-accent-",
   "betachat-notify-", "betachat-silent-", "betachat-quick-react-", "betachat-folders-", "betachat-chat-folder-",
   "betachat-hidden-chats-", "betachat-text-size", "betachat-compact-list", "betachat-theme", "betachat-theme-auto",
-  "betachat-mention-keywords-", "betachat-voice-speed-", "wallpaper_",
+  "betachat-mention-keywords-", "betachat-voice-speed-", "wallpaper_", "betachat-devices-",
 ];
 function syncablePrefKey(key) {
   const k = String(key || "");
@@ -13202,6 +13242,8 @@ function applyRemotePrefs(obj) {
     stale.forEach((k) => localStorage.removeItem(k));
   } catch (_) {}
   applyingRemotePrefs = false;
+  try { if (typeof checkSignoutAllSignal === "function") checkSignoutAllSignal(); } catch (_) {}
+  try { if (typeof refreshActiveDevicesStatus === "function") refreshActiveDevicesStatus(); } catch (_) {}
   try {
     if (typeof renderFolderFilters === "function") renderFolderFilters();
     if (typeof renderChatList === "function") renderChatList();
@@ -13279,8 +13321,354 @@ const prefsSyncBootTimer = setInterval(() => {
   if (typeof username !== "undefined" && username && myKey()) {
     clearInterval(prefsSyncBootTimer);
     startPrefsSync();
+    try { registerThisDevice(); } catch (_) {}
+    try { setTimeout(maybeShowOnboarding, 900); } catch (_) {}
   }
 }, 1000);
+
+// ---------- v164: security polish — screenshot block (native), active devices, scheduled viewer ----------
+// Align with the existing native-app convention: theme.css hides .native-only rows on web
+// via html:not(.native-app), while app.js marks the documentElement in the native shell.
+function applyNativeShellUi() {
+  try { if (isNativeApp()) document.documentElement.classList.add("native-app"); } catch (_) {}
+}
+
+// 1) Screenshot / screen-recording block (Android only; FLAG_SECURE via ScreenGuardPlugin).
+function isScreenshotBlockingOn() {
+  try { return safeStorageGet("betachat-block-screenshots") !== "0"; } catch (_) { return true; }
+}
+function applyScreenshotBlockSetting() {
+  const on = isScreenshotBlockingOn();
+  if (blockScreenshotsStatus) blockScreenshotsStatus.textContent = on ? "On" : "Off";
+  if (!isNativeApp()) return;
+  try {
+    const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ScreenGuard;
+    if (plugin && typeof plugin.setEnabled === "function") {
+      const res = plugin.setEnabled({ enable: on });
+      if (res && typeof res.catch === "function") res.catch(() => {});
+    }
+  } catch (_) {}
+}
+if (blockScreenshotsBtn) blockScreenshotsBtn.addEventListener("click", () => {
+  try { localStorage.setItem("betachat-block-screenshots", isScreenshotBlockingOn() ? "0" : "1"); } catch (_) {}
+  applyScreenshotBlockSetting();
+  showToast(isScreenshotBlockingOn() ? "Screenshots blocked" : "Screenshots allowed", "success");
+});
+
+// 2) Scheduled-messages viewer (local list, backed by betachat-scheduled-<myKey>).
+function refreshScheduledStatus() {
+  if (!scheduledStatus) return;
+  const now = Date.now();
+  scheduledStatus.textContent = String(getScheduledMessages().filter((x) => x.at > now).length);
+}
+function renderScheduledList() {
+  if (!scheduledListEl) return;
+  const list = getScheduledMessages().slice().sort((a, b) => a.at - b.at);
+  if (!list.length) {
+    scheduledListEl.innerHTML = '<div class="v164-empty">Nothing scheduled. Type a message in a chat and tap the ⏰ button to queue it.</div>';
+    return;
+  }
+  scheduledListEl.innerHTML = list.map((x) => {
+    const g = currentGroupsCache[x.code];
+    const where = g ? g.name : x.code;
+    const when = new Date(x.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const full = String(x.text || "");
+    const body = full.slice(0, 90) + (full.length > 90 ? "…" : "");
+    return `<div class="v164-row"><div class="v164-row-main"><strong>${escapeHtml(body)}</strong><small>${escapeHtml(where)} · ${escapeHtml(when)}</small></div><button type="button" class="button ghost small v164-cancel-btn" data-sched-id="${escapeAttr(x.id)}">Cancel</button></div>`;
+  }).join("");
+  scheduledListEl.querySelectorAll(".v164-cancel-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-sched-id");
+      saveScheduledMessages(getScheduledMessages().filter((x) => x.id !== id));
+      refreshScheduledStatus();
+      renderScheduledList();
+      showToast("Scheduled message cancelled", "success");
+    });
+  });
+}
+function openScheduledMessagesModal() {
+  renderScheduledList();
+  if (scheduledBackdrop) scheduledBackdrop.classList.remove("hidden");
+}
+if (scheduledBtn) scheduledBtn.addEventListener("click", openScheduledMessagesModal);
+if (scheduledCloseBtn) scheduledCloseBtn.addEventListener("click", () => { if (scheduledBackdrop) scheduledBackdrop.classList.add("hidden"); });
+if (scheduledBackdrop) scheduledBackdrop.addEventListener("click", (e) => { if (e.target === scheduledBackdrop) scheduledBackdrop.classList.add("hidden"); });
+refreshScheduledStatus();
+setInterval(refreshScheduledStatus, 30000);
+
+// 3) Active devices — a small synced registry inside the existing userPrefs JSON.
+function devicesStorageKey() { return "betachat-devices-" + myKey(); }
+const DEVICE_REGISTRY_TTL_MS = 30 * 24 * 3600 * 1000;
+function getDeviceRegistry() {
+  try {
+    const raw = JSON.parse(safeStorageGet(devicesStorageKey()) || "null");
+    if (raw && Array.isArray(raw.devices)) return { devices: raw.devices, signoutAllAt: Number(raw.signoutAllAt) || 0 };
+  } catch (_) {}
+  return { devices: [], signoutAllAt: 0 };
+}
+function saveDeviceRegistry(rec) {
+  try { localStorage.setItem(devicesStorageKey(), JSON.stringify({ devices: (rec && rec.devices) || [], signoutAllAt: Number(rec && rec.signoutAllAt) || 0 })); } catch (_) {}
+}
+function devicePlatformLabel() { return isNativeApp() ? "Android app" : "Web browser"; }
+function registerThisDevice() {
+  const key = myKey();
+  if (!key) return;
+  const rec = getDeviceRegistry();
+  const now = Date.now();
+  const devices = (rec.devices || []).filter((d) => d && typeof d.key === "string" && now - (Number(d.lastSeen) || 0) < DEVICE_REGISTRY_TTL_MS);
+  const entry = { key, name: String((typeof username !== "undefined" && username) || key), platform: devicePlatformLabel(), lastSeen: now };
+  const idx = devices.findIndex((d) => d.key === key);
+  if (idx >= 0) devices[idx] = entry; else devices.push(entry);
+  rec.devices = devices;
+  saveDeviceRegistry(rec);
+  refreshActiveDevicesStatus();
+}
+function refreshActiveDevicesStatus() {
+  if (!activeDevicesStatus) return;
+  const now = Date.now();
+  const n = getDeviceRegistry().devices.filter((d) => d && now - (Number(d.lastSeen) || 0) < DEVICE_REGISTRY_TTL_MS).length;
+  activeDevicesStatus.textContent = String(Math.max(1, n));
+}
+function renderActiveDevicesList() {
+  if (!activeDevicesListEl) return;
+  const devices = getDeviceRegistry().devices.slice().sort((a, b) => (Number(b.lastSeen) || 0) - (Number(a.lastSeen) || 0));
+  if (!devices.length) {
+    activeDevicesListEl.innerHTML = '<div class="v164-empty">No devices recorded yet.</div>';
+    return;
+  }
+  activeDevicesListEl.innerHTML = devices.map((d) => {
+    const ts = Number(d.lastSeen) || 0;
+    const seen = ts ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+    const isThis = d.key === myKey();
+    const icon = String(d.platform || "").indexOf("Android") === 0 ? "📱" : "💻";
+    return `<div class="v164-row"><span class="v164-row-icon" aria-hidden="true">${icon}</span><div class="v164-row-main"><strong>${escapeHtml(String(d.name || d.key))}${isThis ? " (this device)" : ""}</strong><small>${escapeHtml(String(d.platform || "Web browser"))} · last seen ${escapeHtml(seen)}</small></div></div>`;
+  }).join("");
+}
+function doLocalSignOut() {
+  try {
+    hadAuthenticatedSession = false;
+    clearPushRegistration();
+    goOffline();
+    firebase.auth().signOut();
+  } catch (_) {}
+}
+function signOutAllDevices() {
+  const key = myKey();
+  if (!key) return;
+  const rec = getDeviceRegistry();
+  rec.signoutAllAt = Date.now();
+  rec.devices = (rec.devices || []).filter((d) => d && d.key !== key);
+  saveDeviceRegistry(rec);
+  try { localStorage.setItem("betachat-signout-seen-" + key, String(rec.signoutAllAt)); } catch (_) {}
+  schedulePrefsSync();
+  showToast("Signing out all devices…", "success");
+  setTimeout(doLocalSignOut, 1500);
+}
+function checkSignoutAllSignal() {
+  const key = myKey();
+  if (!key) return;
+  const rec = getDeviceRegistry();
+  const at = Number(rec.signoutAllAt) || 0;
+  if (!at) return;
+  let seen = 0;
+  try { seen = Number(safeStorageGet("betachat-signout-seen-" + key) || 0); } catch (_) {}
+  if (at > seen) {
+    try { localStorage.setItem("betachat-signout-seen-" + key, String(at)); } catch (_) {}
+    showToast("Signed out by another device", "success");
+    doLocalSignOut();
+  }
+}
+if (activeDevicesBtn) activeDevicesBtn.addEventListener("click", () => {
+  registerThisDevice();
+  refreshActiveDevicesStatus();
+  renderActiveDevicesList();
+  if (activeDevicesBackdrop) activeDevicesBackdrop.classList.remove("hidden");
+});
+if (activeDevicesCloseBtn) activeDevicesCloseBtn.addEventListener("click", () => { if (activeDevicesBackdrop) activeDevicesBackdrop.classList.add("hidden"); });
+if (activeDevicesBackdrop) activeDevicesBackdrop.addEventListener("click", (e) => { if (e.target === activeDevicesBackdrop) activeDevicesBackdrop.classList.add("hidden"); });
+if (signoutAllDevicesBtn) signoutAllDevicesBtn.addEventListener("click", () => {
+  if (activeDevicesBackdrop) activeDevicesBackdrop.classList.add("hidden");
+  signOutAllDevices();
+});
+
+// 4) Copy protection for locked chats: isCopyProtected() hides the copy/select/forward
+// buttons in renderMessages and blocks copyMessageText/startSelectionMode/openForwardPicker.
+
+// 5) Settings declutter — "More settings" reveals the advanced rows.
+function setSettingsExtraOpen(open) {
+  try { document.body.classList.toggle("settings-extra-open", !!open); } catch (_) {}
+  if (settingsMoreToggle) {
+    settingsMoreToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    settingsMoreToggle.classList.toggle("is-open", !!open);
+    const lbl = settingsMoreToggle.querySelector(".chat-settings-row-label");
+    if (lbl) lbl.textContent = open ? "Show fewer settings" : "More settings";
+  }
+}
+if (settingsMoreToggle) settingsMoreToggle.addEventListener("click", () => {
+  setSettingsExtraOpen(!document.body.classList.contains("settings-extra-open"));
+});
+
+// 6) First-run onboarding (once per device; reopen via Settings → How BetaChat works).
+function onboardingSeen() {
+  try { return safeStorageGet("betachat-onboarding-seen") === "1"; } catch (_) { return false; }
+}
+function openOnboardingModal() {
+  if (onboardingBackdrop) onboardingBackdrop.classList.remove("hidden");
+}
+function closeOnboardingModal() {
+  try { localStorage.setItem("betachat-onboarding-seen", "1"); } catch (_) {}
+  if (onboardingBackdrop) onboardingBackdrop.classList.add("hidden");
+}
+function maybeShowOnboarding() {
+  if (onboardingSeen() || !myKey()) return;
+  if (onboardingBackdrop) onboardingBackdrop.classList.remove("hidden");
+}
+if (onboardingDoneBtn) onboardingDoneBtn.addEventListener("click", closeOnboardingModal);
+if (onboardingCloseBtn) onboardingCloseBtn.addEventListener("click", closeOnboardingModal);
+if (onboardingBackdrop) onboardingBackdrop.addEventListener("click", (e) => { if (e.target === onboardingBackdrop) closeOnboardingModal(); });
+if (onboardingBtn) onboardingBtn.addEventListener("click", () => {
+  if (chatSettingsBackdrop) chatSettingsBackdrop.classList.add("hidden");
+  openOnboardingModal();
+});
+
+// 7) Web app lock — optional PIN gate with auto-lock on blur / background.
+function webAppLockStorageKey() { return "betachat-weblock-" + myKey(); }
+function getWebAppLockRecord() {
+  try {
+    const rec = JSON.parse(safeStorageGet(webAppLockStorageKey()) || "null");
+    return rec && typeof rec === "object" && typeof rec.hash === "string" && rec.hash && typeof rec.salt === "string" && rec.salt ? rec : null;
+  } catch (_) { return null; }
+}
+function isWebAppLockEnabled() { return !!getWebAppLockRecord(); }
+let webAppLockActive = false;
+function refreshWebAppLockStatus() {
+  if (webAppLockStatus) webAppLockStatus.textContent = isWebAppLockEnabled() ? "On" : "Off";
+}
+function hideWebAppLockScreen() {
+  webAppLockActive = false;
+  if (screenWeblock) screenWeblock.classList.add("hidden");
+  if (weblockError) weblockError.textContent = "";
+  try { document.body.classList.remove("weblock-open"); } catch (_) {}
+}
+function showWebAppLockScreen() {
+  if (!isWebAppLockEnabled()) return;
+  webAppLockActive = true;
+  if (weblockError) weblockError.textContent = "";
+  if (weblockPinInput) weblockPinInput.value = "";
+  if (screenWeblock) screenWeblock.classList.remove("hidden");
+  try { document.body.classList.add("weblock-open"); } catch (_) {}
+  try { setTimeout(() => { if (weblockPinInput) weblockPinInput.focus(); }, 30); } catch (_) {}
+}
+async function setWebAppLockPin(pin) {
+  const rec = await createChatLockRecord(String(pin));
+  try { localStorage.setItem(webAppLockStorageKey(), JSON.stringify(rec)); } catch (_) {}
+  refreshWebAppLockStatus();
+  return rec;
+}
+function clearWebAppLockPin() {
+  try { localStorage.removeItem(webAppLockStorageKey()); } catch (_) {}
+  hideWebAppLockScreen();
+  refreshWebAppLockStatus();
+}
+async function verifyWebAppLockPin(pin) {
+  const rec = getWebAppLockRecord();
+  if (!rec) return true;
+  return verifyChatLockRecord(rec, String(pin == null ? "" : pin));
+}
+async function tryUnlockWebAppLock() {
+  if (!isWebAppLockEnabled()) { hideWebAppLockScreen(); return; }
+  const pin = String((weblockPinInput && weblockPinInput.value) || "").trim();
+  if (!/^\d{4,6}$/.test(pin)) {
+    if (weblockError) weblockError.textContent = "Enter your 4–6 digit PIN.";
+    return;
+  }
+  const ok = await verifyWebAppLockPin(pin);
+  if (ok) { hideWebAppLockScreen(); showToast("Unlocked", "success"); }
+  else {
+    if (weblockError) weblockError.textContent = "Wrong PIN — try again.";
+    if (weblockBox) {
+      try { weblockBox.classList.remove("shake"); weblockBox.classList.add("shake"); } catch (_) {}
+      try { setTimeout(() => { try { weblockBox.classList.remove("shake"); } catch (_) {} }, 420); } catch (_) {}
+    }
+    if (weblockPinInput) { weblockPinInput.value = ""; try { weblockPinInput.focus(); } catch (_) {} }
+  }
+}
+if (weblockUnlockBtn) weblockUnlockBtn.addEventListener("click", () => { tryUnlockWebAppLock(); });
+if (weblockPinInput) {
+  weblockPinInput.addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlockWebAppLock(); });
+  weblockPinInput.addEventListener("input", () => { if (weblockError && weblockError.textContent) weblockError.textContent = ""; });
+}
+if (screenWeblock) screenWeblock.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab") return;
+  const nodes = [weblockPinInput, weblockUnlockBtn].filter(Boolean);
+  if (!nodes.length) return;
+  const cur = nodes.indexOf(document.activeElement);
+  e.preventDefault();
+  const next = e.shiftKey ? (cur <= 0 ? nodes.length - 1 : cur - 1) : (cur === nodes.length - 1 || cur === -1 ? 0 : cur + 1);
+  try { nodes[next].focus(); } catch (_) {}
+});
+if (webAppLockBtn) webAppLockBtn.addEventListener("click", () => {
+  if (isWebAppLockEnabled()) {
+    appConfirm("App lock is on", "Turn off the app PIN lock on this device?", "Turn off").then((yes) => {
+      if (!yes) return;
+      clearWebAppLockPin();
+      showToast("App lock turned off", "success");
+    });
+    return;
+  }
+  appPrompt("Set app PIN", "Choose a 4–6 digit PIN (entering it unlocks the app after you switch away):", { placeholder: "4–6 digits", okLabel: "Next" }).then((val) => {
+    if (val === null) return;
+    const pin = String(val).trim();
+    if (!/^\d{4,6}$/.test(pin)) { showToast("Use a 4–6 digit PIN", "error"); return; }
+    appPrompt("Confirm PIN", "Re-enter the same PIN:", { placeholder: "4–6 digits", okLabel: "Save" }).then((val2) => {
+      if (val2 === null) return;
+      if (String(val2).trim() !== pin) { showToast("PINs didn't match", "error"); return; }
+      setWebAppLockPin(pin).then(() => showToast("App lock is on", "success")).catch(() => showToast("Couldn't save the PIN", "error"));
+    });
+  });
+});
+refreshWebAppLockStatus();
+let webAppLockHiddenAt = 0;
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+  if (!isWebAppLockEnabled()) return;
+  if (document.visibilityState === "hidden") webAppLockHiddenAt = Date.now();
+  else if (webAppLockHiddenAt) { webAppLockHiddenAt = 0; if (myKey()) showWebAppLockScreen(); }
+});
+if (typeof window !== "undefined") window.addEventListener("blur", () => {
+  if (!isWebAppLockEnabled() || webAppLockActive) return;
+  if (typeof myKey !== "function" || !myKey()) return;
+  showWebAppLockScreen();
+});
+
+// 8) Loading skeletons + richer empty states.
+function chatListSkeletonHtml() {
+  let rows = "";
+  for (let i = 0; i < 6; i++) {
+    rows += '<div class="chat-skeleton-row" aria-hidden="true"><span class="sk sk-avatar"></span><span class="sk-lines"><span class="sk sk-line sk-line-1"></span><span class="sk sk-line sk-line-2"></span></span></div>';
+  }
+  return '<div class="chat-list-skeleton" role="status" aria-label="Loading chats">' + rows + '</div>';
+}
+function chatListEmptyHtml() {
+  return '<div class="empty-list-card"><span class="empty-list-icon" aria-hidden="true">💬</span><strong>No chats yet</strong><span>Start a new chat or join a group with an invite code — it will show up here.</span></div>';
+}
+function chatEmptyMessagesHtml() {
+  return '<span class="empty-messages-icon" aria-hidden="true">👋</span><strong>No messages yet</strong><span>Say hello to start the conversation.</span>';
+}
+function messageSkeletonHtml() {
+  const sides = ["theirs", "mine", "theirs", "theirs", "mine"];
+  let out = "";
+  for (let i = 0; i < sides.length; i++) {
+    out += '<div class="msg-skeleton-row ' + sides[i] + '"><span class="sk sk-bubble"></span></div>';
+  }
+  return '<div class="msg-skeleton" role="status" aria-label="Loading messages">' + out + '</div>';
+}
+function showMessagesSkeleton() {
+  if (!messagesEl) return;
+  messagesEl.innerHTML = messageSkeletonHtml();
+}
+
+applyNativeShellUi();
+applyScreenshotBlockSetting();
 
 // ---------- polls (groups only) ----------
 // Options are stored keyed by index ("0", "1", …) rather than as a real
@@ -13878,13 +14266,13 @@ addMemberBtn.addEventListener("click", () => {
   // v55: the rules only let group admins (and the site's admins) add members —
   // check here too so an ordinary member never sees a guaranteed-failure prompt.
   const g0 = currentGroupsCache[activeChatCode];
-  if (!g0 || (!isGroupAdmin(g0, myKey()) && !isSiteAdmin())) { window.alert("Only a group admin can add members."); return; }
+  if (!g0 || (!isGroupAdmin(g0, myKey()) && !isSiteAdmin())) { showToast("Only a group admin can add members.", "error"); return; }
   appPrompt("Add member", "Add someone by username:", { placeholder: "Username", okLabel: "Add" }).then((target) => {
   if (!target || !target.trim()) return;
   const targetKey = keyFor(target.trim());
   const code = activeChatCode;
   db.ref("usernames/" + targetKey).once("value").then((snap) => {
-    if (!snap.exists()) { window.alert("No user found with that username."); return; }
+    if (!snap.exists()) { showToast("No user found with that username.", "error"); return; }
     const targetName = typeof snap.val() === "string" ? snap.val() : target.trim();
     const g = currentGroupsCache[code];
     const groupName = g ? g.name : "the group";
@@ -14023,14 +14411,14 @@ function explainPermanentSendRefusal(code) {
 function alertIfBlocked() {
   if (!isBlocked(myKey())) return false;
   const reason = blockReasonFor(myKey());
-  window.alert("You've been blocked from sending messages." + (reason ? "\nReason: " + reason : "") + "\nTo appeal, contact Admin: betachat@agentmail.to");
+  showToast("You've been blocked from sending messages." + (reason ? " Reason: " + reason : "") + " To appeal, contact Admin: betachat@agentmail.to", "error");
   return true;
 }
 function alertIfSuspended() {
   if (!isSuspended(myKey())) return false;
   const until = suspendedUntil(myKey());
   const reason = suspendedReasonFor(myKey());
-  window.alert("Your account is temporarily suspended until " + new Date(until).toLocaleString() + "." + (reason ? "\nReason: " + reason : "") + "\nYou can send messages again after that.");
+  showToast("Your account is temporarily suspended until " + new Date(until).toLocaleString() + "." + (reason ? " Reason: " + reason : "") + " You can send messages again after that.", "error");
   return true;
 }
 

@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v163 · 30 December 2026 |
+| **Source snapshot** | v164 · 30 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,20 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Security polish, declutter & onboarding (v164)
+
+- **Locked-chat copy protection:** locked chats hide Copy / Select / Forward in the message action row and block `copyMessageText`, selection mode and the forward picker until the chat is unlocked.
+- **Native screenshot block:** the Android app sets `FLAG_SECURE` through a local Capacitor `ScreenGuard` plugin (`ScreenGuardPlugin.java`), toggled from Settings → Block screenshots (native-only row, default on). The website hides the row and never calls the plugin.
+- **Active devices & sign out all:** a small device registry (`betachat-devices-<myKey>`) rides inside the existing `userPrefs/<myKey>` JSON, so no Firebase rule change is needed. Settings → Active devices lists devices and "Sign out all devices" writes a `signoutAllAt` signal that signs every device out on its next sync.
+- **Scheduled messages viewer:** Settings → Scheduled messages lists upcoming scheduled messages with a Cancel button, and the row shows how many are queued.
+- **Settings declutter:** sidebar Settings keeps the common rows up front and folds the rest (skins, accent, style, compact list, auto dark, mention keywords, auto-lock timeout, lock all, scheduled messages, export) under a **More settings** toggle.
+- **First-run onboarding:** a short "Welcome to BetaChat" card (chats & groups, privacy, multi-device settings) shows once per device and can be reopened from Settings → **How BetaChat works**.
+- **Design tokens + tests:** shared `--bc-radius-*` / `--bc-space-*` tokens added for the new components; `tests/chat-v164-features.cjs` covers all of the above. Web 164.0.0 / cache `betachat-shell-v164`; Android 164.0.0 / versionCode 26.
+- **UI polish:** consistent motion/transition states with `prefers-reduced-motion` support, a subtle accent focus ring on the composer, unread-row emphasis in the chat list, thin themed scrollbars, a soft modal entrance, and icon tiles + step numbers for the device and onboarding cards.
+- **Web app lock (PIN):** Settings → **App lock (PIN)** stores a salted PBKDF2 hash on the device (never the PIN itself). The app locks on reload and automatically when the tab goes to the background or the window loses focus, and unlocks with a 4–6 digit PIN.
+- **Loading skeletons + empty states:** the chat list and message thread show shimmer skeletons while the first data arrives, and the empty chat list / empty conversation now render friendly icon cards instead of a single line of text.
+- **Smoothness pass:** every blocking `window.alert()` pop-up became a non-blocking toast, the **More settings** chevron rotates smoothly, a wrong PIN shakes the lock card (typing clears the error), the lock screen freezes page scroll and traps Tab between PIN field and Unlock, and chat rows / cards / onboarding steps fade in gently.
 
 ### Multi-device preference sync (v163)
 

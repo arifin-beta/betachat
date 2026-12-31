@@ -30,7 +30,7 @@ const lockSource = between(app, "const LOCK_TIMEOUT_VALUES =", "mention keywords
 const mentionSource = between(app, "function mentionKeywordsStorageKey()", "local pinned note, group announcement, member activity", "mention/silent/banner");
 const mentionMeSource = between(app, "function messageMentionsMe(g) {", "function refreshMuteChatUi()", "messageMentionsMe");
 const noteSource = between(app, "function refreshChatBanners()", "local scheduled messages + pinned note banner on open", "notes/member activity");
-const scheduleSource = between(app, "function scheduledMessagesStorageKey()", "// ---------- polls (groups only) ----------", "scheduling");
+const scheduleSource = between(app, "function scheduledMessagesStorageKey()", "// ---------- v163: multi-device preference sync", "scheduling");
 const lightboxSource = between(app, "function openLightbox(src, fullSrc, originalSrc) {", "// ---------- add member / leave ----------", "lightbox");
 
 // ---------- static gates ----------

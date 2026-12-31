@@ -15,7 +15,7 @@ const app = fs.readFileSync(path.join(root, "js", "app.js"), "utf8");
 const rules = JSON.parse(fs.readFileSync(path.join(root, "database.rules.json"), "utf8"));
 
 const start = app.indexOf("const SYNC_PREF_PREFIXES = [");
-const end = app.indexOf("// ---------- polls (groups only) ----------", start);
+const end = app.indexOf("// ---------- v164: security polish", start);
 assert.ok(start >= 0 && end > start, "sync block exists in js/app.js");
 const syncSource = app.slice(start, end);
 
