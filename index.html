@@ -7,14 +7,14 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=174.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=174.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=175.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=175.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=174.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=174.0.0" />
+<link rel="stylesheet" href="css/style.css?v=175.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=175.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -979,6 +979,7 @@
     <div class="modal whatsnew-modal" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
       <div class="modal-header"><div class="modal-title" id="whatsnew-title">What's new</div><button id="whatsnew-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
       <div class="whatsnew-list">
+        <div class="whatsnew-item"><strong>v175</strong><span>Fixed unread badge lingering on the chat you have open: a late unread-count fetch or slow read snapshot can no longer put the badge back after you've read the messages.</span></div>
         <div class="whatsnew-item"><strong>v174</strong><span>Fixed the conversation filter row: all six filters (including Pinned and Stories) now fit the sidebar at every width instead of clipping "Stories".</span></div>
         <div class="whatsnew-item"><strong>v173</strong><span>Fresh typography (Bricolage Grotesque + Onest), a calmer login hero without the tagline chip or dotted grid, and a softer thread background wash.</span></div>
         <div class="whatsnew-item"><strong>v172</strong><span>Smart app lock (PIN stays; auto-locks only after you're inactive — default 15 min, choose 1 min / 5 / 15 / 30 / 1 hour / immediately in Settings → Auto-lock after; quick tab switches no longer ask for the PIN), unread badge fix (the open chat never shows unread, read watermark now covers sender clock skew), per-chat unread numbers + tab title total, Outbox Retry all with auto-retry timer, swipe chat rows (left = mute, right = pin), lightbox Save, settings export/import JSON, ? keyboard shortcuts, undo toast for delete-for-me, Pinned filter, story hold-to-pause, focus + aria polish.</span></div>
@@ -2000,16 +2001,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=174.0.0"></script>
-  <script src="js/audit-log.js?v=174.0.0"></script>
-  <script src="js/notify.js?v=174.0.0"></script>
-  <script src="js/sparkline.js?v=174.0.0"></script>
-  <script src="js/birthdays.js?v=174.0.0"></script>
-  <script src="js/anniversaries.js?v=174.0.0"></script>
-  <script src="js/voicenotes.js?v=174.0.0"></script>
-  <script src="js/sanitize.js?v=174.0.0"></script>
-  <script src="js/app.js?v=174.0.0"></script>
-  <script src="js/ui.js?v=174.0.0"></script>
+  <script src="js/permissions.js?v=175.0.0"></script>
+  <script src="js/audit-log.js?v=175.0.0"></script>
+  <script src="js/notify.js?v=175.0.0"></script>
+  <script src="js/sparkline.js?v=175.0.0"></script>
+  <script src="js/birthdays.js?v=175.0.0"></script>
+  <script src="js/anniversaries.js?v=175.0.0"></script>
+  <script src="js/voicenotes.js?v=175.0.0"></script>
+  <script src="js/sanitize.js?v=175.0.0"></script>
+  <script src="js/app.js?v=175.0.0"></script>
+  <script src="js/ui.js?v=175.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>

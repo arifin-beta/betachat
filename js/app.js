@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "174.0.0";
-const BETACHAT_RELEASE = "v174";
+const BETACHAT_VERSION = "175.0.0";
+const BETACHAT_RELEASE = "v175";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3535,7 +3535,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v174 (" + (d.swNamespace || "betachat-shell-v174") + ")");
+    diagSet("owner-diag-version", "v175 (" + (d.swNamespace || "betachat-shell-v175") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -6856,8 +6856,14 @@ function listenToMyChats() {
       if (!readListeners[code]) {
         const rref = db.ref("reads/" + code + "/" + myKey());
         const rcb = rref.on("value", (rsnap) => {
-          myReadsCache[code] = rsnap.val() || 0;
-          renderChatList();
+          // v175: reads are a monotonic watermark. A late first snapshot (or a slow
+          // server echo) must never roll back the optimistic value markRead just set,
+          // or the chat you are reading would flip back to unread.
+          const serverRead = Number(rsnap.val() || 0);
+          if (serverRead > Number(myReadsCache[code] || 0)) {
+            myReadsCache[code] = serverRead;
+            renderChatList();
+          }
         });
         readListeners[code] = () => rref.off("value", rcb);
       }
@@ -6988,6 +6994,8 @@ function renderChatList() {
     // v163: locked chats must not leak an unread signal to a phone-picker, so they
     // never count toward the app badge or the Unread filter.
     if (typeof isChatLockGateActive === "function" && isChatLockGateActive(g.code)) return;
+    // v175: the chat open in a visible tab is already being read — never count it.
+    if (typeof isActivelyViewingChat === "function" && isActivelyViewingChat(g.code)) return;
     const lastRead = myReadsCache[g.code] || 0;
     if ((g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username) unreadCount++;
   });
@@ -16162,8 +16170,19 @@ function applyUnreadCountToRow(code, n) {
     if (!row) return;
     const trailing = row.querySelector(".chat-row-trailing");
     if (!trailing) return;
+    // v175 fix: a count fetch that started before the chat was opened must not paint
+    // an unread badge back onto the chat you are currently reading (or one already read).
+    const g = currentGroupsCache[code];
+    const lastRead = myReadsCache[code] || 0;
+    const viewing = typeof isActivelyViewingChat === "function" && isActivelyViewingChat(code);
+    const lockGate = typeof isChatLockGateActive === "function" && isChatLockGateActive(code);
+    const stillUnread = !!g && !lockGate && !viewing && (g.lastActivity || 0) > lastRead && g.lastSender && g.lastSender !== username;
     let badge = trailing.querySelector(".chat-row-unread-badge");
-    if (!(n > 0)) { if (badge) badge.remove(); return; }
+    if (!stillUnread || !(n > 0)) {
+      if (badge) badge.remove();
+      if (row.__bcChat) row.__bcChat.unreadMsgN = null;
+      return;
+    }
     if (!badge) {
       badge = document.createElement("span");
       badge.className = "chat-row-unread-badge";
@@ -16171,6 +16190,7 @@ function applyUnreadCountToRow(code, n) {
     }
     badge.textContent = n > 99 ? "99+" : String(n);
     badge.setAttribute("aria-label", n + " unread messages");
+    if (row.__bcChat) row.__bcChat.unreadMsgN = n;
   } catch (_) {}
 }
 function fetchUnreadMsgCountsFor(groups) {
@@ -16201,8 +16221,12 @@ function fetchUnreadMsgCountsFor(groups) {
             if (!ts || (ts > lastRead && ts <= (g.lastActivity || ts))) n++;
           });
         } catch (_) {}
-        unreadMsgCountCache[g.code] = { stamp, n };
         if (unreadMsgCountPending[g.code] === stamp) delete unreadMsgCountPending[g.code];
+        // v175 fix: the stamp changed while this count was loading (chat opened/read or a
+        // newer message arrived). Drop the stale count instead of painting it on the row.
+        const liveGroup = currentGroupsCache[g.code];
+        if (!liveGroup || unreadMsgCountStamp(liveGroup) !== stamp) return;
+        unreadMsgCountCache[g.code] = { stamp, n };
         applyUnreadCountToRow(g.code, n);
         updateUnreadTitle(0);
       }).catch(() => { delete unreadMsgCountPending[g.code]; });

@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v174 · 31 December 2026 |
+| **Source snapshot** | v175 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,11 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Unread badge race fix (v175)
+
+- **Fix:** opening a chat no longer leaves the unread count badge on that row. Three guards: `applyUnreadCountToRow` checks live viewing/read state before painting a badge; `fetchUnreadMsgCountsFor` drops a count whose read/activity stamp changed while it was loading; the `reads/...` listener only accepts newer server watermarks so a late snapshot cannot roll back the optimistic read stamp. The unread total/badge/title also exclude the chat being viewed.
+- **Release:** Web 175.0.0 / cache `betachat-shell-v175`; Android 175.0.0 / versionCode 37.
 
 ### Conversation filter row fits six chips (v174)
 

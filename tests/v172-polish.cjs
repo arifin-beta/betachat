@@ -238,4 +238,44 @@ vm.runInContext(block, ctx);
   assert.equal(writes.length, 1, "hidden tab writes no seen receipt");
 }
 
+// 7. v175 unread badge race: stale count fetches and late read snapshots must not repaint unread on an open chat
+{
+  assert.match(app, /const stillUnread = !!g && !lockGate && !viewing &&/, "applyUnreadCountToRow checks live viewing/read state");
+  assert.match(app, /if \(!liveGroup \|\| unreadMsgCountStamp\(liveGroup\) !== stamp\) return;/, "stale unread count fetch is dropped when the stamp changed");
+  assert.match(app, /if \(serverRead > Number\(myReadsCache\[code\] \|\| 0\)\) \{/, "late reads snapshot cannot roll back optimistic watermark");
+  assert.match(app, /if \(typeof isActivelyViewingChat === "function" && isActivelyViewingChat\(g\.code\)\) return;\n    const lastRead = myReadsCache\[g\.code\] \|\| 0;\n    if \(\(g\.lastActivity \|\| 0\) > lastRead/, "unread total excludes the chat being viewed");
+  const start = app.indexOf("function unreadMsgCountStamp(g)");
+  const end = app.indexOf("function fetchUnreadMsgCountsFor(groups)");
+  assert.ok(start >= 0 && end > start, "unread count helpers extracted");
+  let badge = null;
+  const trailing = {
+    querySelector: (sel) => (sel === ".chat-row-unread-badge" ? badge : null),
+    appendChild: (el) => { badge = el; },
+  };
+  const row = { __bcChat: { unreadMsgN: 21 }, querySelector: (sel) => (sel === ".chat-row-trailing" ? trailing : null) };
+  const makeEl = () => ({ className: "", textContent: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { badge = null; } });
+  const uctx = {
+    console, Date, Math, Number, Object, Array, String,
+    document: { querySelector: () => row, createElement: () => makeEl() },
+    currentGroupsCache: { c: { code: "c", lastActivity: 5000, lastSender: "bob" } },
+    myReadsCache: { c: 0 },
+    activeChatCode: "c",
+    username: "me",
+    isActivelyViewingChat: (code) => code === uctx.activeChatCode,
+    isChatLockGateActive: () => false,
+    updateUnreadTitle: () => {},
+  };
+  vm.createContext(uctx);
+  vm.runInContext(app.slice(start, end), uctx);
+  uctx.applyUnreadCountToRow("c", 21);
+  assert.equal(badge, null, "stale count does not paint a badge on the chat being viewed");
+  assert.equal(row.__bcChat.unreadMsgN, null, "row cache reflects cleared badge");
+  uctx.activeChatCode = "other";
+  uctx.applyUnreadCountToRow("c", 21);
+  assert.ok(badge && badge.textContent === "21", "unread chat still gets its count badge");
+  uctx.myReadsCache.c = 6000;
+  uctx.applyUnreadCountToRow("c", 21);
+  assert.equal(badge, null, "already-read chat badge is removed");
+}
+
 console.log("PASS: v172 polish — unread numbers/title, unread fix, outbox retry all, chat swipe, lightbox save, settings export/import, shortcuts, undo toast, pinned filter, story hold, a11y");
