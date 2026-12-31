@@ -7,14 +7,14 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=175.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=175.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=176.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=176.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=175.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=175.0.0" />
+<link rel="stylesheet" href="css/style.css?v=176.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=176.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -183,6 +183,7 @@
         <div id="signin-error" class="error" role="alert" aria-live="polite"></div>
         <button id="signin-btn" class="button full">Sign in</button>
         <div class="forgot-password-link"><a href="#" id="forgot-password-link">Forgot password?</a></div>
+        <div class="auth-password-hint">Signed up with Google? Continue with Google, or set a password in Settings to also sign in here.</div>
       </div>
 
       <div id="auth-pane-forgot" class="hidden">
@@ -460,6 +461,11 @@
           <span class="chat-settings-row-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.1-.9L19 8.2a2.2 2.2 0 0 0-3.1-3.1L5 16l-1 4Z"/><path d="m13.8 5.3 4.9 4.9"/></svg></span>
           <span class="chat-settings-row-label">Edit profile</span>
           <span class="chat-settings-row-arrow"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-chevron"></use></svg></span>
+        </button>
+        <button id="account-password-btn" class="chat-settings-row hidden" type="button" title="Set a password so you can also sign in with your username or email">
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-lock-key"></use></svg></span>
+          <span id="account-password-label" class="chat-settings-row-label">Set password</span>
+          <span id="account-password-status" class="chat-settings-row-sub">Google account</span>
         </button>
         <button id="manage-users-btn" class="chat-settings-row hidden" data-cap-show="global.admins" title="Manage users">
           <span class="chat-settings-row-icon"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-shield"></use></svg></span>
@@ -979,6 +985,7 @@
     <div class="modal whatsnew-modal" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
       <div class="modal-header"><div class="modal-title" id="whatsnew-title">What's new</div><button id="whatsnew-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
       <div class="whatsnew-list">
+        <div class="whatsnew-item"><strong>v176</strong><span>Google accounts can now set an account password (Settings → Set password) and then sign in with username or email + password too. Login polish: centered field icons, even divider spacing, tidy text wrapping, and a hint for Google users.</span></div>
         <div class="whatsnew-item"><strong>v175</strong><span>Fixed unread badge lingering on the chat you have open: a late unread-count fetch or slow read snapshot can no longer put the badge back after you've read the messages.</span></div>
         <div class="whatsnew-item"><strong>v174</strong><span>Fixed the conversation filter row: all six filters (including Pinned and Stories) now fit the sidebar at every width instead of clipping "Stories".</span></div>
         <div class="whatsnew-item"><strong>v173</strong><span>Fresh typography (Bricolage Grotesque + Onest), a calmer login hero without the tagline chip or dotted grid, and a softer thread background wash.</span></div>
@@ -1244,6 +1251,23 @@
       <button id="chat-lock-remove-btn" class="button full ghost hidden" type="button">Remove lock</button>
       <div class="modal-gap-sm"></div>
       <button id="chat-lock-cancel-btn" class="button full ghost" type="button">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ACCOUNT PASSWORD MODAL (v176) -->
+  <div id="modal-account-password-backdrop" class="modal-backdrop hidden">
+    <div class="modal chat-lock-modal account-password-modal" role="dialog" aria-modal="true" aria-labelledby="account-password-title">
+      <div id="account-password-title" class="modal-title">Set password</div>
+      <div id="account-password-hint" class="wallpaper-hint">Set a password so you can also sign in with your username or email + password. You can keep using Google too.</div>
+      <div class="profile-field-label">New password</div>
+      <input id="account-password-new" class="input" type="password" autocomplete="new-password" maxlength="128" aria-label="New password" />
+      <div class="profile-field-label">Confirm new password</div>
+      <input id="account-password-confirm" class="input" type="password" autocomplete="new-password" maxlength="128" aria-label="Confirm new password" />
+      <div id="account-password-error" class="error" role="alert" aria-live="polite"></div>
+      <div class="modal-gap"></div>
+      <button id="account-password-save-btn" class="button full" type="button">Set password</button>
+      <div class="modal-gap-sm"></div>
+      <button id="account-password-cancel-btn" class="button full ghost" type="button">Cancel</button>
     </div>
   </div>
 
@@ -2001,16 +2025,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=175.0.0"></script>
-  <script src="js/audit-log.js?v=175.0.0"></script>
-  <script src="js/notify.js?v=175.0.0"></script>
-  <script src="js/sparkline.js?v=175.0.0"></script>
-  <script src="js/birthdays.js?v=175.0.0"></script>
-  <script src="js/anniversaries.js?v=175.0.0"></script>
-  <script src="js/voicenotes.js?v=175.0.0"></script>
-  <script src="js/sanitize.js?v=175.0.0"></script>
-  <script src="js/app.js?v=175.0.0"></script>
-  <script src="js/ui.js?v=175.0.0"></script>
+  <script src="js/permissions.js?v=176.0.0"></script>
+  <script src="js/audit-log.js?v=176.0.0"></script>
+  <script src="js/notify.js?v=176.0.0"></script>
+  <script src="js/sparkline.js?v=176.0.0"></script>
+  <script src="js/birthdays.js?v=176.0.0"></script>
+  <script src="js/anniversaries.js?v=176.0.0"></script>
+  <script src="js/voicenotes.js?v=176.0.0"></script>
+  <script src="js/sanitize.js?v=176.0.0"></script>
+  <script src="js/app.js?v=176.0.0"></script>
+  <script src="js/ui.js?v=176.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>

@@ -90,7 +90,7 @@ html[data-skin] .owner-tab[aria-selected="true"] { background: var(--party-grad)
 .owner-panel > .owner-card { margin: 0 0 12px; }
 .owner-panel > .owner-card:last-child { margin-bottom: 2px; }
 .owner-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.owner-panel-head h4 { margin: 0; font-family: 'Bricolage Grotesque', serif; font-size: 16px; font-weight: 600; color: var(--t-text); }
+.owner-panel-head h4 { margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 16px; font-weight: 600; color: var(--t-text); }
 .owner-subhead {
   margin: 14px 0 6px; color: var(--t-text-3);
   font-size: 10px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;

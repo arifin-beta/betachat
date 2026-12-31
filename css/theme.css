@@ -199,6 +199,7 @@ html[data-theme] .google-g { width: 18px; height: 18px; flex: 0 0 auto; }
 html[data-theme] #screen-login .auth-divider { color: var(--t-text-3); }
 html[data-theme] #screen-login .auth-divider::before, html[data-theme] #screen-login .auth-divider::after { border-color: var(--t-border); }
 html[data-theme] #screen-login .forgot-password-link a, html[data-theme] .forgot-password-link a { color: var(--t-accent); font-weight: 600; }
+html[data-theme] #screen-login .auth-password-hint { color: var(--t-text-3); }
 html[data-theme] #screen-login .download-app-link { color: var(--t-text); background: var(--t-surface-2); border-color: var(--t-border); }
 html[data-theme] #screen-login .download-app-link:hover { background: var(--t-surface-3); }
 html[data-theme] #screen-login .error, html[data-theme] .error { color: var(--t-danger); }

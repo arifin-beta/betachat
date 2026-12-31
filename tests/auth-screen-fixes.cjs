@@ -41,6 +41,18 @@ check("single-column login layout applies below 1024px in both stylesheets", () 
 check("forgot-password link has a 24px+ target on every pointer type", () => {
   assert.match(style, /\.forgot-password-link a \{ display: inline-block; padding: 6px 8px;/);
 });
+check("icon inputs center their icon on the field (wrapper owns the bottom gap)", () => {
+  assert.match(style, /\.input-icon-field \{ position: relative; margin-bottom: 11px; \}/);
+  assert.match(style, /\.input-icon-field \.input \{ padding-left: 42px !important; margin-bottom: 0 !important; \}/);
+  assert.match(style, /#screen-login \.auth-divider \{ color: #91a7a0; margin: 16px 0; \}/);
+});
+check("Google accounts can set an account password from Settings", () => {
+  assert.ok(html.includes('id="account-password-btn"'));
+  assert.ok(html.includes('id="modal-account-password-backdrop"'));
+  assert.match(app, /function refreshAccountPasswordRow\(\)/);
+  assert.match(app, /linkWithCredential\(firebase\.auth\.EmailAuthProvider\.credential\(user\.email, pw\)\)/);
+  assert.match(app, /user\.updatePassword\(pw\)/);
+});
 
 // ---- forgot-password focus + live region ----
 check("forgot-success is announced and reset-password panes move focus to the right field", () => {

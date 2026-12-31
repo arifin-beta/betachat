@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "175.0.0";
-const BETACHAT_RELEASE = "v175";
+const BETACHAT_VERSION = "176.0.0";
+const BETACHAT_RELEASE = "v176";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -1472,6 +1472,7 @@ function showApp() {
   // model re-decide, so the Owner dashboard row appears on this pass rather than
   // waiting for a role cache to happen to arrive.
   syncPermissions();
+  try { if (typeof refreshAccountPasswordRow === "function") refreshAccountPasswordRow(); } catch (_) {}
   // Reopen the chat that was on screen before a refresh (same tab only).
   try {
     const remembered = sessionStorage.getItem("betachat-open-chat");
@@ -1979,6 +1980,110 @@ function claimGoogleUsername() {
     .catch((err) => { googleUsernameError.textContent = accountSetupMessage(err); })
     .finally(() => { authFlowInProgress = false; syncAuthControlState(); googleUsernameBtn.disabled = false; });
 }
+
+// ---------- v176: account password — Google users can also sign in with username/email + password ----------
+const accountPasswordBtn = el("account-password-btn");
+const accountPasswordLabel = el("account-password-label");
+const accountPasswordStatus = el("account-password-status");
+const accountPasswordBackdrop = el("modal-account-password-backdrop");
+const accountPasswordTitle = el("account-password-title");
+const accountPasswordHint = el("account-password-hint");
+const accountPasswordNew = el("account-password-new");
+const accountPasswordConfirm = el("account-password-confirm");
+const accountPasswordError = el("account-password-error");
+const accountPasswordSaveBtn = el("account-password-save-btn");
+const accountPasswordCancelBtn = el("account-password-cancel-btn");
+let accountPasswordBusy = false;
+
+function authHasPasswordProvider(user) {
+  return !!(user && Array.isArray(user.providerData) && user.providerData.some((p) => p.providerId === "password"));
+}
+function refreshAccountPasswordRow() {
+  const user = firebase.auth().currentUser;
+  const hasPassword = authHasPasswordProvider(user);
+  const googleUser = !!(user && isGoogleUser(user));
+  const show = !!user && (googleUser || hasPassword);
+  if (accountPasswordBtn) accountPasswordBtn.classList.toggle("hidden", !show);
+  if (accountPasswordLabel) accountPasswordLabel.textContent = hasPassword ? "Change password" : "Set password";
+  if (accountPasswordStatus) accountPasswordStatus.textContent = hasPassword ? "Set" : "Google account";
+  if (accountPasswordBtn) accountPasswordBtn.title = hasPassword
+    ? "Change your account password"
+    : "Set a password so you can also sign in with your username or email";
+}
+function setAccountPasswordError(message) { if (accountPasswordError) accountPasswordError.textContent = message || ""; }
+function closeAccountPasswordModal() {
+  if (accountPasswordBackdrop) accountPasswordBackdrop.classList.add("hidden");
+  if (accountPasswordNew) accountPasswordNew.value = "";
+  if (accountPasswordConfirm) accountPasswordConfirm.value = "";
+  setAccountPasswordError("");
+  accountPasswordBusy = false;
+  if (accountPasswordSaveBtn) { accountPasswordSaveBtn.disabled = false; accountPasswordSaveBtn.textContent = "Set password"; }
+}
+function openAccountPasswordModal() {
+  const user = firebase.auth().currentUser;
+  if (!user) return;
+  const hasPassword = authHasPasswordProvider(user);
+  if (accountPasswordTitle) accountPasswordTitle.textContent = hasPassword ? "Change password" : "Set password";
+  if (accountPasswordHint) accountPasswordHint.textContent = hasPassword
+    ? "Choose a new password for your account. You can sign in with your username or email + password."
+    : "Set a password so you can also sign in with your username or email + password. You can keep using Google too.";
+  if (accountPasswordSaveBtn) accountPasswordSaveBtn.textContent = hasPassword ? "Change password" : "Set password";
+  if (accountPasswordNew) accountPasswordNew.value = "";
+  if (accountPasswordConfirm) accountPasswordConfirm.value = "";
+  setAccountPasswordError("");
+  accountPasswordBusy = false;
+  if (accountPasswordBackdrop) accountPasswordBackdrop.classList.remove("hidden");
+  if (accountPasswordNew) accountPasswordNew.focus();
+}
+function saveAccountPassword() {
+  if (accountPasswordBusy) return;
+  const user = firebase.auth().currentUser;
+  if (!user) return;
+  const pw = accountPasswordNew ? accountPasswordNew.value : "";
+  const confirm = accountPasswordConfirm ? accountPasswordConfirm.value : "";
+  setAccountPasswordError("");
+  if (!pw || pw.length < 6) { setAccountPasswordError("Password must be at least 6 characters."); if (accountPasswordNew) accountPasswordNew.focus(); return; }
+  if (pw !== confirm) { setAccountPasswordError("Passwords don't match."); if (accountPasswordConfirm) accountPasswordConfirm.focus(); return; }
+  const hasPassword = authHasPasswordProvider(user);
+  if (!hasPassword && !user.email) { setAccountPasswordError("This account has no email address to attach a password to."); return; }
+  accountPasswordBusy = true;
+  if (accountPasswordSaveBtn) { accountPasswordSaveBtn.disabled = true; accountPasswordSaveBtn.textContent = "Saving…"; }
+  const task = hasPassword
+    ? user.updatePassword(pw)
+    : user.linkWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, pw));
+  task.then(() => user.reload().catch(() => {}))
+    .then(() => {
+      closeAccountPasswordModal();
+      refreshAccountPasswordRow();
+      showToast(hasPassword ? "Password changed" : "Password set — you can now sign in with your username or email + password", "success");
+    })
+    .catch((err) => {
+      const code = err && err.code;
+      if (code === "auth/requires-recent-login") {
+        setAccountPasswordError("Please sign out and sign in with Google again, then set your password.");
+      } else if (code === "auth/weak-password") {
+        setAccountPasswordError("Password must be at least 6 characters.");
+      } else if (code === "auth/provider-already-linked" || code === "auth/credential-already-in-use" || code === "auth/email-already-in-use") {
+        setAccountPasswordError("This account already has a password sign-in method. Try signing in with your username/email and password, or use Forgot password?.");
+      } else {
+        setAccountPasswordError("Couldn't save your password right now. Check your connection and try again.");
+      }
+    })
+    .finally(() => {
+      accountPasswordBusy = false;
+      if (accountPasswordSaveBtn) {
+        accountPasswordSaveBtn.disabled = false;
+        const has = authHasPasswordProvider(firebase.auth().currentUser);
+        accountPasswordSaveBtn.textContent = has ? "Change password" : "Set password";
+      }
+    });
+}
+if (accountPasswordBtn) accountPasswordBtn.addEventListener("click", openAccountPasswordModal);
+if (accountPasswordSaveBtn) accountPasswordSaveBtn.addEventListener("click", saveAccountPassword);
+if (accountPasswordCancelBtn) accountPasswordCancelBtn.addEventListener("click", closeAccountPasswordModal);
+if (accountPasswordBackdrop) accountPasswordBackdrop.addEventListener("click", (e) => { if (e.target === accountPasswordBackdrop) closeAccountPasswordModal(); });
+if (accountPasswordConfirm) accountPasswordConfirm.addEventListener("keydown", (e) => { if (e.key === "Enter") saveAccountPassword(); });
+if (accountPasswordNew) accountPasswordNew.addEventListener("keydown", (e) => { if (e.key === "Enter") saveAccountPassword(); });
 
 // Firebase keys can't contain ".", "#", "$", "[", "]", "/" — sanitize for use as a db key
 function encodeUsernameKey(key) {
@@ -3535,7 +3640,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v175 (" + (d.swNamespace || "betachat-shell-v175") + ")");
+    diagSet("owner-diag-version", "v176 (" + (d.swNamespace || "betachat-shell-v176") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -9959,7 +10064,10 @@ const sidebarMenuBtn = el("sidebar-menu-btn");
 const sidebarMenuBackdrop = el("modal-sidebar-menu-backdrop");
 const sidebarMenuCloseBtn = el("sidebar-menu-close-btn");
 
-sidebarMenuBtn.addEventListener("click", () => sidebarMenuBackdrop.classList.remove("hidden"));
+sidebarMenuBtn.addEventListener("click", () => {
+  try { if (typeof refreshAccountPasswordRow === "function") refreshAccountPasswordRow(); } catch (_) {}
+  sidebarMenuBackdrop.classList.remove("hidden");
+});
 sidebarMenuCloseBtn.addEventListener("click", () => sidebarMenuBackdrop.classList.add("hidden"));
 sidebarMenuBackdrop.addEventListener("click", (e) => {
   if (e.target === sidebarMenuBackdrop) sidebarMenuBackdrop.classList.add("hidden");
