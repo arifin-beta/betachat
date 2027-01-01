@@ -18,8 +18,8 @@ assert.match(app, /\(jumboEmoji \? " has-jumbo-emoji" : ""\)/, "bubble gets the 
 assert.match(css, /\.msg-bubble\.has-jumbo-emoji \{/, "jumbo bubble style exists");
 assert.match(css, /\.msg-bubble\.has-jumbo-emoji \.msg-text \{[\s\S]*?font-size: clamp\(44px, 10vw, 60px\);/, "jumbo emoji font-size is large and responsive");
 assert.match(css, /@keyframes jumbo-emoji-pop/, "arrival pop animation exists");
-assert.match(css, /\.msg-row\.message-enter \.msg-bubble\.has-jumbo-emoji \.msg-text \{[\s\S]*?animation: jumbo-emoji-pop/, "animation only plays for arriving messages");
-assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.msg-row\.message-enter \.msg-bubble\.has-jumbo-emoji \.msg-text \{ animation: none; \}/, "animation respects reduced motion");
+assert.match(css, /\.msg-bubble\.has-jumbo-emoji \.msg-text \{[\s\S]*?animation: jumbo-emoji-pop/, "pop plays whenever the jumbo emoji is rendered (v185)");
+assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.msg-bubble\.has-jumbo-emoji \.msg-text \{ animation: none; \}/, "animation respects reduced motion");
 
 // ---------- VM: real detector ----------
 const start = app.indexOf("function isSingleEmojiText(text) {");

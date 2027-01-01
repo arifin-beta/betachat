@@ -2814,19 +2814,22 @@ html[data-theme] .msg-bubble.has-jumbo-emoji .msg-time-row {
   padding: 0;
 }
 @keyframes jumbo-emoji-pop {
-  0%   { opacity: 0; transform: scale(.35) rotate(-10deg); }
-  55%  { opacity: 1; transform: scale(1.16) rotate(4deg); }
-  78%  { transform: scale(.96) rotate(-1deg); }
+  0%   { opacity: 0; transform: scale(.3) rotate(-12deg); }
+  55%  { opacity: 1; transform: scale(1.2) rotate(5deg); }
+  78%  { transform: scale(.94) rotate(-2deg); }
   100% { opacity: 1; transform: scale(1) rotate(0deg); }
 }
-html[data-theme] .msg-row.message-enter .msg-bubble.has-jumbo-emoji .msg-text {
+/* v185: play the pop whenever the jumbo emoji is first rendered — new arrivals,
+   sending your own emoji, and opening a thread that already contains one. It used
+   to be gated on .message-enter, which history / some send paths never get. */
+html[data-theme] .msg-bubble.has-jumbo-emoji .msg-text {
   transform-origin: 50% 60%;
-  animation: jumbo-emoji-pop .46s cubic-bezier(.34, 1.4, .64, 1) both;
+  animation: jumbo-emoji-pop .52s cubic-bezier(.34, 1.4, .64, 1) both;
 }
 @media (max-width: 720px) {
   html[data-theme] .msg-bubble.has-jumbo-emoji { padding: 9px 15px 18px; }
   html[data-theme] .msg-bubble.has-jumbo-emoji .msg-text { font-size: clamp(42px, 13vw, 58px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-theme] .msg-row.message-enter .msg-bubble.has-jumbo-emoji .msg-text { animation: none; }
+  html[data-theme] .msg-bubble.has-jumbo-emoji .msg-text { animation: none; }
 }
