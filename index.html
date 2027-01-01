@@ -2,19 +2,19 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
 <title>BetaChat</title>
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=180.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=180.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=181.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=181.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=180.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=180.0.0" />
+<link rel="stylesheet" href="css/style.css?v=181.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=181.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -993,6 +993,7 @@
     <div class="modal whatsnew-modal" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
       <div class="modal-header"><div class="modal-title" id="whatsnew-title">What's new</div><button id="whatsnew-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
       <div class="whatsnew-list">
+        <div class="whatsnew-item"><strong>v181</strong><span>Mobile Chrome keyboard fix: the page now lets Chrome resize content natively for the keyboard, ignores visual-viewport pan events and pinch-zoom pans, rounds the tracked height, and pins the message list only once per frame when it was already at the bottom — no more keyboard bounce or layout jitter while typing.</span></div>
         <div class="whatsnew-item"><strong>v180</strong><span>Hardening &amp; polish: clean caches on sign-out/account switch, steadier mobile composer keyboard while composing, multi-tab aware presence, reserved Caps Lock hint space, delivery backfill skips already-read messages, password strength + match feedback, Remember username on this device, polished empty/search states + unread badge pop, Settings → Clear cache &amp; reload, copy message ID from Message info, and windowed rendering for 1000+ message threads.</span></div>
         <div class="whatsnew-item"><strong>v179</strong><span>Filter row fix: when the Unread chip shows its count badge, all six filters (including Pinned and Stories) still fit the sidebar at every width — no clipping at 320–1280px.</span></div>
         <div class="whatsnew-item"><strong>v178</strong><span>Mobile keyboard fix: the Caps Lock hint now runs only on physical keyboards, so typing on a phone no longer jumps the layout or closes the keyboard.</span></div>
@@ -2040,16 +2041,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=180.0.0"></script>
-  <script src="js/audit-log.js?v=180.0.0"></script>
-  <script src="js/notify.js?v=180.0.0"></script>
-  <script src="js/sparkline.js?v=180.0.0"></script>
-  <script src="js/birthdays.js?v=180.0.0"></script>
-  <script src="js/anniversaries.js?v=180.0.0"></script>
-  <script src="js/voicenotes.js?v=180.0.0"></script>
-  <script src="js/sanitize.js?v=180.0.0"></script>
-  <script src="js/app.js?v=180.0.0"></script>
-  <script src="js/ui.js?v=180.0.0"></script>
+  <script src="js/permissions.js?v=181.0.0"></script>
+  <script src="js/audit-log.js?v=181.0.0"></script>
+  <script src="js/notify.js?v=181.0.0"></script>
+  <script src="js/sparkline.js?v=181.0.0"></script>
+  <script src="js/birthdays.js?v=181.0.0"></script>
+  <script src="js/anniversaries.js?v=181.0.0"></script>
+  <script src="js/voicenotes.js?v=181.0.0"></script>
+  <script src="js/sanitize.js?v=181.0.0"></script>
+  <script src="js/app.js?v=181.0.0"></script>
+  <script src="js/ui.js?v=181.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>

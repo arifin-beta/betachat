@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v180 · 31 December 2026 |
+| **Source snapshot** | v181 · 1 January 2027 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,13 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Mobile Chrome keyboard stability (v181)
+
+- **Viewport:** `<meta name="viewport">` now includes `interactive-widget=resizes-content`, so Chrome on Android resizes the page itself for the software keyboard instead of only shrinking the visual viewport and panning the focused composer.
+- **No pan/zoom feedback loop:** `setupVisualViewport` reacts only to `visualViewport.resize` and window resize — never to `visualViewport.scroll` (pan offsets during keyboard animation or pinch panning). While pinch-zoomed it no longer resizes the app container, and the tracked height is rounded to whole pixels so fractional animation frames cannot toggle the root style.
+- **Scroll pinning:** a single helper `pinMessagesToLatestSoon()` defers bottom-pinning to one rAF, coalesces repeated resize observations, skips the write when the list is already at the bottom, and never yanks a reader who scrolled up. `ResizeObserver` no longer writes `scrollTop` synchronously inside its callback.
+- **Release:** Web 181.0.0 / cache `betachat-shell-v181`; Android 181.0.0 / versionCode 43.
 
 ### Hardening + polish + long-thread windowing (v180)
 

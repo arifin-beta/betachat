@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "180.0.0";
-const BETACHAT_RELEASE = "v180";
+const BETACHAT_VERSION = "181.0.0";
+const BETACHAT_RELEASE = "v181";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3774,7 +3774,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v180 (" + (d.swNamespace || "betachat-shell-v180") + ")");
+    diagSet("owner-diag-version", "v181 (" + (d.swNamespace || "betachat-shell-v181") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -11607,10 +11607,21 @@ messagesEl.addEventListener("scroll", () => {
 // address bar coming back, a rotation) the browser keeps scrollTop, so the
 // newest messages slid out of view under the composer. Keep the view pinned
 // to the latest message whenever that is what the user was looking at.
+// v181: do it one frame later and only when the list is actually off the
+// bottom - writing scrollTop synchronously inside a ResizeObserver callback
+// forced a layout on every keyboard animation frame and fed the bounce.
+let pinLatestFrame = 0;
+function pinMessagesToLatestSoon() {
+  if (pinLatestFrame) return;
+  pinLatestFrame = requestAnimationFrame(() => {
+    pinLatestFrame = 0;
+    if (!messagesEl || chatView.classList.contains("hidden") || !readingLatest) return;
+    const gap = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
+    if (gap > 1) messagesEl.scrollTop = messagesEl.scrollHeight;
+  });
+}
 if (window.ResizeObserver) {
-  new ResizeObserver(() => {
-    if (readingLatest && !chatView.classList.contains("hidden")) messagesEl.scrollTop = messagesEl.scrollHeight;
-  }).observe(messagesEl);
+  new ResizeObserver(() => { pinMessagesToLatestSoon(); }).observe(messagesEl);
 }
 jumpLatestBtn.addEventListener("click", () => {
   jumpLatestUnseen = 0;
@@ -16502,25 +16513,29 @@ if ("serviceWorker" in navigator) {
     // count it as a keyboard while a text field is focused and the page isn't
     // zoomed in.
     const zoomed = vv.scale > 1.02;
-    const keyboard = (!typingInField() || zoomed) ? 0 : Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    const keyboard = (!typingInField() || zoomed) ? 0 : Math.max(0, window.innerHeight - vv.height);
     // v180: write only changed CSS variables so scroll events during keyboard animation
     // cannot trigger a style/layout loop.
     if (lastKeyboardCss !== keyboard) {
       lastKeyboardCss = keyboard;
       document.documentElement.style.setProperty("--keyboard-offset", keyboard + "px");
     }
-    const vh = vv.height + "px";
-    if (lastVvHeight !== vh) {
-      lastVvHeight = vh;
-      document.documentElement.style.setProperty("--visual-viewport-height", vh);
+    // v181: only the keyboard changes the visual viewport HEIGHT. While the page
+    // is pinch-zoomed the visual viewport is panned instead; resizing the app
+    // container then made the whole layout bounce. Round to whole pixels so
+    // fractional viewport heights cannot toggle the root style each frame.
+    if (!zoomed) {
+      const vh = Math.round(vv.height) + "px";
+      if (lastVvHeight !== vh) {
+        lastVvHeight = vh;
+        document.documentElement.style.setProperty("--visual-viewport-height", vh);
+      }
     }
-    // The visible area just resized (keyboard opening/closing) — without
-    // this, the message list keeps its old scroll position, which now
-    // shows as a blank gap where the reserved composer space used to be
-    // safely off-screen below the fold.
-    if (keyboard !== lastKeyboard && messagesEl) {
-      requestAnimationFrame(() => { messagesEl.scrollTop = messagesEl.scrollHeight; });
-    }
+    // The visible area just resized (keyboard opening/closing) — pin the
+    // message list to the newest row if the reader was already at the bottom.
+    // v181: deferred and guarded by the shared helper (no scroll write inside
+    // resize/observer callbacks, and never yank a reader who scrolled up).
+    if (keyboard !== lastKeyboard && messagesEl) pinMessagesToLatestSoon();
     lastKeyboard = keyboard;
   };
   const update = () => {
@@ -16528,8 +16543,10 @@ if ("serviceWorker" in navigator) {
     vvRafPending = true;
     requestAnimationFrame(() => { vvRafPending = false; applyUpdate(); });
   };
+  // v181: do NOT listen to visualViewport "scroll": that event fires for pan
+  // offsets during the keyboard animation and pinch panning, not for height
+  // changes, and reacting to it made the keyboard bounce up and down.
   window.visualViewport.addEventListener("resize", update);
-  window.visualViewport.addEventListener("scroll", update);
   window.addEventListener("resize", update);
   // v102: rotating the phone recalculates — Android relayouts viewport after a
   // beat, so check twice and never carry a stale keyboard offset into the new
@@ -16546,6 +16563,7 @@ if ("serviceWorker" in navigator) {
     const vv = window.visualViewport;
     if (vv && vv.scale > 1.02) return;
     lastKeyboard = 0;
+    lastKeyboardCss = 0;
     document.documentElement.style.setProperty("--keyboard-offset", "0px");
     setTimeout(update, 50);
   });

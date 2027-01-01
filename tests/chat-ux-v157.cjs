@@ -198,4 +198,53 @@ assert.match(css, /\.chat-row\.chat-row-draft \.chat-row-meta\s*\{/, "draft row 
 assert.doesNotMatch(css, /\.msg-row\s*\{[^}]*content-visibility:\s*auto/, "message rows keep real layout heights (no content-visibility placeholder jump)");
 assert.match(app, /loading="lazy" decoding="async"/, "chat images keep lazy loading and async decoding");
 
-console.log("PASS: v157 chat UX — pin sort, draft preview, auto-load older, New messages divider, jump-to-latest count, long-chat perf");
+// ---------- 8. v181 mobile keyboard stability ----------
+// Chrome Android resizes the layout viewport natively with the keyboard
+// (interactive-widget=resizes-content). The visualViewport fallback must only
+// follow height resizes, must not fight pinch-zoom, and must not run scroll
+// writes inside ResizeObserver / visualViewport callbacks.
+assert.match(html, /<meta name="viewport"[^>]*interactive-widget=resizes-content/, "viewport lets Android Chrome resize content for the keyboard");
+assert.ok(html.includes('whatsnew-item"><strong>v181</strong>'), "v181 keyboard fix is listed in What's new");
+assert.match(app, /window\.visualViewport\.addEventListener\("resize", update\);/, "visualViewport resize still updates the keyboard height");
+assert.doesNotMatch(app, /visualViewport\.addEventListener\("scroll"/, "scroll-only visualViewport pans no longer trigger layout updates");
+assert.match(app, /Math\.round\(vv\.height\)/, "visual viewport height is rounded to whole pixels");
+assert.match(app, /if \(!zoomed\) \{\s*\n\s*const vh = Math\.round\(vv\.height\)/, "pinch-zoom does not resize the app container");
+const observerBlock = between(app, "let pinLatestFrame = 0;", "if (window.ResizeObserver)", "pin helper");
+assert.match(observerBlock, /function pinMessagesToLatestSoon\(\)/, "pin helper exists");
+const observerCall = between(app, "if (window.ResizeObserver) {", "}", "resize observer");
+assert.match(observerCall, /pinMessagesToLatestSoon\(\)/, "ResizeObserver defers to the pin helper");
+assert.doesNotMatch(observerCall, /scrollTop\s*=/, "ResizeObserver never writes scrollTop synchronously");
+
+const pinCtx = {
+  chatView: { classList: { contains: () => false } },
+  readingLatest: true,
+  messagesEl: {
+    scrollHeight: 1000, clientHeight: 500, scrollTop: 0, writes: 0,
+  },
+  frames: [],
+  requestAnimationFrame: (fn) => { pinCtx.frames.push(fn); return pinCtx.frames.length; },
+};
+Object.defineProperty(pinCtx.messagesEl, "scrollTop", {
+  get() { return this._st || 0; },
+  set(v) { this.writes++; this._st = v; },
+});
+pinCtx.messagesEl.scrollTop = 0; pinCtx.messagesEl.writes = 0;
+vm.runInNewContext(observerBlock, pinCtx);
+pinCtx.pinMessagesToLatestSoon();
+pinCtx.pinMessagesToLatestSoon();
+assert.equal(pinCtx.frames.length, 1, "pin requests coalesce into one animation frame");
+pinCtx.frames.shift()();
+assert.equal(pinCtx.messagesEl.scrollTop, 1000, "pins to the newest row when the reader was at the bottom");
+assert.equal(pinCtx.messagesEl.writes, 1, "one scroll write per pin");
+
+pinCtx.messagesEl.scrollTop = 500; pinCtx.messagesEl.writes = 0;
+pinCtx.pinMessagesToLatestSoon(); pinCtx.frames.shift()();
+assert.equal(pinCtx.messagesEl.writes, 0, "already at the bottom: no redundant scroll write");
+
+pinCtx.messagesEl.scrollTop = 0; pinCtx.messagesEl.writes = 0;
+pinCtx.readingLatest = false;
+pinCtx.pinMessagesToLatestSoon(); pinCtx.frames.shift()();
+assert.equal(pinCtx.messagesEl.scrollTop, 0, "never yanks a reader who scrolled up");
+assert.equal(pinCtx.messagesEl.writes, 0, "no scroll write while reading history");
+
+console.log("PASS: v157 chat UX — pin sort, draft preview, auto-load older, New messages divider, jump-to-latest count, long-chat perf, mobile keyboard stability");
