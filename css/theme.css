@@ -2813,18 +2813,19 @@ html[data-theme] .msg-bubble.has-jumbo-emoji .msg-time-row {
   margin: 0;
   padding: 0;
 }
+/* v186: softer, smoother pop — no rotation wobble; a gentle rise + single small
+   overshoot on transform/opacity only (compositor-friendly, no layout work). */
 @keyframes jumbo-emoji-pop {
-  0%   { opacity: 0; transform: scale(.3) rotate(-12deg); }
-  55%  { opacity: 1; transform: scale(1.2) rotate(5deg); }
-  78%  { transform: scale(.94) rotate(-2deg); }
-  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  0%   { opacity: 0; transform: scale(.62) translateY(8px); }
+  55%  { opacity: 1; transform: scale(1.07) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 /* v185: play the pop whenever the jumbo emoji is first rendered — new arrivals,
    sending your own emoji, and opening a thread that already contains one. It used
    to be gated on .message-enter, which history / some send paths never get. */
 html[data-theme] .msg-bubble.has-jumbo-emoji .msg-text {
-  transform-origin: 50% 60%;
-  animation: jumbo-emoji-pop .52s cubic-bezier(.34, 1.4, .64, 1) both;
+  transform-origin: 50% 65%;
+  animation: jumbo-emoji-pop .46s cubic-bezier(.22, 1, .36, 1) both;
 }
 @media (max-width: 720px) {
   html[data-theme] .msg-bubble.has-jumbo-emoji { padding: 9px 15px 18px; }
