@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "179.0.0";
-const BETACHAT_RELEASE = "v179";
+const BETACHAT_VERSION = "180.0.0";
+const BETACHAT_RELEASE = "v180";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -682,6 +682,27 @@ const googleUsernameCancelLink = el("google-username-cancel-link");
 const authGoogleRow = el("auth-google-row");
 const authCardTitle = el("auth-card-title");
 const authCardSubtitle = el("auth-card-subtitle");
+const rememberUsername = el("remember-username");
+const REMEMBER_USERNAME_KEY = "betachat-remember-username";
+function loadRememberedUsername() {
+  try {
+    const raw = localStorage.getItem(REMEMBER_USERNAME_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (rememberUsername) rememberUsername.checked = data && data.remember !== false;
+    if (data && data.remember !== false && data.username && signinUsername) signinUsername.value = String(data.username);
+  } catch (_) {}
+}
+function saveRememberedUsername() {
+  if (!rememberUsername) return;
+  try {
+    if (!rememberUsername.checked) { localStorage.setItem(REMEMBER_USERNAME_KEY, JSON.stringify({ remember: false })); return; }
+    const value = signinUsername ? signinUsername.value.trim() : "";
+    if (value) localStorage.setItem(REMEMBER_USERNAME_KEY, JSON.stringify({ remember: true, username: value }));
+  } catch (_) {}
+}
+loadRememberedUsername();
+if (rememberUsername) rememberUsername.addEventListener("change", saveRememberedUsername);
 
 function syncAuthControlState() {
   const disabled = authFlowInProgress || authRequestInProgress || authRestorationInProgress;
@@ -1413,6 +1434,12 @@ function init() {
       joinRequestCounts = {};
       currentGroupsCache = {};
       myReadsCache = {};
+      // v180: drop per-session delivery/unread caches so a second account in the same tab
+      // starts clean (backfill queue, seen sets, unread count cache, pending timers).
+      try {
+        if (typeof resetDeliveryBackfillState === "function") resetDeliveryBackfillState();
+        if (typeof resetUnreadCountCache === "function") resetUnreadCountCache();
+      } catch (_) {}
       if (profilesListenerRef) { profilesListenerRef.off(); profilesListenerRef = null; }
       profilesCache = {};
       if (presenceConnectedOff) { presenceConnectedOff(); presenceConnectedOff = null; }
@@ -1530,8 +1557,29 @@ function showApp() {
 let presenceRef = null;
 let presenceConnectedOff = null;
 let presenceConnectedNow = false;
-
 let presenceSelfHeal = null;   // off-switch for our own-presence listener (sign-out)
+// v180: visible-tab registry (same browser) so hiding one tab does not mark the whole
+// account offline while another tab in this browser is still visible.
+const PRESENCE_TABS_KEY = "betachat-visible-tabs-v1";
+let presenceTabId = "";
+let presenceTabHeartbeat = null;
+function presenceTabMap() {
+  try {
+    const raw = localStorage.getItem(PRESENCE_TABS_KEY);
+    const obj = raw ? JSON.parse(raw) : {};
+    const now = Date.now();
+    const fresh = {};
+    Object.keys(obj || {}).forEach((k) => { if (now - Number(obj[k] || 0) < 15000) fresh[k] = obj[k]; });
+    return fresh;
+  } catch (_) { return {}; }
+}
+function presenceTabMark(visible) {
+  if (!presenceTabId) presenceTabId = "t" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const map = presenceTabMap();
+  if (visible) map[presenceTabId] = Date.now(); else delete map[presenceTabId];
+  try { localStorage.setItem(PRESENCE_TABS_KEY, JSON.stringify(map)); } catch (_) {}
+  return Object.keys(map).filter((k) => k !== presenceTabId).length;
+}
 function setupPresence() {
   if (presenceConnectedOff) return; // already set up for this session
   presenceRef = db.ref("presence/" + myKey());
@@ -1545,8 +1593,15 @@ function setupPresence() {
     // v177: "online" only while the app is actually visible — a backgrounded/phone-locked
     // tab keeps its socket open but is not reading or acknowledging messages, which made
     // the header show a misleading green "online" next to single-tick messages.
-    const state = (typeof document !== "undefined" && document.visibilityState === "hidden") ? "offline" : "online";
-    presenceRef.set({ state, last_changed: firebase.database.ServerValue.TIMESTAMP });
+    // v180: if this tab is hidden but another tab in this browser is visible, stay online.
+    const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+    if (hidden) {
+      const others = presenceTabMark(false);
+      if (others > 0) return;
+    } else {
+      presenceTabMark(true);
+    }
+    presenceRef.set({ state: hidden ? "offline" : "online", last_changed: firebase.database.ServerValue.TIMESTAMP });
   });
   // Presence is one node per account, so a second device signing out — or simply closing its
   // tab, which makes ITS onDisconnect write "offline" — flipped the whole account offline for
@@ -1566,13 +1621,24 @@ function setupPresence() {
     if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
     presenceRef.set({ state: "online", last_changed: firebase.database.ServerValue.TIMESTAMP });
   });
+  if (presenceTabHeartbeat) clearInterval(presenceTabHeartbeat);
+  presenceTabHeartbeat = setInterval(() => {
+    try { if (typeof document !== "undefined" && document.visibilityState !== "hidden") presenceTabMark(true); } catch (_) {}
+  }, 5000);
   presenceSelfHeal = () => { ownRef.off("value", ownCb); };
   presenceConnectedOff = () => { cref.off("value", cb); };
 }
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
   if (!presenceRef || !presenceConnectedNow) return;
-  const state = document.visibilityState === "hidden" ? "offline" : "online";
-  presenceRef.set({ state, last_changed: firebase.database.ServerValue.TIMESTAMP });
+  const hidden = document.visibilityState === "hidden";
+  if (hidden) {
+    const others = presenceTabMark(false);
+    if (others > 0) return; // another visible tab keeps the account online
+    presenceRef.set({ state: "offline", last_changed: firebase.database.ServerValue.TIMESTAMP });
+  } else {
+    presenceTabMark(true);
+    presenceRef.set({ state: "online", last_changed: firebase.database.ServerValue.TIMESTAMP });
+  }
 });
 // Marks us offline right away — used on sign-out, where the tab (and its
 // realtime connection) often stays open, so Firebase's own onDisconnect
@@ -1580,6 +1646,8 @@ if (typeof document !== "undefined") document.addEventListener("visibilitychange
 function goOffline() {
   if (presenceConnectedOff) { presenceConnectedOff(); presenceConnectedOff = null; }
   presenceConnectedNow = false;
+  if (presenceTabHeartbeat) { clearInterval(presenceTabHeartbeat); presenceTabHeartbeat = null; }
+  try { presenceTabMark(false); presenceTabId = ""; } catch (_) {}
   if (presenceSelfHeal) { presenceSelfHeal(); presenceSelfHeal = null; }   // signed out: stay offline
   if (presenceRef) {
     presenceRef.onDisconnect().cancel();
@@ -1632,11 +1700,11 @@ function wireCapsLockHint(input, hint) {
     try { on = !!(e.getModifierState && e.getModifierState("CapsLock")); } catch (_) {}
     if (on === shown) return;
     shown = on;
-    hint.classList.toggle("hidden", !on);
+    hint.classList.toggle("caps-hint-on", on);
   };
   input.addEventListener("keydown", update);
   input.addEventListener("keyup", update);
-  input.addEventListener("blur", () => { shown = false; hint.classList.add("hidden"); });
+  input.addEventListener("blur", () => { shown = false; hint.classList.remove("caps-hint-on"); });
 }
 wireCapsLockHint(signinPassword, el("signin-caps-hint"));
 wireCapsLockHint(signupPassword, el("signup-caps-hint"));
@@ -1780,6 +1848,7 @@ function doSignIn() {
     return;
   }
   beginAuthRequest();
+  saveRememberedUsername();
   // Email sign-in and Google popup must be mutually exclusive. Firebase can
   // emit auth-state changes while either flow is still resolving; allowing the
   // other button through here can make two account transitions race.
@@ -2028,9 +2097,31 @@ const accountPasswordError = el("account-password-error");
 const accountPasswordSaveBtn = el("account-password-save-btn");
 const accountPasswordCancelBtn = el("account-password-cancel-btn");
 const accountPasswordCapsHint = el("account-password-caps-hint");
+const accountPasswordStrength = el("account-password-strength");
+const accountPasswordMatch = el("account-password-match");
 wireCapsLockHint(accountPasswordNew, accountPasswordCapsHint);
 wireCapsLockHint(accountPasswordConfirm, accountPasswordCapsHint);
 let accountPasswordBusy = false;
+function updateAccountPasswordFeedback() {
+  const pw = accountPasswordNew ? accountPasswordNew.value : "";
+  const confirm = accountPasswordConfirm ? accountPasswordConfirm.value : "";
+  if (accountPasswordStrength) {
+    let score = 0;
+    if (pw.length >= 6) score++;
+    if (pw.length >= 10) score++;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
+    if (/\d/.test(pw) || /[^A-Za-z0-9]/.test(pw)) score++;
+    const labels = ["Too short (min 6)", "Weak", "Okay", "Good", "Strong"];
+    const classes = ["strength-weak", "strength-weak", "strength-okay", "strength-good", "strength-strong"];
+    accountPasswordStrength.textContent = pw ? labels[score] : "";
+    accountPasswordStrength.className = "password-feedback" + (pw ? " " + classes[score] : "");
+  }
+  if (accountPasswordMatch) {
+    if (!confirm) { accountPasswordMatch.textContent = ""; accountPasswordMatch.className = "password-feedback"; }
+    else if (confirm === pw) { accountPasswordMatch.textContent = "Passwords match"; accountPasswordMatch.className = "password-feedback match-ok"; }
+    else { accountPasswordMatch.textContent = "Passwords don't match yet"; accountPasswordMatch.className = "password-feedback match-bad"; }
+  }
+}
 
 function authHasPasswordProvider(user) {
   return !!(user && Array.isArray(user.providerData) && user.providerData.some((p) => p.providerId === "password"));
@@ -2055,6 +2146,7 @@ function closeAccountPasswordModal() {
   if (accountPasswordNew) accountPasswordNew.value = "";
   if (accountPasswordConfirm) accountPasswordConfirm.value = "";
   setAccountPasswordError("");
+  updateAccountPasswordFeedback();
   accountPasswordBusy = false;
   if (accountPasswordSaveBtn) { accountPasswordSaveBtn.disabled = false; accountPasswordSaveBtn.textContent = "Set password"; }
 }
@@ -2070,6 +2162,7 @@ function openAccountPasswordModal() {
   if (accountPasswordNew) accountPasswordNew.value = "";
   if (accountPasswordConfirm) accountPasswordConfirm.value = "";
   setAccountPasswordError("");
+  updateAccountPasswordFeedback();
   accountPasswordBusy = false;
   if (accountPasswordBackdrop) accountPasswordBackdrop.classList.remove("hidden");
   if (accountPasswordNew) accountPasswordNew.focus();
@@ -2123,6 +2216,8 @@ if (accountPasswordCancelBtn) accountPasswordCancelBtn.addEventListener("click",
 if (accountPasswordBackdrop) accountPasswordBackdrop.addEventListener("click", (e) => { if (e.target === accountPasswordBackdrop) closeAccountPasswordModal(); });
 if (accountPasswordConfirm) accountPasswordConfirm.addEventListener("keydown", (e) => { if (e.key === "Enter") saveAccountPassword(); });
 if (accountPasswordNew) accountPasswordNew.addEventListener("keydown", (e) => { if (e.key === "Enter") saveAccountPassword(); });
+if (accountPasswordNew) accountPasswordNew.addEventListener("input", updateAccountPasswordFeedback);
+if (accountPasswordConfirm) accountPasswordConfirm.addEventListener("input", updateAccountPasswordFeedback);
 
 // Firebase keys can't contain ".", "#", "$", "[", "]", "/" — sanitize for use as a db key
 function encodeUsernameKey(key) {
@@ -3679,7 +3774,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v179 (" + (d.swNamespace || "betachat-shell-v179") + ")");
+    diagSet("owner-diag-version", "v180 (" + (d.swNamespace || "betachat-shell-v180") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -10042,6 +10137,7 @@ function pumpDeliveryBackfill() {
       const existing = dsnap.val() || {};
       const val = msnap.val() || {};
       const now = Date.now();
+      const lastRead = Number(myReadsCache[code] || 0);
       const patch = {};
       let added = 0;
       Object.keys(val).forEach((id) => {
@@ -10051,6 +10147,10 @@ function pumpDeliveryBackfill() {
         const sender = messageSenderKey(m);
         if (!sender || sender === me) return;
         if (existing[id]) return;
+        // v180: messages already covered by the read watermark don't need a delivery write —
+        // read receipts already satisfy delivery and this keeps backfill writes small.
+        const ts = Number(m.ts || 0);
+        if (lastRead && ts && ts <= lastRead) return;
         const logKey = me + "\u0001" + code + "\u0001" + id;
         if (deliveredLogged.has(logKey)) return;
         deliveredLogged.add(logKey);
@@ -10073,6 +10173,15 @@ function queueFirstSnapshotDelivery(code) {
   if (!code || firstSnapshotDeliverySeen.has(code)) return;
   firstSnapshotDeliverySeen.add(code);
   scheduleDeliveryBackfill(code, 700);
+}
+function resetDeliveryBackfillState() {
+  deliveryBackfillTimers.forEach((timer) => clearTimeout(timer));
+  deliveryBackfillTimers.clear();
+  deliveryBackfillQueue.length = 0;
+  deliveryBackfillPending.clear();
+  deliveryBackfillRunning = 0;
+  firstSnapshotDeliverySeen.clear();
+  deliveredLogged.clear();
 }
 
 function refreshComposerBlockedState() {
@@ -10190,6 +10299,25 @@ function reportProblem() {
 }
 const reportProblemBtn = el("report-problem-btn");
 if (reportProblemBtn) reportProblemBtn.addEventListener("click", reportProblem);
+// v180: stale PWA/service-worker caches can keep an old shell around; this clears only
+// Cache Storage + service workers (never localStorage chats/drafts/preferences) and reloads.
+function clearAppCacheAndReload() {
+  const reload = () => { try { location.reload(); } catch (_) {} };
+  try {
+    const tasks = [];
+    if (typeof caches !== "undefined" && caches.keys) {
+      tasks.push(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k).catch(() => {})))).catch(() => {}));
+    }
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      tasks.push(navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.unregister().catch(() => {})))).catch(() => {}));
+    }
+    showToast("Clearing cache — reloading…", "success");
+    Promise.all(tasks).then(() => setTimeout(reload, 250));
+    setTimeout(reload, 2500); // safety if a cache call stalls
+  } catch (_) { reload(); }
+}
+const clearCacheReloadBtn = el("clear-cache-reload-btn");
+if (clearCacheReloadBtn) clearCacheReloadBtn.addEventListener("click", clearAppCacheAndReload);
 // Each row hands off to its own existing action/modal — close this menu
 // first so we don't end up with two panels stacked on screen.
 [editProfileBtn, friendsBtn, manageUsersBtn, ownerDashboardBtn, adminDashboardBtn, reportsBtn, botRequestsBtn, themeToggleBtn, notifyToggleBtn, logoutBtn].filter(Boolean).forEach((btn) => {
@@ -11467,6 +11595,14 @@ function updateJumpLatestButton(fromScrollEvent) {
   if (fromScrollEvent) maybeAutoLoadOlderMessages();
 }
 messagesEl.addEventListener("scroll", updateJumpLatestButton, { passive: true });
+// v180: shift the virtual window as the reader scrolls into a spacer (throttled to one rAF).
+messagesEl.addEventListener("scroll", () => {
+  if (msgWindowShiftRaf) return;
+  msgWindowShiftRaf = requestAnimationFrame(() => {
+    msgWindowShiftRaf = 0;
+    try { if (typeof maybeShiftMessageWindow === "function") maybeShiftMessageWindow(); } catch (_) {}
+  });
+}, { passive: true });
 // When the list gets shorter (software keyboard opening on Android, the
 // address bar coming back, a rotation) the browser keeps scrollTop, so the
 // newest messages slid out of view under the composer. Keep the view pinned
@@ -11622,6 +11758,76 @@ function sameJson(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 // loaded photos instead of re-parsing the whole thread (and flickering).
 const parkedMessageRows = new Map(); // "<chatCode>\u0001<msgId>" -> row element
 let messageRepaintQueued = false;
+// v180: windowed rendering for very long loaded threads (1000+ messages). Only a slice of
+// rows is in the DOM; spacers stand in for the hidden rows and the window shifts as the
+// reader scrolls. Disabled during search / selection / editing / audio playback.
+const MSG_WINDOW_THRESHOLD = 260;
+const MSG_WINDOW_SIZE = 160;
+let msgWindowShiftRaf = 0;
+let msgWindowShifting = false;
+function msgVirtualState() {
+  if (!messagesEl) return null;
+  if (!messagesEl.__bcVirtual) messagesEl.__bcVirtual = { chat: "", startId: "", endId: "", avgH: 64, atEnd: true, ids: [] };
+  return messagesEl.__bcVirtual;
+}
+function msgVirtualEligible(msgs) {
+  if (!msgs || msgs.length <= MSG_WINDOW_THRESHOLD) return false;
+  if (searchActive()) return false;
+  if (typeof selectMode !== "undefined" && selectMode) return false;
+  if (typeof activeEdit !== "undefined" && activeEdit) return false;
+  try { if (Array.from(messagesEl.querySelectorAll("audio")).some((a) => !a.paused)) return false; } catch (_) {}
+  return true;
+}
+function ensureMessageWindowIncludes(msgId) {
+  const st = messagesEl && messagesEl.__bcVirtual;
+  if (!st || !st.ids || !st.ids.length) return false;
+  const idx = st.ids.indexOf(msgId);
+  if (idx < 0) return false;
+  const startIdx = st.ids.indexOf(st.startId);
+  const endIdx = st.ids.indexOf(st.endId);
+  if (startIdx >= 0 && endIdx >= startIdx && idx >= startIdx && idx <= endIdx) return true;
+  const newStart = Math.max(0, Math.min(idx - 40, Math.max(0, st.ids.length - MSG_WINDOW_SIZE)));
+  const newEnd = Math.min(st.ids.length, newStart + MSG_WINDOW_SIZE);
+  st.startId = st.ids[newStart]; st.endId = st.ids[newEnd - 1]; st.atEnd = newEnd >= st.ids.length;
+  renderMessages(lastRenderedMsgs);
+  return true;
+}
+function maybeShiftMessageWindow() {
+  if (!messagesEl || msgWindowShifting) return;
+  const st = messagesEl.__bcVirtual;
+  if (!st || !st.ids || st.ids.length <= MSG_WINDOW_THRESHOLD) return;
+  if (typeof msgVirtualEligible === "function" && !msgVirtualEligible(lastRenderedMsgs)) return;
+  const startIdx = st.ids.indexOf(st.startId);
+  const topSpacer = messagesEl.querySelector('[data-msg-spacer="top"]');
+  const spacerH = topSpacer ? topSpacer.offsetHeight : 0;
+  const gapBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight;
+  if (startIdx > 0 && messagesEl.scrollTop <= spacerH + 120 && !loadingOlder) {
+    const newStart = Math.max(0, startIdx - 80);
+    const newEnd = Math.min(st.ids.length, newStart + MSG_WINDOW_SIZE);
+    const anchorRow = messagesEl.querySelector(".msg-row");
+    const anchorId = anchorRow && anchorRow.dataset ? anchorRow.dataset.msgId : "";
+    const anchorTop = anchorRow ? anchorRow.getBoundingClientRect().top - messagesEl.getBoundingClientRect().top : 0;
+    st.startId = st.ids[newStart]; st.endId = st.ids[newEnd - 1]; st.atEnd = newEnd >= st.ids.length;
+    msgWindowShifting = true;
+    renderMessages(lastRenderedMsgs);
+    msgWindowShifting = false;
+    if (anchorId) {
+      const newRow = messagesEl.querySelector(`.msg-row[data-msg-id="${CSS.escape(anchorId)}"]`);
+      if (newRow) {
+        const newTop = newRow.getBoundingClientRect().top - messagesEl.getBoundingClientRect().top;
+        messagesEl.scrollTop += (newTop - anchorTop);
+      }
+    }
+  } else if (!st.atEnd && gapBottom < 120) {
+    const n = st.ids.length;
+    const newStart = Math.max(0, n - MSG_WINDOW_SIZE);
+    st.startId = st.ids[newStart]; st.endId = st.ids[n - 1]; st.atEnd = true;
+    msgWindowShifting = true;
+    renderMessages(lastRenderedMsgs);
+    msgWindowShifting = false;
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+}
 function requestMessageRepaint() {
   if (messageRepaintQueued) return;
   messageRepaintQueued = true;
@@ -11707,6 +11913,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
     else if (child.classList.contains("search-older-btn")) existingNodes.set("control:search-older", child);
     else if (child.classList.contains("load-older-btn")) existingNodes.set("control:older", child);
     else if (child.classList.contains("empty-messages") || child.classList.contains("search-no-results")) existingNodes.set("control:empty", child);
+    else if (child.dataset && child.dataset.msgSpacer) existingNodes.set("spacer:" + child.dataset.msgSpacer, child);
   });
   // Unpark only the rows this render is going to need, so a different chat's
   // parked rows are never injected into this thread.
@@ -11756,6 +11963,53 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
     bcReconcileChildren(messagesEl, orderedItems);
     return;
   }
+  let virtualActive = false;
+  let virtualStart = 0;
+  let virtualEnd = msgs.length;
+  let virtualBottomSpacer = null;
+  if (typeof msgVirtualEligible === "function" && msgVirtualEligible(msgs)) {
+    virtualActive = true;
+    const st = msgVirtualState();
+    const W = MSG_WINDOW_SIZE;
+    let sIdx = -1;
+    let eIdx = -1;
+    if (st.chat === chatKey) {
+      if (st.startId) sIdx = msgs.findIndex((m) => m.id === st.startId);
+      if (st.endId) eIdx = msgs.findIndex((m) => m.id === st.endId);
+    }
+    if (sIdx >= 0 && eIdx >= sIdx) {
+      if (st.atEnd) {
+        virtualEnd = msgs.length;
+        virtualStart = Math.max(0, virtualEnd - W);
+      } else {
+        virtualStart = sIdx;
+        virtualEnd = Math.min(msgs.length, eIdx + 1);
+      }
+    } else {
+      virtualEnd = msgs.length;
+      virtualStart = Math.max(0, virtualEnd - W);
+    }
+    const avgH = Number(st.avgH) > 20 ? Number(st.avgH) : 64;
+    st.chat = chatKey;
+    st.startId = msgs[virtualStart] ? msgs[virtualStart].id : "";
+    st.endId = msgs[virtualEnd - 1] ? msgs[virtualEnd - 1].id : "";
+    st.atEnd = virtualEnd >= msgs.length;
+    st.ids = msgs.map((m) => m.id);
+    if (virtualStart > 0) {
+      let sp = existingNodes.get("spacer:top");
+      if (sp) existingNodes.delete("spacer:top");
+      else { sp = document.createElement("div"); sp.className = "msg-window-spacer"; sp.dataset.msgSpacer = "top"; sp.setAttribute("aria-hidden", "true"); }
+      sp.style.height = Math.max(1, Math.round(virtualStart * avgH)) + "px";
+      orderedItems.push(sp);
+    }
+    if (virtualEnd < msgs.length) {
+      let spb = existingNodes.get("spacer:bottom");
+      if (spb) existingNodes.delete("spacer:bottom");
+      else { spb = document.createElement("div"); spb.className = "msg-window-spacer"; spb.dataset.msgSpacer = "bottom"; spb.setAttribute("aria-hidden", "true"); }
+      spb.style.height = Math.max(1, Math.round((msgs.length - virtualEnd) * avgH)) + "px";
+      virtualBottomSpacer = spb;
+    }
+  }
   const g = currentGroupsCache[activeChatCode];
   const others = g ? otherMemberKeys(g) : [];
   let lastDateStr = null;
@@ -11778,6 +12032,15 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
   }
 
   msgs.forEach((m, messageIndex) => {
+    if (virtualActive && (messageIndex < virtualStart || messageIndex >= virtualEnd)) {
+      lastDateStr = new Date(m.ts).toDateString();
+      prevMsg = m.system ? null : m;
+      return;
+    }
+    if (virtualActive && messageIndex === virtualStart) {
+      lastDateStr = null;
+      prevMsg = null;
+    }
     const dStr = new Date(m.ts).toDateString();
     if (dStr !== lastDateStr) {
       const dKey = "divider:" + dStr;
@@ -12002,6 +12265,7 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
     prevMsg = m;
   });
 
+  if (virtualBottomSpacer) orderedItems.push(virtualBottomSpacer);
   if (missingItems.length) {
     const tpl = document.createElement("template");
     tpl.innerHTML = missingItems.map((item) => item.html).join("");
@@ -12031,6 +12295,20 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
     });
   }
   bcReconcileChildren(messagesEl, finalNodes);
+  if (virtualActive && typeof msgVirtualState === "function") {
+    const st = msgVirtualState();
+    try {
+      const rowEls = messagesEl.querySelectorAll(".msg-row");
+      if (rowEls.length) {
+        let total = 0;
+        rowEls.forEach((r) => { total += r.offsetHeight || 0; });
+        if (total > 0) {
+          const avg = total / rowEls.length;
+          if (avg >= 28 && avg <= 240) st.avgH = avg;
+        }
+      }
+    } catch (_) {}
+  }
   if (typeof updateSelectionUi === "function") updateSelectionUi();
   if (typeof syncVoiceSpeedButtons === "function") syncVoiceSpeedButtons();
   // v163: when search/filters change, jump to and highlight the first matching result.
@@ -12816,6 +13094,7 @@ function jumpToDateString(value) {
     showError(messagesMayHaveOlder ? "No loaded message on that date. Scroll to the top to load earlier messages, then try again." : "No messages found on or after that date.");
     return;
   }
+  if (typeof ensureMessageWindowIncludes === "function") ensureMessageWindowIncludes(hit.id);
   const row = messagesEl.querySelector(`.msg-row[data-msg-id="${CSS.escape(hit.id)}"]`);
   if (!row) { showError("That message is not on screen right now."); return; }
   if (dateJumpBackdrop) dateJumpBackdrop.classList.add("hidden");
@@ -15249,12 +15528,23 @@ sendBtn.addEventListener("click", sendMessage);
 // CJK) must never send — that keypress only confirms the composition.
 const touchComposer = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
 if (touchComposer) draftInput.setAttribute("enterkeyhint", "enter");
+let draftComposing = false;
 function autosizeDraft() {
-  draftInput.style.height = "auto";
+  if (!draftInput) return;
   const max = 138; // ~6 lines, then scroll inside the box
-  draftInput.style.height = Math.min(draftInput.scrollHeight, max) + "px";
-  draftInput.style.overflowY = draftInput.scrollHeight > max ? "auto" : "hidden";
+  // v180: only reset to auto when the box needs to shrink (content fits in the current
+  // height). Growing writes the new height directly — fewer forced reflows while typing.
+  if (!draftInput.style.height || draftInput.scrollHeight <= draftInput.clientHeight) {
+    draftInput.style.height = "auto";
+  }
+  const next = Math.min(draftInput.scrollHeight, max);
+  const nextPx = next + "px";
+  if (draftInput.style.height !== nextPx) draftInput.style.height = nextPx;
+  const overflowY = draftInput.scrollHeight > max ? "auto" : "hidden";
+  if (draftInput.style.overflowY !== overflowY) draftInput.style.overflowY = overflowY;
 }
+draftInput.addEventListener("compositionstart", () => { draftComposing = true; });
+draftInput.addEventListener("compositionend", () => { draftComposing = false; autosizeDraft(); });
 draftInput.addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   if (e.isComposing || e.keyCode === 229) return;
@@ -15262,8 +15552,10 @@ draftInput.addEventListener("keydown", (e) => {
   e.preventDefault();
   sendMessage();
 });
-draftInput.addEventListener("input", () => {
-  autosizeDraft();
+draftInput.addEventListener("input", (e) => {
+  // v180: don't resize the textarea mid-IME-composition — Android keyboards can jank or
+  // dismiss when the focused box changes height during a composition update.
+  if (!draftComposing && !(e && e.isComposing)) autosizeDraft();
   draftCount.textContent = draftInput.value.length + " / 4000";
   draftCount.classList.toggle("hidden", draftInput.value.length < 3000);   // near the 4,000 cap the rules enforce
   renderMentionPicker();
@@ -15378,6 +15670,7 @@ function clearReplyPreview() {
 replyPreviewCancel.addEventListener("click", clearReplyPreview);
 
 function scrollToAndHighlightMessage(msgId) {
+  if (typeof ensureMessageWindowIncludes === "function") ensureMessageWindowIncludes(msgId);
   const row = messagesEl.querySelector(`.msg-row[data-msg-id="${CSS.escape(msgId)}"]`);
   if (!row) return;
   row.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -15468,6 +15761,8 @@ function renderMessageInfo() {
   const preview = messageInfoPreview(m).replace(/\s+/g, " ").trim().slice(0, 240);
   let html = `<div class="msg-info-preview">${escapeHtml(preview)}</div>`;
   html += `<div class="msg-info-sent">Sent · ${escapeHtml(formatMessageInfoTime(m.ts))}</div>`;
+  const shortId = String(m.id).length > 18 ? String(m.id).slice(0, 18) + "…" : String(m.id);
+  html += `<div class="msg-info-id"><span>Message ID: <code>${escapeHtml(shortId)}</code></span><button type="button" class="link-btn msg-info-copy-id" data-msg-id="${escapeAttr(m.id)}">Copy ID</button></div>`;
   if (m.edited && !m.deleted) {
     const hist = typeof getEditHistory === "function" && activeChatCode ? getEditHistory(activeChatCode, m.id) : [];
     const lastEdit = hist[hist.length - 1];
@@ -15503,6 +15798,13 @@ function openMessageInfo(msgId) {
 }
 if (msgInfoCloseBtn) msgInfoCloseBtn.addEventListener("click", closeMessageInfo);
 if (msgInfoBackdrop) msgInfoBackdrop.addEventListener("click", (e) => { if (e.target === msgInfoBackdrop) closeMessageInfo(); });
+if (msgInfoBody) msgInfoBody.addEventListener("click", (e) => {
+  const btn = e.target && e.target.closest ? e.target.closest(".msg-info-copy-id") : null;
+  if (!btn) return;
+  const id = btn.dataset.msgId || "";
+  if (!id) return;
+  copyTextToClipboard(id).then((ok) => showToast(ok ? "Message ID copied" : "Couldn't copy", ok ? "success" : "error"));
+});
 
 // ---------- disappearing messages ----------
 disappearingBtn.addEventListener("click", () => {
@@ -16184,11 +16486,14 @@ if ("serviceWorker" in navigator) {
 (function setupVisualViewport() {
   if (!window.visualViewport) return;
   let lastKeyboard = 0;
+  let lastVvHeight = null;
+  let lastKeyboardCss = null;
+  let vvRafPending = false;
   const typingInField = (target) => {
     const el = target || document.activeElement;
     return !!el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(checkbox|radio|file|button|submit|range|color)$/i.test(el.type)) || el.isContentEditable);
   };
-  const update = () => {
+  const applyUpdate = () => {
     const vv = window.visualViewport;
     // innerHeight vs. visual-viewport height differ for two reasons: a software
     // keyboard (what we want to compensate for) or the page being zoomed /
@@ -16198,8 +16503,17 @@ if ("serviceWorker" in navigator) {
     // zoomed in.
     const zoomed = vv.scale > 1.02;
     const keyboard = (!typingInField() || zoomed) ? 0 : Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    document.documentElement.style.setProperty("--keyboard-offset", keyboard + "px");
-    document.documentElement.style.setProperty("--visual-viewport-height", vv.height + "px");
+    // v180: write only changed CSS variables so scroll events during keyboard animation
+    // cannot trigger a style/layout loop.
+    if (lastKeyboardCss !== keyboard) {
+      lastKeyboardCss = keyboard;
+      document.documentElement.style.setProperty("--keyboard-offset", keyboard + "px");
+    }
+    const vh = vv.height + "px";
+    if (lastVvHeight !== vh) {
+      lastVvHeight = vh;
+      document.documentElement.style.setProperty("--visual-viewport-height", vh);
+    }
     // The visible area just resized (keyboard opening/closing) — without
     // this, the message list keeps its old scroll position, which now
     // shows as a blank gap where the reserved composer space used to be
@@ -16208,6 +16522,11 @@ if ("serviceWorker" in navigator) {
       requestAnimationFrame(() => { messagesEl.scrollTop = messagesEl.scrollHeight; });
     }
     lastKeyboard = keyboard;
+  };
+  const update = () => {
+    if (vvRafPending) return;
+    vvRafPending = true;
+    requestAnimationFrame(() => { vvRafPending = false; applyUpdate(); });
   };
   window.visualViewport.addEventListener("resize", update);
   window.visualViewport.addEventListener("scroll", update);
@@ -16326,6 +16645,10 @@ if ("serviceWorker" in navigator) {
 // Per-chat unread message counts (from the last 40 messages) + total in the tab title.
 const unreadMsgCountCache = {};
 const unreadMsgCountPending = {};
+function resetUnreadCountCache() {
+  Object.keys(unreadMsgCountCache).forEach((k) => delete unreadMsgCountCache[k]);
+  Object.keys(unreadMsgCountPending).forEach((k) => delete unreadMsgCountPending[k]);
+}
 var outboxAutoNextAt = 0;
 var storyDeadlineAt = 0;
 function unreadMsgCountStamp(g) { return String(myReadsCache[g.code] || 0) + ":" + String(g.lastActivity || 0); }

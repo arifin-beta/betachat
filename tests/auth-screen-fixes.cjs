@@ -63,6 +63,17 @@ check("password fields show a Caps Lock hint", () => {
   assert.match(app, /wireCapsLockHint\(signinPassword, el\("signin-caps-hint"\)\)/);
   assert.match(app, /wireCapsLockHint\(accountPasswordNew, accountPasswordCapsHint\)/);
 });
+check("v180 polish: remember username, password feedback, clear cache, message id copy", () => {
+  assert.ok(html.includes('id="remember-username"'));
+  assert.ok(html.includes('id="account-password-strength"'));
+  assert.ok(html.includes('id="account-password-match"'));
+  assert.ok(html.includes('id="clear-cache-reload-btn"'));
+  assert.match(app, /function loadRememberedUsername\(\)/);
+  assert.match(app, /function saveRememberedUsername\(\)/);
+  assert.match(app, /function updateAccountPasswordFeedback\(\)/);
+  assert.match(app, /function clearAppCacheAndReload\(\)/);
+  assert.match(app, /msg-info-copy-id/);
+});
 
 // ---- forgot-password focus + live region ----
 check("forgot-success is announced and reset-password panes move focus to the right field", () => {

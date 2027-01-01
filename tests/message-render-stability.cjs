@@ -21,6 +21,7 @@ const arrivalSource = extract("function messageIdsArriving(", "\nfunction openCh
 const metaSource = extract("function setChatMetaText(", "\nfunction messageIdsArriving(");
 const statusSource = extract("function setSendStatus(kind, text) {", "\nfunction updateConnectionUi()");
 const renderSource = extract("function renderMessages(rawMsgs, arrivingMessageIds) {", "\n// ---------- reactions ----------");
+const virtualSource = extract("const MSG_WINDOW_THRESHOLD = 260;", "\nfunction renderMessages(");
 const botWorkingSource = extract("function setBotWorking(code, working) {", "\nfunction renderTypingIndicator(");
 const typingSource = extract("function renderTypingIndicator(", "\nfunction setChatMetaText(");
 const draftSource = extract("let draftSaveStatusTimer = null;", "\n// ---------- the typing flag ----------");
@@ -176,6 +177,7 @@ window.isOwner = () => false;
 ${arrivalSource}
 ${metaSource}
 ${statusSource}
+${virtualSource}
 ${renderSource}
 ${avatarSource}
 ${chatListSource}
@@ -522,6 +524,23 @@ window.runChatStabilityChecks = async () => {
   failDraftWrites = true; draftInput.value = "unsaved fixture draft"; saveDraft();
   await new Promise((resolve) => setTimeout(resolve, 650));
   check(draftSaveStatus.textContent === "Draft could not be saved on this device.", "storage failure remains reported without a success notice");
+
+  // v180: long threads render only a window of rows with spacers; scrolling shifts it.
+  const longMsgs = [];
+  const longBase = Date.now() - 400 * 60000;
+  for (let i = 0; i < 400; i++) longMsgs.push({ id: "vm" + i, sender: i % 2 ? "mine" : "other", ts: longBase + i * 60000, text: "Long " + i });
+  window.lastRenderedMsgs = longMsgs;
+  suppressBottomScroll = false;
+  renderMessages(longMsgs); await nextFrame();
+  const longRows = messagesEl.querySelectorAll(".msg-row").length;
+  const topSp = messagesEl.querySelector('[data-msg-spacer="top"]');
+  check(longRows === MSG_WINDOW_SIZE && !!topSp && topSp.offsetHeight > 0, "long thread renders only the virtual window with a top spacer");
+  check(!!messagesEl.querySelector('[data-msg-id="vm399"]') && !messagesEl.querySelector('[data-msg-id="vm0"]'), "virtual window starts at the newest messages");
+  const initialStart = messagesEl.__bcVirtual.startId;
+  messagesEl.scrollTop = 0; messagesEl.dispatchEvent(new Event("scroll")); await nextFrame(); await nextFrame();
+  check(messagesEl.__bcVirtual.startId !== initialStart, "scrolling into the top spacer shifts the virtual window upward");
+  delete messagesEl.__bcVirtual; window.lastRenderedMsgs = []; window.messageIds = ["history-1", "history-2", "history-3"];
+  renderFixture(); await nextFrame();
   return {passed:results.filter((result)=>result.pass).length,failed:results.filter((result)=>!result.pass).length,results};
 };
 </script></body></html>`;

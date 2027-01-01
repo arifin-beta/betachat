@@ -47,7 +47,8 @@ assert.match(app, /function pumpDeliveryBackfill\(\) \{[\s\S]{0,800}orderByKey\(
 assert.match(app, /function pumpDeliveryBackfill\(\) \{[\s\S]{0,1600}db\.ref\("deliveries\/" \+ code \+ "\/" \+ me\)\.update\(patch\)/, "backfill writes missing deliveries in one update");
 assert.doesNotMatch(app, /orderByKey\(\)\.limitToLast\(1\)/, "global delivery lookup no longer asks for only the last key (which is 'placeholder')");
 assert.match(app, /presenceConnectedNow = connectedNow;/, "presence tracks the live connection flag for visibility changes");
-assert.match(app, /document\.visibilityState === "hidden"\) \? "offline" : "online";/, "presence goes offline while the tab is hidden");
+assert.match(app, /const hidden = document\.visibilityState === "hidden";/, "presence checks tab visibility");
+assert.match(app, /presenceTabMark\(false\)/, "presence coordinates visible tabs before going offline");
 assert.doesNotMatch(app, /lastMessageId\s*:/, "no shipped code writes a groups field that database.rules.json does not allow");
 assert.match(app, /const storyRef = db\.ref\("messages\/" \+ dmCode\)\.push\(\);\s*storyRef\.set\(\{ sender: myKey\(\), ts: Date\.now\(\), text: reply \}\);\s*db\.ref\("groups\/" \+ dmCode\)\.update\(\{lastActivity:Date\.now\(\),lastSender:username,lastMessage:reply\.slice\(0,100\)\}\);/, "story replies still update the chat-list preview");
 assert.match(app, /const fwdRef=db\.ref\("messages\/"\+target\.code\)\.push\(\);\s*fwdRef\.set\(copy\)\.then\(\(\)\s*=>/, "forward writes through the pushed key with explicit set()");
@@ -100,7 +101,7 @@ const queueCtx = {
     readChat: { code: "readChat", lastActivity: 400 },
     unreadChat: { code: "unreadChat", lastActivity: 900 },
   },
-  myReadsCache: { readChat: 500, unreadChat: 100 },
+  myReadsCache: { readChat: 500, unreadChat: 500 },
   myKey: () => "u1",
   messageSenderKey: (m) => (m && m.sender) || "",
   deliveredLogged: new Set(),
@@ -121,6 +122,7 @@ const queueCtx = {
               lookedUp.push(p + "?limit=" + n);
               return Promise.resolve({ val: () => ({
                 "-Nold": { sender: "u2", ts: 100 },
+                "-Nread": { sender: "u2", ts: 400 },
                 "-Nnew": { sender: "u2", ts: 900 },
                 "-Nmine": { sender: "u1", ts: 901 },
                 "-Ndel": { sender: "u2", deleted: true },
@@ -143,7 +145,7 @@ setImmediate(() => {
   assert.deepEqual(lookedUp, ["messages/unreadChat?limit=40", "deliveries/unreadChat/u1"], "backfill only looks up unread, non-Bot chats (last 40 + existing deliveries) and dedupes repeats");
   assert.equal(updated.length, 1, "one batched update issued");
   assert.equal(updated[0][0], "deliveries/unreadChat/u1", "update scoped to own delivery map");
-  assert.deepEqual(Object.keys(updated[0][1]), ["-Nnew"], "only the missing incoming message is written (own/deleted/placeholder/existing skipped)");
+  assert.deepEqual(Object.keys(updated[0][1]), ["-Nnew"], "only the missing unread incoming message is written (own/deleted/placeholder/read/existing skipped)");
 });
 
 // ---------- receipt state machine (VM) ----------

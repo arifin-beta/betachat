@@ -7,14 +7,14 @@
 <meta name="description" content="BetaChat — private real-time chat with friends, groups, stories, and a helpful bot. Stay close to your people." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#10181B" />
-<link rel="icon" href="icons/icon-192.png?v=179.0.0" />
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=179.0.0" />
+<link rel="icon" href="icons/icon-192.png?v=180.0.0" />
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=180.0.0" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="BetaChat" />
-<link rel="stylesheet" href="css/style.css?v=179.0.0" />
-<link rel="stylesheet" href="css/theme.css?v=179.0.0" />
+<link rel="stylesheet" href="css/style.css?v=180.0.0" />
+<link rel="stylesheet" href="css/theme.css?v=180.0.0" />
 <!-- v148: css/owner-dashboard.css is loaded on demand with js/owner-ui.js -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -180,7 +180,8 @@
           <svg class="input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
           <input id="signin-password" class="input" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" aria-describedby="signin-error" /><button type="button" class="password-toggle" data-password-target="signin-password" aria-label="Show password">Show</button>
         </div>
-        <div id="signin-caps-hint" class="caps-hint hidden" role="status" aria-live="polite">Caps Lock is on</div>
+        <div id="signin-caps-hint" class="caps-hint" role="status" aria-live="polite">Caps Lock is on</div>
+        <label class="remember-me"><input id="remember-username" type="checkbox" checked /> <span>Remember username on this device</span></label>
         <div id="signin-error" class="error" role="alert" aria-live="polite"></div>
         <button id="signin-btn" class="button full">Sign in</button>
         <div class="forgot-password-link"><a href="#" id="forgot-password-link">Forgot password?</a></div>
@@ -212,7 +213,7 @@
         <div class="signup-field">
           <label for="signup-password">Password</label>
           <div class="password-field"><input id="signup-password" class="input" type="password" placeholder="At least 6 characters" minlength="6" autocomplete="new-password" aria-describedby="signup-password-help signup-password-error" required /><button type="button" class="password-toggle" data-password-target="signup-password" aria-label="Show password">Show</button></div>
-          <div id="signup-caps-hint" class="caps-hint hidden" role="status" aria-live="polite">Caps Lock is on</div>
+          <div id="signup-caps-hint" class="caps-hint" role="status" aria-live="polite">Caps Lock is on</div>
           <div id="signup-password-help" class="signup-help">Use 6 or more characters.</div>
           <div id="signup-password-error" class="signup-field-error" aria-live="polite"></div>
         </div>
@@ -628,6 +629,11 @@
           <span class="chat-settings-row-label">Report a problem</span>
           <span class="chat-settings-row-sub">Copy diagnostics</span>
         </button>
+        <button id="clear-cache-reload-btn" class="chat-settings-row" type="button" title="Clear cached app files and reload a fresh copy (keeps your chats and settings)">
+          <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-refresh"></use></svg></span>
+          <span class="chat-settings-row-label">Clear cache &amp; reload</span>
+          <span class="chat-settings-row-sub">Fresh copy</span>
+        </button>
         <!-- v149: native-only update row; web users get the direct APK download link below -->
         <button id="check-update-btn" class="chat-settings-row native-only" type="button" title="Check for an app update">
           <span class="chat-settings-row-icon" aria-hidden="true"><svg class="bc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#bi-refresh"></use></svg></span>
@@ -987,6 +993,7 @@
     <div class="modal whatsnew-modal" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
       <div class="modal-header"><div class="modal-title" id="whatsnew-title">What's new</div><button id="whatsnew-close-btn" class="icon-btn" aria-label="Close">✕</button></div>
       <div class="whatsnew-list">
+        <div class="whatsnew-item"><strong>v180</strong><span>Hardening &amp; polish: clean caches on sign-out/account switch, steadier mobile composer keyboard while composing, multi-tab aware presence, reserved Caps Lock hint space, delivery backfill skips already-read messages, password strength + match feedback, Remember username on this device, polished empty/search states + unread badge pop, Settings → Clear cache &amp; reload, copy message ID from Message info, and windowed rendering for 1000+ message threads.</span></div>
         <div class="whatsnew-item"><strong>v179</strong><span>Filter row fix: when the Unread chip shows its count badge, all six filters (including Pinned and Stories) still fit the sidebar at every width — no clipping at 320–1280px.</span></div>
         <div class="whatsnew-item"><strong>v178</strong><span>Mobile keyboard fix: the Caps Lock hint now runs only on physical keyboards, so typing on a phone no longer jumps the layout or closes the keyboard.</span></div>
         <div class="whatsnew-item"><strong>v177</strong><span>Presence shows online only while the app is visible (a background tab or locked phone goes offline), delivery ticks backfill all recent incoming messages so a burst no longer leaves earlier messages stuck on one tick, and password fields show a Caps Lock hint.</span></div>
@@ -1265,10 +1272,12 @@
       <div id="account-password-title" class="modal-title">Set password</div>
       <div id="account-password-hint" class="wallpaper-hint">Set a password so you can also sign in with your username or email + password. You can keep using Google too.</div>
       <div class="profile-field-label">New password</div>
-      <input id="account-password-new" class="input" type="password" autocomplete="new-password" maxlength="128" aria-label="New password" />
+      <input id="account-password-new" class="input" type="password" autocomplete="new-password" maxlength="128" aria-label="New password" aria-describedby="account-password-strength" />
+      <div id="account-password-strength" class="password-feedback" aria-live="polite"></div>
       <div class="profile-field-label">Confirm new password</div>
-      <input id="account-password-confirm" class="input" type="password" autocomplete="new-password" maxlength="128" aria-label="Confirm new password" />
-      <div id="account-password-caps-hint" class="caps-hint hidden" role="status" aria-live="polite">Caps Lock is on</div>
+      <input id="account-password-confirm" class="input" type="password" autocomplete="new-password" maxlength="128" aria-label="Confirm new password" aria-describedby="account-password-match" />
+      <div id="account-password-match" class="password-feedback" aria-live="polite"></div>
+      <div id="account-password-caps-hint" class="caps-hint" role="status" aria-live="polite">Caps Lock is on</div>
       <div id="account-password-error" class="error" role="alert" aria-live="polite"></div>
       <div class="modal-gap"></div>
       <button id="account-password-save-btn" class="button full" type="button">Set password</button>
@@ -2031,16 +2040,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
 <script src="js/config.js"></script>
-  <script src="js/permissions.js?v=179.0.0"></script>
-  <script src="js/audit-log.js?v=179.0.0"></script>
-  <script src="js/notify.js?v=179.0.0"></script>
-  <script src="js/sparkline.js?v=179.0.0"></script>
-  <script src="js/birthdays.js?v=179.0.0"></script>
-  <script src="js/anniversaries.js?v=179.0.0"></script>
-  <script src="js/voicenotes.js?v=179.0.0"></script>
-  <script src="js/sanitize.js?v=179.0.0"></script>
-  <script src="js/app.js?v=179.0.0"></script>
-  <script src="js/ui.js?v=179.0.0"></script>
+  <script src="js/permissions.js?v=180.0.0"></script>
+  <script src="js/audit-log.js?v=180.0.0"></script>
+  <script src="js/notify.js?v=180.0.0"></script>
+  <script src="js/sparkline.js?v=180.0.0"></script>
+  <script src="js/birthdays.js?v=180.0.0"></script>
+  <script src="js/anniversaries.js?v=180.0.0"></script>
+  <script src="js/voicenotes.js?v=180.0.0"></script>
+  <script src="js/sanitize.js?v=180.0.0"></script>
+  <script src="js/app.js?v=180.0.0"></script>
+  <script src="js/ui.js?v=180.0.0"></script>
   <!-- v148: qrcode-lib.js, owner-ui.js and admin-ui.js load on first use (see js/app.js) -->
 </body>
 </html>

@@ -41,18 +41,20 @@ const BOT_AI_MAX_BODY_BYTES = 4 * 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 55000;
 
 // v148: enforced Content-Security-Policy + baseline browser security headers.
-// script-src: self-hosted scripts + Firebase's gstatic CDN, Google sign-in and
-// App Check reCAPTCHA. style-src needs 'unsafe-inline' because the app sets
-// element styles from JS; img-src allows https because link previews may show a
-// picture from any public site. Everything else is allowlisted explicitly.
+// script-src: self-hosted scripts + Firebase's gstatic CDN, Google sign-in,
+// App Check reCAPTCHA, and Cloudflare Web Analytics (the production Pages
+// project injects its beacon into index.html). style-src needs 'unsafe-inline'
+// because the app sets element styles from JS; img-src allows https because
+// link previews may show a picture from any public site. Everything else is
+// allowlisted explicitly.
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' https://www.gstatic.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://apis.google.com",
+  "script-src 'self' https://www.gstatic.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://apis.google.com https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https://res.cloudinary.com",
-  "connect-src 'self' https://*.googleapis.com https://*.google.com https://*.gstatic.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://api.cloudinary.com https://res.cloudinary.com",
+  "connect-src 'self' https://*.googleapis.com https://*.google.com https://*.gstatic.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://api.cloudinary.com https://res.cloudinary.com https://cloudflareinsights.com",
   "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://www.gstatic.com",
   "worker-src 'self'",
   "manifest-src 'self'",
@@ -81,7 +83,7 @@ function json(status, data, extra) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 
-const ASSET_VERSION = "179.0.0";
+const ASSET_VERSION = "180.0.0";
 const VERSIONED_ASSET_RE = /^\/(?:css|js|icons)\/[A-Za-z0-9._\/-]+\.(?:css|js|png|svg|ico|webp|jpg|jpeg)$/i;
 const VERSIONED_ROOT_ASSET_RE = /^\/apple-touch-icon\.png$/i;
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable, s-maxage=31536000";

@@ -10,7 +10,7 @@ owner/admin dashboard. No build step: the folder is the app.
 | **Live app** (main, production) | https://betachat.pages.dev |
 | **Testing site** | https://betachatvt.pages.dev |
 | **Download** | [Releases](../../releases) — `app-release.apk` (Android) or `betachat-web.zip` |
-| **Source snapshot** | v179 · 31 December 2026 |
+| **Source snapshot** | v180 · 31 December 2026 |
 | **Project page** | https://arifin-beta.github.io/betachat/ |
 
 Two Cloudflare Pages projects serve the same bundle:
@@ -179,6 +179,21 @@ together so a new release never reuses an old immutable URL.
 - **Double-tap reaction:** choose which of the six emojis a quick double-tap sends (default ❤️).
 - **Search improvements:** date range (from/to), has: link / image / file / voice / video filter, and results jump + flash on the first match.
 - **Per-chat notification controls:** All / Mentions only / Muted, plus separate sound and vibration toggles for each chat. Web 161.0.0 / cache `betachat-shell-v161`; Android 161.0.0 / versionCode 23.
+
+### Hardening + polish + long-thread windowing (v180)
+
+- **Account switch cleanup:** sign-out clears delivery backfill queue/timers, `firstSnapshotDeliverySeen`, `deliveredLogged` and the unread count cache so a second account in the same tab starts clean.
+- **Mobile composer keyboard hardening:** `autosizeDraft()` skips during IME composition, only resizes when the height changes, and `setupVisualViewport` throttles to one rAF + writes only changed CSS vars (no style/layout loop while the keyboard animates).
+- **Multi-tab presence:** visible tabs register a short localStorage heartbeat; hiding one tab only writes "offline" when no other visible tab in this browser exists.
+- **Caps Lock hint layout stable:** the hint line reserves its height (`visibility` toggle) so showing it on desktop no longer moves the login card.
+- **Delivery backfill:** skips messages already covered by the read watermark (no wasted DB writes).
+- **Password modal:** live strength meter + "Passwords match / don't match yet" feedback.
+- **Remember username:** sign-in checkbox prefills the username next time on this device — password is never stored.
+- **Polish:** empty/search states, unread badge pop animation (disabled for reduced motion).
+- **Settings → Clear cache & reload:** clears Cache Storage + service workers (keeps localStorage chats/drafts/prefs) and reloads.
+- **Message info:** shows a short message ID with a Copy ID button.
+- **Long threads (1000+):** windowed message rendering keeps only a 160-row slice in the DOM with top/bottom spacers for threads over 260 loaded messages; scrolling shifts the window with scroll anchoring; disabled during search, selection, editing, or audio playback.
+- **Release:** Web 180.0.0 / cache `betachat-shell-v180`; Android 180.0.0 / versionCode 42.
 
 ### Filter row with unread count badge (v179)
 
