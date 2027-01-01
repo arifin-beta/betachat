@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "187.0.0";
-const BETACHAT_RELEASE = "v187";
+const BETACHAT_VERSION = "188.0.0";
+const BETACHAT_RELEASE = "v188";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -1234,6 +1234,23 @@ function withTimeout(promise, ms, label) {
     );
   });
 }
+// v188: last server-validated identity for this device, used only to paint the app
+// shell immediately on return visits while claim-key re-validates in the background.
+// It is never trusted for authorization — Firebase rules still check the real uid.
+const ACCOUNT_CACHE_KEY = "betachat-account-cache-v1";
+function readAccountCache(uid) {
+  try {
+    const raw = JSON.parse(safeStorageGet(ACCOUNT_CACHE_KEY) || "null");
+    if (raw && raw.uid === uid && typeof raw.name === "string" && raw.name.trim()) return { uid, name: raw.name };
+  } catch (_) {}
+  return null;
+}
+function writeAccountCache(uid, name) {
+  try { localStorage.setItem(ACCOUNT_CACHE_KEY, JSON.stringify({ uid, name, at: Date.now() })); } catch (_) {}
+}
+function clearAccountCache() {
+  try { localStorage.removeItem(ACCOUNT_CACHE_KEY); } catch (_) {}
+}
 // Never infer ownership from a display name, an email-lookup value or a browser write.
 const ACCOUNT_SETUP_ENDPOINT = bcApiUrl("claim-key");
 function setupAccount(user, name, prefetchedToken) {
@@ -1269,6 +1286,24 @@ async function restoreAuthenticatedAccount(user, epoch) {
   // v183: warm the ID token while the uid mapping is being read — the two only need
   // `user`, and running them in series added a needless roundtrip to every sign-in.
   const tokenPromise = user.getIdToken().catch(() => null);
+  // v188: if this device already validated this exact account, paint the app shell
+  // immediately and let claim-key confirm in the background. claim-key is a network
+  // function (1-2s+); on a phone the splash used to sit there the whole time.
+  const cached = readAccountCache(user.uid);
+  let shownOptimistically = false;
+  if (cached) {
+    username = cached.name;
+    authPaneGoogleUsername.classList.add("hidden");
+    authGoogleRow.classList.remove("hidden");
+    shownOptimistically = true;
+    try {
+      authRestoredUid = user.uid;
+      authRestorationInProgress = false;
+      authRequestInProgress = false;
+      syncAuthControlState();
+    } catch (_) {}
+    showApp();
+  }
   // v187: run the uid-mapping read and the claim-key validation in PARALLEL, and trust a
   // successful claim-key answer immediately. In series, a slow RTDB connect delayed the
   // claim-key request by seconds and the splash sat on "Loading…" the whole time.
@@ -1285,16 +1320,26 @@ async function restoreAuthenticatedAccount(user, epoch) {
     try { snap = await snapPromise; } catch (_) { snap = null; }
     if (epoch !== authSessionEpoch || firebase.auth().currentUser !== user) return;
     if (snap && !snap.exists()) {
+      clearAccountCache();
       showGoogleUsernamePane();
       return;
     }
     throw err;
   }
   if (epoch !== authSessionEpoch || firebase.auth().currentUser !== user) return;
+  writeAccountCache(user.uid, account.name);
   username = account.name;
   authPaneGoogleUsername.classList.add("hidden");
   authGoogleRow.classList.remove("hidden");
-  showApp();
+  if (!shownOptimistically) {
+    showApp();
+  } else {
+    // Background validation finished — reflect any server-side name change.
+    try {
+      sidebarUserName.innerHTML = escapeHtml(profileFor(myKey(), username).name) + verifiedBadgeHtml(myKey());
+      paintAvatar(avatarMe, myKey(), username);
+    } catch (_) {}
+  }
 }
 
 // ---------- init ----------
@@ -3818,7 +3863,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v187 (" + (d.swNamespace || "betachat-shell-v187") + ")");
+    diagSet("owner-diag-version", "v188 (" + (d.swNamespace || "betachat-shell-v188") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
