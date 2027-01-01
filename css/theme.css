@@ -156,6 +156,12 @@ html[data-theme] .splash-wave { height: 170px; }
 html[data-theme] .splash-wave svg path { fill: url(#none); fill: rgba(48,194,158,.16); }
 html[data-theme] .splash-wave::before { content: ""; position: absolute; inset: auto 0 0; height: 60%; background: linear-gradient(180deg, transparent, rgba(48,194,158,.10)); }
 html[data-theme] .splash-wave-caption { font-family: 'Caveat', cursive; font-size: 26px; font-weight: 500; color: var(--t-accent); transform: rotate(-4deg); margin-bottom: 30px; opacity: .95; }
+/* v187: retry block shown by js/boot-guard.js when the boot is slow or offline. */
+.splash-slow { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; }
+.splash-slow.hidden { display: none; }
+.splash-slow-text { font-size: 12.5px; line-height: 1.4; color: var(--t-text-2, #93a9a5); max-width: 240px; text-align: center; }
+.splash-slow .button.small { padding: 8px 18px; font-size: 13px; }
+html[data-theme] .splash-slow .button.ghost { background: var(--t-surface-2) !important; color: var(--t-text) !important; border: 1px solid var(--t-border) !important; }
 
 /* ---------- 5. Login ---------- */
 html[data-theme] #screen-login.screen.centered { background: var(--t-bg); color: var(--t-text); }

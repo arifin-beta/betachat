@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "186.0.0";
-const BETACHAT_RELEASE = "v186";
+const BETACHAT_VERSION = "187.0.0";
+const BETACHAT_RELEASE = "v187";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -1217,6 +1217,23 @@ function resolveSigninEmail(name) {
 }
 
 // Account identity is provisioned only by the authenticated claim-key function.
+// v187: reject a hung boot promise instead of leaving the splash on "Loading…" forever.
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const e = new Error(label || "Request timed out");
+      e.code = "betachat/timeout";
+      reject(e);
+    }, ms);
+    Promise.resolve(promise).then(
+      (value) => { if (settled) return; settled = true; clearTimeout(timer); resolve(value); },
+      (err) => { if (settled) return; settled = true; clearTimeout(timer); reject(err); }
+    );
+  });
+}
 // Never infer ownership from a display name, an email-lookup value or a browser write.
 const ACCOUNT_SETUP_ENDPOINT = bcApiUrl("claim-key");
 function setupAccount(user, name, prefetchedToken) {
@@ -1241,6 +1258,7 @@ function setupAccount(user, name, prefetchedToken) {
 }
 function accountSetupMessage(err) {
   const code = err && err.code;
+  if (code === "betachat/timeout") return "Taking too long to load your account. Check your connection and try again.";
   if (code === "betachat/taken") return "That username is already taken. Pick another one, or ask an admin to reconnect an interrupted old account.";
   if (code === "betachat/already_mapped" || code === "betachat/account_needs_admin_repair") return "An admin needs to check this account before it can be used again. Nothing was changed or overwritten.";
   if (code === "betachat/account_blocked") return "This account is blocked. Contact an Admin: betachat@agentmail.to";
@@ -1251,15 +1269,27 @@ async function restoreAuthenticatedAccount(user, epoch) {
   // v183: warm the ID token while the uid mapping is being read — the two only need
   // `user`, and running them in series added a needless roundtrip to every sign-in.
   const tokenPromise = user.getIdToken().catch(() => null);
-  const snap = await db.ref("uids/" + user.uid).once("value");
-  if (epoch !== authSessionEpoch || firebase.auth().currentUser !== user) return;
-  if (!snap.exists()) {
-    // Missing mapping is ambiguous. Let this authenticated account claim a fresh
-    // name; existing names must be repaired by an Admin, never guessed here.
-    showGoogleUsernamePane();
-    return;
+  // v187: run the uid-mapping read and the claim-key validation in PARALLEL, and trust a
+  // successful claim-key answer immediately. In series, a slow RTDB connect delayed the
+  // claim-key request by seconds and the splash sat on "Loading…" the whole time.
+  const snapPromise = withTimeout(db.ref("uids/" + user.uid).once("value"), 15000, "uid mapping read timed out");
+  snapPromise.catch(() => {});   // only inspected when claim-key fails
+  let account = null;
+  try {
+    account = await withTimeout(setupAccount(user, null, tokenPromise), 15000, "account setup timed out");
+  } catch (err) {
+    if (epoch !== authSessionEpoch || firebase.auth().currentUser !== user) return;
+    // Could be a brand-new account with no mapping yet, or a real failure. Read the
+    // mapping to tell them apart, and never guess an identity in the browser.
+    let snap = null;
+    try { snap = await snapPromise; } catch (_) { snap = null; }
+    if (epoch !== authSessionEpoch || firebase.auth().currentUser !== user) return;
+    if (snap && !snap.exists()) {
+      showGoogleUsernamePane();
+      return;
+    }
+    throw err;
   }
-  const account = await setupAccount(user, null, tokenPromise);
   if (epoch !== authSessionEpoch || firebase.auth().currentUser !== user) return;
   username = account.name;
   authPaneGoogleUsername.classList.add("hidden");
@@ -3788,7 +3818,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v186 (" + (d.swNamespace || "betachat-shell-v186") + ")");
+    diagSet("owner-diag-version", "v187 (" + (d.swNamespace || "betachat-shell-v187") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
