@@ -30,7 +30,7 @@ assert.match(app, /data-device-signout="\$\{escapeAttr\(String\(d\.id\)\)\}"/, "
 assert.ok(app.includes('if (typeof tryItDone === "function") tryItDone("open");'), "openChat ticks the try-it open task");
 assert.ok(app.includes('if (typeof tryItDone === "function") tryItDone("actions");'), "message actions tick the try-it actions task");
 assert.match(app, /if \(typeof checkDeviceKickedSignal === "function"\) checkDeviceKickedSignal\(\);/, "remote prefs apply checks the kick signal");
-assert.match(app, /if \(!firstBatch && arrivingMessageIds\.length && typeof announceForScreenReader === "function"\)/, "incoming messages are announced to screen readers");
+assert.match(app, /if \(!firstBatch && arrivingMessageIds\.size && typeof announceForScreenReader === "function"\)/, "incoming messages are announced to screen readers");
 
 assert.match(css, /\.sr-only \{ position: absolute !important;/, "sr-only utility exists");
 assert.match(css, /\.tryit-card \{ position: fixed; left: 16px;/, "try-it card is styled");

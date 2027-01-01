@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "181.0.0";
-const BETACHAT_RELEASE = "v181";
+const BETACHAT_VERSION = "182.0.0";
+const BETACHAT_RELEASE = "v182";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3774,7 +3774,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v181 (" + (d.swNamespace || "betachat-shell-v181") + ")");
+    diagSet("owner-diag-version", "v182 (" + (d.swNamespace || "betachat-shell-v182") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -10102,6 +10102,7 @@ const deliveryBackfillQueue = [];
 const deliveryBackfillPending = new Set();
 const deliveryBackfillTimers = new Map();
 let deliveryBackfillRunning = 0;
+let deliveryBackfillEpoch = 0;
 const DELIVERY_BACKFILL_LIMIT = 2;
 function scheduleDeliveryBackfill(code, delayMs) {
   if (!code) return;
@@ -10130,6 +10131,7 @@ function pumpDeliveryBackfill() {
     const g = currentGroupsCache[code];
     if (!me || !g || g.isBotChat) { deliveryBackfillPending.delete(code); continue; }
     deliveryBackfillRunning++;
+    const epoch = deliveryBackfillEpoch;
     Promise.all([
       db.ref("messages/" + code).orderByKey().limitToLast(40).once("value"),
       db.ref("deliveries/" + code + "/" + me).once("value"),
@@ -10163,7 +10165,9 @@ function pumpDeliveryBackfill() {
         return false;
       });
     }).catch(() => {}).then(() => {
-      deliveryBackfillRunning--;
+      // Only decrement if this task still belongs to the current account epoch — a task
+      // in flight across an account switch must not drive the new counter negative.
+      if (epoch === deliveryBackfillEpoch) deliveryBackfillRunning--;
       deliveryBackfillPending.delete(code);
       pumpDeliveryBackfill();
     });
@@ -10175,6 +10179,7 @@ function queueFirstSnapshotDelivery(code) {
   scheduleDeliveryBackfill(code, 700);
 }
 function resetDeliveryBackfillState() {
+  deliveryBackfillEpoch++; // invalidate in-flight decrements from the previous account
   deliveryBackfillTimers.forEach((timer) => clearTimeout(timer));
   deliveryBackfillTimers.clear();
   deliveryBackfillQueue.length = 0;
@@ -11371,7 +11376,7 @@ function listenToMessages(code) {
     const firstBatch = !receivedMessages;
     const arrivingMessageIds = messageIdsArriving(lastRenderedMsgs, msgs, firstBatch);
     // v170: announce new incoming messages in the open chat to screen readers.
-    if (!firstBatch && arrivingMessageIds.length && typeof announceForScreenReader === "function") {
+    if (!firstBatch && arrivingMessageIds.size && typeof announceForScreenReader === "function") {
       const arrivingSet = new Set(arrivingMessageIds);
       const incomingNow = msgs.filter((m) => arrivingSet.has(m.id) && !m.deleted && !m.system && messageSenderKey(m) && messageSenderKey(m) !== myKey());
       if (incomingNow.length) {
@@ -15919,6 +15924,9 @@ function pushMessage(extra, targetCode, queued, draftSnapshotArg) {
     return Promise.resolve();
   }
   outgoingMessage = true;
+  // Capture the sender's display name now: the .then() below runs asynchronously and the
+  // account may have switched by then, which would write the wrong lastSender.
+  const senderName = username;
   const pendingId = code + "\u0001" + key;
   pendingOutgoingKeys.add(pendingId);
   if (code === activeChatCode) requestMessageRepaint();
@@ -15946,10 +15954,10 @@ function pushMessage(extra, targetCode, queued, draftSnapshotArg) {
       }
 
       const preview = (msg.text || (msg.poll ? "📊 " + msg.poll.question : msg.image ? "Photo" : msg.file ? "File" : "Message")).replace(/\s*\n\s*/g, " ").slice(0, 100);
-      db.ref("groups/" + code).update({ lastActivity: Date.now(), lastSender: username, lastMessage: preview })
+      db.ref("groups/" + code).update({ lastActivity: Date.now(), lastSender: senderName, lastMessage: preview })
         .catch((err) => { console.warn("[betachat] chat-list preview not updated for " + code + ":", err && err.message); });
 
-      try { triggerPushNotification(code, username, msg.text || (msg.poll ? "📊 Poll: " + msg.poll.question : msg.image ? "📷 Photo" : "")); } catch (_) {}
+      try { triggerPushNotification(code, senderName, msg.text || (msg.poll ? "📊 Poll: " + msg.poll.question : msg.image ? "📷 Photo" : "")); } catch (_) {}
       // Owner "metrics" used to count today's messages by downloading the whole
       // messages tree; now every send bumps a per-day counter instead.
       // The key is the LOCAL day. It used to be the UTC day (toISOString), which in
@@ -16819,11 +16827,11 @@ function storyResume() {
 // Outbox: Retry all + auto-retry countdown (retries failed items when online).
 function outboxRetryAll() {
   if (typeof failedOutgoing === "undefined" || !failedOutgoing.length) return 0;
-  let moved = 0;
-  while (failedOutgoing.length) {
-    const item = failedOutgoing.shift();
-    if (item) { outgoingQueue.push(item); moved++; }
-  }
+  // Move every failed message to the FRONT of the queue, preserving order — the same
+  // place the online event and the Retry button put them, so retry order matches send order.
+  const movedItems = failedOutgoing.splice(0).filter(Boolean);
+  outgoingQueue.unshift(...movedItems);
+  const moved = movedItems.length;
   outboxAutoNextAt = 0;
   if (typeof navigator === "undefined" || navigator.onLine) {
     try { if (typeof drainOutgoingQueue === "function") drainOutgoingQueue(); } catch (_) {}
