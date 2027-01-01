@@ -2786,3 +2786,47 @@ html[data-theme] .chat-row-unread-dot { animation: unread-dot-pop .26s cubic-bez
   html[data-theme] .chat-row:hover .chat-row-unread-dot,
   html[data-theme] .chat-settings-row:hover .chat-settings-row-arrow { transform: none; }
 }
+
+/* =====================================================================
+   v184: WhatsApp-style jumbo single emoji.
+   A message that is exactly one emoji renders big, with a small playful
+   pop when it arrives. The timestamp tucks into the bubble's bottom-right
+   corner so it never fights the emoji for space.
+   ===================================================================== */
+html[data-theme] .msg-bubble.has-jumbo-emoji {
+  position: relative;
+  min-width: 70px;
+  padding: 10px 16px 18px;
+}
+html[data-theme] .msg-bubble.has-jumbo-emoji .msg-text {
+  display: inline-block;
+  font-size: clamp(44px, 10vw, 60px);
+  line-height: 1.12;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+html[data-theme] .msg-bubble.has-jumbo-emoji .msg-time-row {
+  position: absolute;
+  right: 12px;
+  bottom: 6px;
+  float: none;
+  margin: 0;
+  padding: 0;
+}
+@keyframes jumbo-emoji-pop {
+  0%   { opacity: 0; transform: scale(.35) rotate(-10deg); }
+  55%  { opacity: 1; transform: scale(1.16) rotate(4deg); }
+  78%  { transform: scale(.96) rotate(-1deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+html[data-theme] .msg-row.message-enter .msg-bubble.has-jumbo-emoji .msg-text {
+  transform-origin: 50% 60%;
+  animation: jumbo-emoji-pop .46s cubic-bezier(.34, 1.4, .64, 1) both;
+}
+@media (max-width: 720px) {
+  html[data-theme] .msg-bubble.has-jumbo-emoji { padding: 9px 15px 18px; }
+  html[data-theme] .msg-bubble.has-jumbo-emoji .msg-text { font-size: clamp(42px, 13vw, 58px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .msg-row.message-enter .msg-bubble.has-jumbo-emoji .msg-text { animation: none; }
+}

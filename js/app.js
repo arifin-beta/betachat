@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "183.0.0";
-const BETACHAT_RELEASE = "v183";
+const BETACHAT_VERSION = "184.0.0";
+const BETACHAT_RELEASE = "v184";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3788,7 +3788,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v183 (" + (d.swNamespace || "betachat-shell-v183") + ")");
+    diagSet("owner-diag-version", "v184 (" + (d.swNamespace || "betachat-shell-v184") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -11755,6 +11755,29 @@ function messageSegmentHtml(text, g) {
     return full;
   }));
 }
+// v184: WhatsApp-style jumbo emoji — true when the whole message is ONE emoji
+// grapheme (including skin tones, ZWJ sequences, flags and keycaps). Uses
+// Intl.Segmenter where available so a ZWJ family counts as one, with a plain
+// regex fallback for older engines.
+function isSingleEmojiText(text) {
+  const raw = String(text == null ? "" : text).trim();
+  if (!raw) return false;
+  let segment = raw;
+  try {
+    if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      const segs = Array.from(new Intl.Segmenter("en", { granularity: "grapheme" }).segment(raw));
+      if (segs.length !== 1) return false;
+      segment = segs[0].segment;
+    }
+  } catch (_) {}
+  if (segment.length > 24) return false;
+  try {
+    if (/^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|(?:\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\p{Emoji_Modifier})?)(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\p{Emoji_Modifier})?)*)$/u.test(segment)) return true;
+    return /\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u20E3]/u.test(segment);
+  } catch (_) {
+    return /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F1E6}-\u{1F1FF}]/u.test(segment);
+  }
+}
 function messageTextHtml(text, g) {
   const raw = String(text || "");
   // v163 formatting: `code`, **bold** / __bold__, *italic* / _italic_, ~~strike~~.
@@ -12251,7 +12274,8 @@ function renderMessages(rawMsgs, arrivingMessageIds) {
     const senderInner = escapeHtml(senderLabel) + verifiedBadgeHtml(senderKeyForBadge);
     const senderSig = showSender ? senderColor + "\u0001" + senderInner : "";
     const bubbleHasImage = !!((m.image && safeImageSrc(m.image)) || (m.video && isCloudUrl(m.video))) && !m.deleted;
-    const bubbleClass = "msg-bubble " + (mine ? "mine" : "theirs") + (bubbleHasImage ? " has-image" : "") + (m.deleted ? " deleted" : "");
+    const jumboEmoji = !m.deleted && !m.poll && !m.image && !m.audio && !m.video && !m.file && isSingleEmojiText(m.text);
+    const bubbleClass = "msg-bubble " + (mine ? "mine" : "theirs") + (bubbleHasImage ? " has-image" : "") + (jumboEmoji ? " has-jumbo-emoji" : "") + (m.deleted ? " deleted" : "");
     const spec = {
       mine,
       grouped,
