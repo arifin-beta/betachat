@@ -25,7 +25,7 @@ assert.match(syncSource, /if \(k\.indexOf\("wallpaper_"\) === 0\)/, "custom wall
 assert.match(syncSource, /Object\.prototype\.hasOwnProperty\.call\(obj, k\)/, "stale remote-removed keys are detected");
 assert.match(syncSource, /prefsSyncInitialized/, "first remote value is merged once");
 assert.match(syncSource, /db\.ref\("userPrefs\/" \+ myKey\(\)\)\.set\(JSON\.stringify\(collectSyncPrefs\(\)\)\)/, "sync writes JSON string to userPrefs/<myKey>");
-assert.match(syncSource, /ref\.on\("value", \(snap\) => \{/, "sync listens for remote changes");
+assert.match(syncSource, /ref\.on\("value", cb\)/, "sync listens for remote changes");
 assert.match(syncSource, /applyWallpaper\(activeChatCode\); refreshChatSettingsPanel\(\); refreshChatBanners\(\);/, "remote prefs refresh active chat UI");
 
 const userPrefs = rules.rules && rules.rules.userPrefs;

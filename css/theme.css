@@ -2686,3 +2686,103 @@ html[data-theme]:not([data-skin="love"]) .composer-attachment-menu.is-open .comp
   html[data-theme] .chat-filters { gap: 2px; padding-left: 6px; padding-right: 6px; }
   html[data-theme] .chat-filters .chip { padding: 7px 4px; font-size: 11px; }
 }
+
+/* =====================================================================
+   v183: UI polish pass — feel, not features. Theme-aware tokens only.
+   ===================================================================== */
+/* Inputs settle into focus instead of snapping. */
+html[data-theme] .input,
+html[data-theme] #screen-login .input {
+  transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+html[data-theme] .input-icon { transition: stroke .16s ease; }
+html[data-theme] .input-icon-field:focus-within .input-icon { stroke: var(--t-accent); }
+html[data-theme] .password-toggle { transition: background-color .16s ease, color .16s ease; }
+
+/* Quiet send button while the composer is empty; it lights up with the accent as
+   soon as there is something to send. */
+html[data-theme]:not([data-skin="love"]) .send-btn:disabled {
+  background: var(--t-surface-3);
+  color: var(--t-text-3);
+  opacity: 1;
+  box-shadow: none;
+}
+
+/* One press language for the controls that did not have one yet. */
+html[data-theme] .chat-filters .chip,
+html[data-theme] .msg-action-btn,
+html[data-theme] .reaction-pill,
+html[data-theme] .jump-latest-btn,
+html[data-theme] .composer-attachment-options .attach-btn,
+html[data-theme] .forward-chat-option,
+html[data-theme] .skin-pick-btn,
+html[data-theme] .disappearing-option,
+html[data-theme] .poll-option {
+  transition: transform 110ms cubic-bezier(.23, 1, .32, 1),
+              background-color 150ms ease, border-color 150ms ease,
+              color 150ms ease, box-shadow 150ms ease;
+}
+html[data-theme] .chat-filters .chip:active,
+html[data-theme] .msg-action-btn:active,
+html[data-theme] .reaction-pill:active,
+html[data-theme] .jump-latest-btn:active,
+html[data-theme] .forward-chat-option:active,
+html[data-theme] .skin-pick-btn:active,
+html[data-theme] .disappearing-option:active { transform: scale(.97); }
+html[data-theme] .poll-option:active { transform: scale(.992); }
+
+/* A new unread dot pops in once, then stays still. */
+html[data-theme] .chat-row-unread-dot { animation: unread-dot-pop .26s cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes unread-dot-pop {
+  from { opacity: 0; transform: scale(.4); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Pointer-only affordances. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme] .chat-settings-row-arrow { transition: transform .15s ease; }
+  html[data-theme] .chat-settings-row:hover .chat-settings-row-arrow { transform: translateX(2px); }
+  html[data-theme] .chat-settings-more-toggle.is-open .chat-settings-row-arrow,
+  html[data-theme] .settings-more-toggle.is-open .chat-settings-row-arrow { transform: rotate(180deg); }
+  html[data-theme] .chat-row .chat-row-trailing .chat-row-unread-dot { transition: transform .16s ease; }
+  html[data-theme] .chat-row:hover .chat-row-unread-dot { transform: scale(1.15); }
+}
+
+/* Phone bottom sheets get a quiet grab handle so they read as draggable sheets. */
+@media (max-width: 720px) {
+  html[data-theme] .modal-backdrop > .modal { position: relative; }
+  html[data-theme] .modal-backdrop > .modal::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--t-border);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .input, html[data-theme] #screen-login .input,
+  html[data-theme] .input-icon, html[data-theme] .password-toggle,
+  html[data-theme] .chat-filters .chip, html[data-theme] .msg-action-btn,
+  html[data-theme] .reaction-pill, html[data-theme] .jump-latest-btn,
+  html[data-theme] .composer-attachment-options .attach-btn,
+  html[data-theme] .forward-chat-option, html[data-theme] .skin-pick-btn,
+  html[data-theme] .disappearing-option, html[data-theme] .poll-option,
+  html[data-theme] .chat-settings-row-arrow { transition: none; }
+  html[data-theme] .chat-row-unread-dot { animation: none; }
+  html[data-theme] .chat-filters .chip:active,
+  html[data-theme] .msg-action-btn:active,
+  html[data-theme] .reaction-pill:active,
+  html[data-theme] .jump-latest-btn:active,
+  html[data-theme] .forward-chat-option:active,
+  html[data-theme] .skin-pick-btn:active,
+  html[data-theme] .disappearing-option:active,
+  html[data-theme] .poll-option:active,
+  html[data-theme] .chat-row:hover .chat-row-unread-dot,
+  html[data-theme] .chat-settings-row:hover .chat-settings-row-arrow { transform: none; }
+}

@@ -26,10 +26,10 @@ const APK_URL = "https://github.com/arifin-beta/betachat/releases/latest/downloa
 const API_URL = "https://api.github.com/repos/arifin-beta/betachat/releases/latest";
 
 // ---------- 1. static wiring ----------
-assert.equal(pkg.version, "182.0.0", "package version is v182");
-assert.match(app, /const BETACHAT_VERSION = "182\.0\.0";\nconst BETACHAT_RELEASE = "v182";/, "app carries v182 version + release");
-assert.match(read("sw.js"), /const CACHE_NAME = "betachat-shell-v182";/, "service worker cache is v182");
-assert.match(worker, /const ASSET_VERSION = "182\.0\.0";/, "worker asset version is 182.0.0");
+assert.equal(pkg.version, "183.0.0", "package version is v183");
+assert.match(app, /const BETACHAT_VERSION = "183\.0\.0";\nconst BETACHAT_RELEASE = "v183";/, "app carries v183 version + release");
+assert.match(read("sw.js"), /const CACHE_NAME = "betachat-shell-v183";/, "service worker cache is v183");
+assert.match(worker, /const ASSET_VERSION = "183\.0\.0";/, "worker asset version is 183.0.0");
 
 const authStart = html.indexOf('<div id="screen-login"');
 const authEnd = html.indexOf('<div id="screen-app"');
@@ -72,13 +72,13 @@ assert.equal(/api\.github\.com/.test(worker), false, "the website CSP never need
 const nativeDir = path.join(root, "..", "betachat-app-native");
 if (fs.existsSync(path.join(nativeDir, "android", "app", "build.gradle"))) {
   const gradle = fs.readFileSync(path.join(nativeDir, "android", "app", "build.gradle"), "utf8");
-  assert.match(gradle, /versionCode 44\b/, "Android versionCode bumped to 44");
-  assert.match(gradle, /versionName "182\.0\.0"/, "Android versionName bumped to 182.0.0");
+  assert.match(gradle, /versionCode 45\b/, "Android versionCode bumped to 45");
+  assert.match(gradle, /versionName "183\.0\.0"/, "Android versionName bumped to 183.0.0");
   const nativePkg = JSON.parse(fs.readFileSync(path.join(nativeDir, "package.json"), "utf8"));
-  assert.equal(nativePkg.version, "182.0.0", "native app package version is 182.0.0");
+  assert.equal(nativePkg.version, "183.0.0", "native app package version is 183.0.0");
   const release = fs.readFileSync(path.join(nativeDir, "release.mjs"), "utf8");
-  assert.match(release, /const expectedVersionCode = "44";/, "release gate expects versionCode 44");
-  assert.match(release, /const expectedBadgingCode = "44";/, "APK badging gate expects versionCode 44");
+  assert.match(release, /const expectedVersionCode = "45";/, "release gate expects versionCode 45");
+  assert.match(release, /const expectedBadgingCode = "45";/, "APK badging gate expects versionCode 45");
   assert.match(release, /"touch-targets", "update-v149"/, "update-v149 is registered in the release gate");
 }
 
@@ -314,7 +314,7 @@ const jsonResponse = (payload) => Promise.resolve({ ok: true, status: 200, json:
   {
     const cachedRelease = { tag: "v150", version: "150.0.0", apkUrl: "https://github.com/arifin-beta/betachat/releases/download/v150/app-release.apk", htmlUrl: "", publishedAt: "" };
     const storage = { "betachat-update-cache": JSON.stringify({ ok: true, latest: cachedRelease, fetchedAt: Date.now() }) };
-    const h = createHarness({ native: true, installed: "149.0.0", storage, fetch: () => jsonResponse(releasePayload("v182")) });
+    const h = createHarness({ native: true, installed: "149.0.0", storage, fetch: () => jsonResponse(releasePayload("v183")) });
     await flush();
     assert.equal(h.state().status, "available", "cached release is applied immediately");
     h.timers.find((t) => t.ms === 1200 && !t.cleared).fn();
@@ -322,7 +322,7 @@ const jsonResponse = (payload) => Promise.resolve({ ok: true, status: 200, json:
     assert.equal(h.fetchCalls.length, 0, "fresh cache skips the network");
     await h.api.checkForAppUpdate({ force: true });
     assert.equal(h.fetchCalls.length, 1, "force refresh bypasses the cache");
-    assert.equal(h.state().latest.version, "182.0.0", "forced refresh picks up the newer release");
+    assert.equal(h.state().latest.version, "183.0.0", "forced refresh picks up the newer release");
   }
 
   // --- dismiss state is scoped to the release version ---
@@ -331,7 +331,7 @@ const jsonResponse = (payload) => Promise.resolve({ ok: true, status: 200, json:
     await flush();
     h.timers.find((t) => t.ms === 1200 && !t.cleared).fn();
     await flush();
-    h.api.applyUpdateRelease(h.api.parseLatestRelease(releasePayload("v182")), "149.0.0");
+    h.api.applyUpdateRelease(h.api.parseLatestRelease(releasePayload("v183")), "149.0.0");
     assert.equal(h.elements["update-banner"].classList.contains("hidden"), false, "a newer release re-shows the banner");
   }
 

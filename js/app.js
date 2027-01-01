@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "182.0.0";
-const BETACHAT_RELEASE = "v182";
+const BETACHAT_VERSION = "183.0.0";
+const BETACHAT_RELEASE = "v183";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -1219,9 +1219,14 @@ function resolveSigninEmail(name) {
 // Account identity is provisioned only by the authenticated claim-key function.
 // Never infer ownership from a display name, an email-lookup value or a browser write.
 const ACCOUNT_SETUP_ENDPOINT = bcApiUrl("claim-key");
-function setupAccount(user, name) {
+function setupAccount(user, name, prefetchedToken) {
   if (!user || firebase.auth().currentUser !== user) return Promise.reject(new Error("Sign in again to finish setup."));
-  return user.getIdToken().then((idToken) => fetch(ACCOUNT_SETUP_ENDPOINT, {
+  // v183: a caller may start getIdToken() in parallel with another read; if that
+  // prefetch failed, fall back to a fresh token instead of failing the sign-in.
+  const tokenPromise = prefetchedToken
+    ? Promise.resolve(prefetchedToken).then((t) => t || user.getIdToken())
+    : user.getIdToken();
+  return tokenPromise.then((idToken) => fetch(ACCOUNT_SETUP_ENDPOINT, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(Object.assign({ idToken }, name ? { name, key: keyFor(name.trim()) } : {})),
   })).then((r) => r.json().catch(() => ({})).then((data) => {
@@ -1243,6 +1248,9 @@ function accountSetupMessage(err) {
   return "Couldn't finish account setup. Your Auth account may already exist; sign in again to retry. No completed account was deleted.";
 }
 async function restoreAuthenticatedAccount(user, epoch) {
+  // v183: warm the ID token while the uid mapping is being read — the two only need
+  // `user`, and running them in series added a needless roundtrip to every sign-in.
+  const tokenPromise = user.getIdToken().catch(() => null);
   const snap = await db.ref("uids/" + user.uid).once("value");
   if (epoch !== authSessionEpoch || firebase.auth().currentUser !== user) return;
   if (!snap.exists()) {
@@ -1251,7 +1259,7 @@ async function restoreAuthenticatedAccount(user, epoch) {
     showGoogleUsernamePane();
     return;
   }
-  const account = await setupAccount(user);
+  const account = await setupAccount(user, null, tokenPromise);
   if (epoch !== authSessionEpoch || firebase.auth().currentUser !== user) return;
   username = account.name;
   authPaneGoogleUsername.classList.add("hidden");
@@ -1424,6 +1432,7 @@ function init() {
       switchAuthTab("signin");
       if (sessionEnded) signinError.textContent = "Your session ended. Please sign in again.";
       stopRolesListener();
+      try { if (typeof stopPrefsSync === "function") stopPrefsSync(); } catch (_) {}
       if (chatListListener) { chatListListener.off(); chatListListener = null; }
       Object.values(groupListeners).forEach((off) => off());
       Object.values(readListeners).forEach((off) => off());
@@ -1513,6 +1522,11 @@ function showApp() {
   // (guarded so a cached older shell without js/anniversaries.js still signs in).
   try { renderAnniversaryBanner(); } catch (_) {}
   startRolesListener();
+  // v183: (re)start preference sync + device registration for this sign-in. The boot
+  // timer only runs once per page, so a same-tab sign-out -> sign-in otherwise never
+  // synced the next account's prefs or registered its device.
+  try { if (typeof startPrefsSync === "function") startPrefsSync(); } catch (_) {}
+  try { if (typeof registerThisDevice === "function") registerThisDevice(); } catch (_) {}
   // showApp is reached only after server setup confirms the immutable UID
   // mapping and repairs missing registration records. No blind browser repair.
   Promise.resolve().then(() => {
@@ -3774,7 +3788,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v182 (" + (d.swNamespace || "betachat-shell-v182") + ")");
+    diagSet("owner-diag-version", "v183 (" + (d.swNamespace || "betachat-shell-v183") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -13918,6 +13932,8 @@ let applyingRemotePrefs = false;
 let prefsSyncTimer = null;
 let prefsSyncListening = false;
 let prefsSyncInitialized = false;
+let prefsSyncRef = null;
+let prefsSyncCb = null;
 function applyRemotePrefs(obj) {
   if (!obj || typeof obj !== "object") return;
   applyingRemotePrefs = true;
@@ -13962,13 +13978,24 @@ function schedulePrefsSync() {
     try { db.ref("userPrefs/" + myKey()).set(JSON.stringify(collectSyncPrefs())).catch(() => {}); } catch (_) {}
   }, 1200);
 }
+function stopPrefsSync() {
+  // v183: sign-out must release the listener and reset the one-time merge flag, or
+  // signing in again in the same tab never syncs the next account's prefs.
+  try { if (prefsSyncRef && prefsSyncCb) prefsSyncRef.off("value", prefsSyncCb); } catch (_) {}
+  prefsSyncRef = null;
+  prefsSyncCb = null;
+  prefsSyncListening = false;
+  prefsSyncInitialized = false;
+  clearTimeout(prefsSyncTimer);
+  prefsSyncTimer = null;
+}
 function startPrefsSync() {
   if (prefsSyncListening || !myKey()) return;
   prefsSyncListening = true;
   try {
     const key = myKey();
     const ref = db.ref("userPrefs/" + key);
-    ref.on("value", (snap) => {
+    const cb = (snap) => {
       const val = snap.val();
       if (typeof val === "string") {
         let obj = null;
@@ -13993,7 +14020,10 @@ function startPrefsSync() {
         prefsSyncInitialized = true;
         schedulePrefsSync();
       }
-    });
+    };
+    prefsSyncRef = ref;
+    prefsSyncCb = cb;
+    ref.on("value", cb);
   } catch (_) {}
 }
 (function patchStorageForPrefsSync() {
@@ -14102,6 +14132,7 @@ setInterval(refreshScheduledStatus, 30000);
 // 3) Active devices — a small synced registry inside the existing userPrefs JSON.
 function devicesStorageKey() { return "betachat-devices-" + myKey(); }
 const DEVICE_REGISTRY_TTL_MS = 30 * 24 * 3600 * 1000;
+let deviceKickPending = false;   // v183: this device is consuming a kick and about to sign out
 function getDeviceRegistry() {
   try {
     const raw = JSON.parse(safeStorageGet(devicesStorageKey()) || "null");
@@ -14157,6 +14188,14 @@ function registerThisDevice() {
   if (devices.length > 20) devices.splice(0, devices.length - 20);
   rec.devices = devices;
   saveDeviceRegistry(rec);
+  // v183: a device's first registration establishes its sign-out-all baseline. Without
+  // this, a brand-new browser has no seen marker and any historic "Sign out all devices"
+  // marker looks like a fresh signal, signing the user straight back out on first login.
+  try {
+    if (safeStorageGet("betachat-signout-seen-" + key) === null) {
+      localStorage.setItem("betachat-signout-seen-" + key, String(Number(rec.signoutAllAt) || 0));
+    }
+  } catch (_) {}
   refreshActiveDevicesStatus();
 }
 // Called after remote prefs are applied: if this device's entry was dropped by a
@@ -14164,6 +14203,7 @@ function registerThisDevice() {
 function ensureThisDeviceInRegistry() {
   const key = myKey();
   if (!key) return false;
+  if (deviceKickPending) return false;   // v183: don't re-add a device that is being signed out
   const did = getDeviceId();
   const rec = getDeviceRegistry();
   const devices = rec.devices || [];
@@ -14209,6 +14249,7 @@ function renderActiveDevicesList() {
 }
 function doLocalSignOut() {
   try {
+    deviceKickPending = false;
     hadAuthenticatedSession = false;
     clearPushRegistration();
     goOffline();
@@ -14254,9 +14295,14 @@ function checkDeviceKickedSignal() {
   if (!rec.kicked || !rec.kicked[did]) return;
   delete rec.kicked[did];
   saveDeviceRegistry(rec);
+  deviceKickPending = true;
+  // v183: persist the cleared kick RIGHT NOW. doLocalSignOut() clears myKey(), so the
+  // debounced prefs sync would be skipped and the stale kick would sit in userPrefs
+  // forever — signing this device out again on every later login.
+  try { db.ref("userPrefs/" + key).set(JSON.stringify(collectSyncPrefs())).catch(() => {}); } catch (_) {}
   try { schedulePrefsSync(); } catch (_) {}
   showToast("Signed out by another device", "success");
-  setTimeout(doLocalSignOut, 600);
+  setTimeout(doLocalSignOut, 800);
 }
 function checkSignoutAllSignal() {
   const key = myKey();
@@ -14264,8 +14310,16 @@ function checkSignoutAllSignal() {
   const rec = getDeviceRegistry();
   const at = Number(rec.signoutAllAt) || 0;
   if (!at) return;
-  let seen = 0;
-  try { seen = Number(safeStorageGet("betachat-signout-seen-" + key) || 0); } catch (_) {}
+  const did = getDeviceId();
+  const known = (rec.devices || []).some((d) => d && (d.id ? d.id === did : d.key === key));
+  const seenRaw = safeStorageGet("betachat-signout-seen-" + key);
+  // v183: a brand-new device (not in the synced registry yet, or with no baseline) is
+  // adopting history, not receiving a fresh "sign out all devices" signal.
+  if (!known || seenRaw === null || seenRaw === undefined || seenRaw === "") {
+    try { localStorage.setItem("betachat-signout-seen-" + key, String(at)); } catch (_) {}
+    return;
+  }
+  const seen = Number(seenRaw) || 0;
   if (at > seen) {
     try { localStorage.setItem("betachat-signout-seen-" + key, String(at)); } catch (_) {}
     showToast("Signed out by another device", "success");
