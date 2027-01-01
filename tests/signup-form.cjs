@@ -13,10 +13,10 @@ const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), 
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
 
-assert.equal(packageJson.version, "188.0.0", "package version is v188");
-assert.match(sw, /const CACHE_NAME = "betachat-shell-v188"/, "service worker cache is v188");
-assert.match(app, /diagSet\("owner-diag-version", "v188 \("/, "owner diagnostics display v188");
-assert.match(readme, /\| \*\*Source snapshot\*\* \| v188 · 1 January 2027 \|/, "README snapshot is v188");
+assert.equal(packageJson.version, "189.0.0", "package version is v189");
+assert.match(sw, /const CACHE_NAME = "betachat-shell-v189"/, "service worker cache is v189");
+assert.match(app, /diagSet\("owner-diag-version", "v189 \("/, "owner diagnostics display v189");
+assert.match(readme, /\| \*\*Source snapshot\*\* \| v189 · 1 January 2027 \|/, "README snapshot is v189");
 
 assert.match(html, /<form id="auth-pane-signup"[^>]*novalidate>/, "signup controls use a semantic form and custom validation");
 for (const [id, label] of [["signup-username", "Username"], ["signup-email", "Email address"], ["signup-password", "Password"]]) {

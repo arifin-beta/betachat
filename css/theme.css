@@ -409,8 +409,16 @@ html[data-theme] .msg-row.grouped .msg-bubble.mine { border-top-right-radius: 8p
 html[data-theme] .msg-row.grouped .msg-bubble.theirs { border-top-left-radius: 8px; }
 html[data-theme] .msg-bubble.deleted { background: transparent; border: 1px dashed var(--t-border); color: var(--t-text-3); }
 /* timestamp lives inside the bubble (moved there by ui.js) — floats to the bottom-right like a real messenger */
-html[data-theme] .msg-bubble .msg-time-row { float: right; margin: 8px -2px 0 12px; line-height: 1; gap: 4px; }
-html[data-theme] .msg-bubble .msg-time { font-size: 10.5px; color: var(--t-text-3); margin: 0; }
+/* v189: the timestamp is one atomic chip — "9:31 PM" must never wrap into two
+   lines inside a short bubble (float shrink-to-fit caused it on phones). */
+html[data-theme] .msg-bubble .msg-time-row {
+  float: right; margin: 8px -2px 0 12px; line-height: 1; gap: 4px;
+  flex-wrap: nowrap; white-space: nowrap;
+}
+html[data-theme] .msg-bubble .msg-time { font-size: 10.5px; color: var(--t-text-3); margin: 0; white-space: nowrap; flex: 0 0 auto; }
+html[data-theme] .msg-bubble .msg-time-row .edited-tag,
+html[data-theme] .msg-bubble .msg-time-row .forwarded-tag,
+html[data-theme] .msg-bubble .msg-time-row .read-ticks { white-space: nowrap; flex: 0 0 auto; }
 html[data-theme] .msg-bubble.mine .msg-time { color: rgba(255,255,255,.72); }
 html[data-theme] .msg-bubble .read-ticks { font-size: 12px; line-height: 1; letter-spacing: -.12em; padding-right: .12em; }
 html[data-theme] .msg-bubble .read-ticks.sending { display: inline-flex; align-items: center; letter-spacing: 0; padding-right: 0; }

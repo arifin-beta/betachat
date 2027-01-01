@@ -35,7 +35,7 @@ assert.match(bubbleRule, /display:\s*flow-root;/, "bubble contains its floated t
 assert.match(bubbleRule, /padding:\s*9px 12px 3px;/, "bubble keeps a 3px bottom pad");
 assert.match(
   theme,
-  /html\[data-theme\] \.msg-bubble \.msg-time-row \{ float: right; margin: 8px -2px 0 12px;/,
+  /html\[data-theme\] \.msg-bubble \.msg-time-row \{[\s\S]*?float: right; margin: 8px -2px 0 12px;/,
   "timestamp aligns with the last text line via margin instead of transform"
 );
 
