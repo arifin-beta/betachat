@@ -29,7 +29,7 @@ assert.match(theme, /html\[data-theme\] \.chat-list-retry \{/, "retry card styli
 const start = app.indexOf("function chatListRetryHtml() {");
 const end = app.indexOf("function chatListSkeletonHtml() {", start);
 assert.ok(start >= 0 && end > start);
-const ctx = { chatListLoadFailed: false };
+const ctx = { chatListLoadFailed: false, chatListRetryPresses: 0, escapeHtml: (s) => String(s), myKey: () => "demo" };
 vm.createContext(ctx);
 vm.runInContext(app.slice(start, end) + "\nthis.__mk = chatListRetryHtml;", ctx);
 assert.match(ctx.__mk(), /Still loading your chats/, "slow state title");

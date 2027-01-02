@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "190.0.0";
-const BETACHAT_RELEASE = "v190";
+const BETACHAT_VERSION = "191.0.0";
+const BETACHAT_RELEASE = "v191";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -1339,6 +1339,21 @@ async function restoreAuthenticatedAccount(user, epoch) {
       sidebarUserName.innerHTML = escapeHtml(profileFor(myKey(), username).name) + verifiedBadgeHtml(myKey());
       paintAvatar(avatarMe, myKey(), username);
     } catch (_) {}
+    // v191: showApp() painted the shell with the CACHED name, so the chat-list listener
+    // and device registration were attached under the old key. If the server confirmed a
+    // different name, myKey() changed — re-subscribe under the new key or the user keeps
+    // seeing the previous name's chats. (Same name = nothing to do.)
+    if (keyFor(cached.name) !== keyFor(account.name)) {
+      try { if (chatListListener) { chatListListener.off(); chatListListener = null; } } catch (_) {}
+      clearTimeout(chatListWatchdog);
+      chatListWatchdog = null;
+      chatListSlow = false;
+      chatListLoadFailed = false;
+      chatListRetried = false;
+      chatsLoadedOnce = false;
+      listenToMyChats();
+      try { if (typeof registerThisDevice === "function") registerThisDevice(); } catch (_) {}
+    }
   }
 }
 
@@ -1515,6 +1530,7 @@ function init() {
       chatListLoadFailed = false;
       chatListRetried = false;
       chatsLoadedOnce = false;
+      pendingRestoredChatCode = null;   // v191: the restored chat belonged to the old session
       Object.values(groupListeners).forEach((off) => off());
       Object.values(readListeners).forEach((off) => off());
       Object.values(joinRequestListeners).forEach((off) => off());
@@ -1593,7 +1609,12 @@ function showApp() {
   // Reopen the chat that was on screen before a refresh (same tab only).
   try {
     const remembered = sessionStorage.getItem("betachat-open-chat");
-    if (remembered && !location.search.includes("join=")) openChatWhenReady(remembered, 24);
+    if (remembered && !location.search.includes("join=")) {
+      // v191: remember it too — openChatWhenReady's retry budget (~6s) can expire before a
+      // slow connection delivers the chat list; the first snapshot re-tries from there.
+      pendingRestoredChatCode = remembered;
+      openChatWhenReady(remembered, 24);
+    }
   } catch (_) {}
   paintAvatar(avatarMe, myKey(), username);
   sidebarUserName.innerHTML = escapeHtml(profileFor(myKey(), username).name) + verifiedBadgeHtml(myKey());
@@ -3869,7 +3890,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v190 (" + (d.swNamespace || "betachat-shell-v190") + ")");
+    diagSet("owner-diag-version", "v191 (" + (d.swNamespace || "betachat-shell-v191") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -7090,6 +7111,10 @@ let chatListWatchdog = null;
 let chatListSlow = false;
 let chatListLoadFailed = false;
 let chatListRetried = false;
+// v191: the chat the user was last in, remembered across the slow-boot gap. openChatWhenReady
+// gives up after ~6s, but on a flaky connection the chat list can take far longer; the first
+// usergroups snapshot re-tries with this instead of silently dropping the restored chat.
+let pendingRestoredChatCode = null;
 function listenToMyChats() {
   const chatKey = myKey();
   if (!chatKey) return;
@@ -7107,6 +7132,13 @@ function listenToMyChats() {
     chatListSlow = false;
     chatListLoadFailed = false;
     chatsLoadedOnce = true;    // data is here — stop showing "Loading your chats…"
+    // v191: first real snapshot — if the boot-time openChatWhenReady budget expired while
+    // the list was still loading, give the user's last chat another chance now.
+    if (pendingRestoredChatCode) {
+      const pendingCode = pendingRestoredChatCode;
+      pendingRestoredChatCode = null;
+      openChatWhenReady(pendingCode, 24);
+    }
     const codes = snap.exists() ? Object.keys(snap.val()) : [];
     try { handleInviteLink(); } catch (_) {}
     try { handleProfileLink(); } catch (_) {}
@@ -7227,7 +7259,13 @@ function listenToMyChats() {
         try { ref.off("value", onChatListValue); } catch (_) {}
         ref.on("value", onChatListValue, onChatListError);
         chatListWatchdog = setTimeout(() => {
-          if (!chatsLoadedOnce && myKey() === chatKey) { chatListSlow = true; renderChatList(); }
+          if (!chatsLoadedOnce && myKey() === chatKey) {
+            // v191: the silent re-subscribe didn't help — escalate to a forced connection
+            // reset so a stuck socket can recover before the user has to press Retry.
+            reconnectDatabase();
+            chatListSlow = true;
+            renderChatList();
+          }
         }, 8000);
       } else {
         chatListSlow = true;
@@ -7236,7 +7274,16 @@ function listenToMyChats() {
     }, 8000);
   }
 }
+// v191: a stuck RTDB websocket (half-open socket on flaky mobile networks) never fires the
+// value callback and never fires the error callback either — a plain re-subscribe on the same
+// dead connection changes nothing. Dropping and re-opening the connection forces a fresh
+// handshake so the queued reads can actually complete.
+function reconnectDatabase() {
+  try { db.goOffline(); } catch (_) {}
+  setTimeout(() => { try { db.goOnline(); } catch (_) {} }, 150);
+}
 function retryListenToChats() {
+  chatListRetryPresses++;   // v191: second press escalates the card to "Reload page"
   clearTimeout(chatListWatchdog);
   chatListRetried = false;
   chatListSlow = false;
@@ -7246,12 +7293,15 @@ function retryListenToChats() {
   Object.keys(groupListeners || {}).forEach((code) => { try { groupListeners[code](); } catch (_) {} delete groupListeners[code]; });
   currentGroupsCache = {};
   renderChatList();
+  reconnectDatabase();   // v191: Retry must be able to fix a stuck socket, not just re-attach
   listenToMyChats();
 }
 if (typeof chatListEl !== "undefined" && chatListEl) {
   chatListEl.addEventListener("click", (e) => {
-    const btn = e.target && e.target.closest ? e.target.closest("[data-chat-list-retry]") : null;
-    if (btn) retryListenToChats();
+    if (!e.target || !e.target.closest) return;
+    if (e.target.closest("[data-chat-list-retry]")) { retryListenToChats(); return; }
+    // v191: escalation — a full reload clears any stuck state a soft retry cannot reach.
+    if (e.target.closest("[data-chat-list-reload]")) { try { location.reload(); } catch (_) {} }
   });
 }
 
@@ -10009,6 +10059,8 @@ function messageRowMotion(id, arrivingMessageIds) {
 }
 
 function openChat(code) {
+  // v191: the restored-chat retry no longer needs to fire once the chat is actually open.
+  if (typeof pendingRestoredChatCode !== "undefined" && pendingRestoredChatCode === code) pendingRestoredChatCode = null;
   setSendStatus("", ""); // v99: a refused send in chat A must not reappear as chat B's banner
   if (typeof tryItDone === "function") tryItDone("open");
   if (searchBar && !searchBar.classList.contains("hidden")) { searchBar.classList.add("hidden"); searchInput.value = ""; searchQuery = ""; resetSearchFilters(); }
@@ -14745,11 +14797,18 @@ if (typeof setInterval === "function") setInterval(() => {
 
 // 8) Loading skeletons + richer empty states.
 // v190: shown instead of the skeleton when the chat list listener stalls or fails.
+// v191: also shows WHICH key is being listened to (diagnostics from a screenshot) and
+// escalates — first press re-subscribes, second press reloads the whole page.
+let chatListRetryPresses = 0;
 function chatListRetryHtml() {
   const title = chatListLoadFailed ? "Couldn't load your chats." : "Still loading your chats…";
+  const key = (typeof myKey === "function" && myKey()) ? myKey() : "?";
+  const btn = chatListRetryPresses >= 1
+    ? '<button type="button" class="button small" data-chat-list-reload>Reload page</button>'
+    : '<button type="button" class="button small" data-chat-list-retry>Retry</button>';
   return '<div class="chat-list-retry" role="alert"><strong>' + title + '</strong>' +
-    '<span>Check your connection, then try again.</span>' +
-    '<button type="button" class="button small" data-chat-list-retry>Retry</button></div>';
+    '<span>Check your connection, then try again.</span>' + btn +
+    '<span class="chat-list-retry-diag">watching usergroups/' + escapeHtml(key) + '</span></div>';
 }
 function chatListSkeletonHtml() {
   let rows = "";

@@ -2857,3 +2857,8 @@ html[data-theme] .chat-list-retry {
 html[data-theme] .chat-list-retry strong { color: var(--t-text); font-size: 14px; font-weight: 700; }
 html[data-theme] .chat-list-retry span { color: var(--t-text-2); font-size: 12.5px; line-height: 1.45; }
 html[data-theme] .chat-list-retry .button { margin-top: 4px; padding: 9px 20px; font-size: 13px; }
+/* v191: tiny diagnostics line so a screenshot tells us WHICH key the listener watches. */
+html[data-theme] .chat-list-retry-diag {
+  font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  font-size: 10.5px; color: var(--t-text-2); opacity: .75; word-break: break-all;
+}
