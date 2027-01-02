@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "191.0.0";
-const BETACHAT_RELEASE = "v191";
+const BETACHAT_VERSION = "192.0.0";
+const BETACHAT_RELEASE = "v192";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -3890,7 +3890,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v191 (" + (d.swNamespace || "betachat-shell-v191") + ")");
+    diagSet("owner-diag-version", "v192 (" + (d.swNamespace || "betachat-shell-v192") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -15247,15 +15247,42 @@ function applyEditInput(msgId) {
   const bubble = row.querySelector(".msg-bubble");
   if (!bubble) { activeEdit = null; return; }
   const value = activeEdit.value != null ? activeEdit.value : (m.text || "");
-  bubble.innerHTML = `<input class="msg-edit-input" value="${escapeAttr(value)}" />`;
+  // v192: a single-line <input> crushes long/multi-line messages into one scrolling line
+  // and loses every newline on save. A textarea keeps the shape of the edit, grows with
+  // the content (capped, then scrolls), and Enter commits while Shift+Enter adds a line.
+  bubble.innerHTML = `<textarea class="msg-edit-input" rows="1" spellcheck="true">${escapeHtml(value)}</textarea>` +
+    `<div class="msg-edit-actions">` +
+    `<button type="button" class="msg-edit-save" data-edit-save>Save</button>` +
+    `<button type="button" class="msg-edit-cancel" data-edit-cancel>Cancel</button>` +
+    `</div>`;
   const input = bubble.querySelector(".msg-edit-input");
+  const autoGrow = () => {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 220) + "px";
+  };
   input.focus();
   try { input.setSelectionRange(input.value.length, input.value.length); } catch (_) {}
-  input.addEventListener("input", () => { if (activeEdit && activeEdit.msgId === msgId) activeEdit.value = input.value; });
+  input.addEventListener("input", () => { if (activeEdit && activeEdit.msgId === msgId) activeEdit.value = input.value; autoGrow(); });
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); commitEdit(msgId); }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commitEdit(msgId); }
+    if (e.key === "Enter" && e.shiftKey) {
+      // Insert the newline at the cursor, not at the end of the text.
+      e.preventDefault();
+      const s = input.selectionStart, en = input.selectionEnd;
+      input.value = input.value.slice(0, s) + "\n" + input.value.slice(en);
+      input.setSelectionRange(s + 1, s + 1);
+      if (activeEdit && activeEdit.msgId === msgId) activeEdit.value = input.value;
+      autoGrow();
+    }
     if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
   });
+  // v192: Save/Cancel must not blur the textarea first — a real blur cancels the edit,
+  // and preventDefault on mousedown keeps focus (and activeEdit) alive until the click lands.
+  bubble.querySelector("[data-edit-save]").addEventListener("mousedown", (e) => e.preventDefault());
+  bubble.querySelector("[data-edit-cancel]").addEventListener("mousedown", (e) => e.preventDefault());
+  bubble.querySelector("[data-edit-save]").addEventListener("click", () => commitEdit(msgId));
+  bubble.querySelector("[data-edit-cancel]").addEventListener("click", () => cancelEdit());
+  autoGrow();
   // A blur caused by a re-render destroying this input (isConnected === false)
   // must NOT cancel the edit — renderMessages() re-applies it. Only a real user
   // blur (input still in the DOM) cancels.

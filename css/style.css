@@ -320,6 +320,12 @@ a.chat-settings-row, a.chat-settings-row:visited, a.chat-settings-row:hover { te
 .search-no-results { text-align: center; color: var(--muted-dim); font-size: 13px; padding: 24px; }
 
 .msg-edit-input { font-size: 16px; font-family: inherit; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--border-solid); background: var(--surface); color: var(--ivory); width: 100%; min-width: 160px; }
+/* v192: the edit field is a textarea now — long/multi-line edits keep their shape and
+   grow with the content instead of collapsing into one scrolling line. */
+textarea.msg-edit-input { display: block; resize: none; overflow-y: auto; line-height: 1.4; max-height: 220px; }
+.msg-edit-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.msg-edit-actions button { font-size: 12px; font-family: inherit; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--border-solid); background: none; color: var(--muted); cursor: pointer; }
+.msg-edit-actions .msg-edit-save { background: var(--green); border-color: var(--green); color: #fff; }
 .edited-tag { font-size: 10px; color: var(--muted-dim); margin-left: 3px; }
 
 .member-row { display: flex; align-items: center; gap: 10px; }
