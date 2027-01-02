@@ -13,6 +13,8 @@
   const navBtns = Array.from(document.querySelectorAll("#bottom-nav .bottom-nav-btn"));
   const nav = $("bottom-nav");
   const filterEmpty = $("chat-filter-empty");
+  const filterEmptyTitle = $("chat-filter-empty-title");
+  const filterEmptyCopy = $("chat-filter-empty-copy");
   const menuBackdrop = $("modal-sidebar-menu-backdrop");
   const friendsBackdrop = $("modal-friends-backdrop");
   if (!sidebar || !chatList) return;
@@ -23,10 +25,10 @@
 
   // ---- filter chips (All / Chats / Groups / Stories) ----
   const EMPTY_COPY = {
-    dm: "<strong>No direct chats yet</strong>Start one from the compose button.",
-    group: "<strong>No groups yet</strong>Create a group or join one with an invite code.",
-    unread: "<strong>You're all caught up</strong>New messages will show up here.",
-    pinned: "<strong>No pinned chats yet</strong>Pin a chat to keep it here.",
+    dm: ["No direct chats yet", "Start one from the compose button."],
+    group: ["No groups yet", "Create a group or join one with an invite code."],
+    unread: ["You're all caught up", "New messages will show up here."],
+    pinned: ["No pinned chats yet", "Pin a chat to keep it here."],
   };
   function currentFilter() { return sidebar.dataset.filter || "all"; }
   function syncStoriesPanel(name) {
@@ -82,9 +84,23 @@
       else if (k === "group") visible++;
     });
     const show = rows.length > 0 && visible === 0;
-    filterEmpty.innerHTML = show ? EMPTY_COPY[f] : "";
+    if (show) {
+      const [title, copy] = EMPTY_COPY[f];
+      if (filterEmptyTitle && filterEmptyTitle.textContent !== title) filterEmptyTitle.textContent = title;
+      if (filterEmptyCopy && filterEmptyCopy.textContent !== copy) filterEmptyCopy.textContent = copy;
+    }
     filterEmpty.classList.toggle("hidden", !show);
   }
+  filterEmpty?.addEventListener("click", (event) => {
+    if (!event.target.closest(".chat-filter-reset")) return;
+    const search = $("chat-list-search");
+    if (search?.value) {
+      search.value = "";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    setFilter("all");
+    $("chat-filter-all")?.focus();
+  });
   chips.forEach((c) => {
     c.addEventListener("click", () => setFilter(c.dataset.filter));
     c.addEventListener("keydown", (event) => {

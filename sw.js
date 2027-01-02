@@ -249,28 +249,28 @@
 // v148: speed & safety — the heavy owner dashboard presenter/CSS, admin dashboard
 //       and QR library are no longer precached or parsed at boot; they load on
 //       first use and are cached at runtime. Same versioned-URL rules.
-const CACHE_NAME = "betachat-shell-v196";
+const CACHE_NAME = "betachat-shell-v197";
 const SHELL_URLS = [
   "./",
   "./index.html",
-  "./css/style.css?v=196.0.0",
-  "./css/theme.css?v=196.0.0",
+  "./css/style.css?v=197.0.0",
+  "./css/theme.css?v=197.0.0",
   "./js/config.js",
-  "./js/boot-guard.js?v=196.0.0",
-  "./js/permissions.js?v=196.0.0",
-  "./js/audit-log.js?v=196.0.0",
-  "./js/notify.js?v=196.0.0",
-  "./js/sparkline.js?v=196.0.0",
-  "./js/birthdays.js?v=196.0.0",
-  "./js/anniversaries.js?v=196.0.0",
-  "./js/voicenotes.js?v=196.0.0",
-  "./js/app.js?v=196.0.0",
-  "./js/ui.js?v=196.0.0",
+  "./js/boot-guard.js?v=197.0.0",
+  "./js/permissions.js?v=197.0.0",
+  "./js/audit-log.js?v=197.0.0",
+  "./js/notify.js?v=197.0.0",
+  "./js/sparkline.js?v=197.0.0",
+  "./js/birthdays.js?v=197.0.0",
+  "./js/anniversaries.js?v=197.0.0",
+  "./js/voicenotes.js?v=197.0.0",
+  "./js/app.js?v=197.0.0",
+  "./js/ui.js?v=197.0.0",
   "./manifest.json",
-  "./icons/icon-192.png?v=196.0.0",
-  "./icons/icon-512.png?v=196.0.0",
-  "./icons/icon-180.png?v=196.0.0",
-  "./icons/icon-maskable-512.png?v=196.0.0",
+  "./icons/icon-192.png?v=197.0.0",
+  "./icons/icon-512.png?v=197.0.0",
+  "./icons/icon-180.png?v=197.0.0",
+  "./icons/icon-maskable-512.png?v=197.0.0",
 ];
 
 self.addEventListener("install", (event) => {

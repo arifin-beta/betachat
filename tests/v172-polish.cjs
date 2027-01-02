@@ -45,7 +45,7 @@ assert.ok(html.includes('<div class="whatsnew-item"><strong>v172</strong>'), "Wh
 // Pinned filter chip + CSS + ui.js empty state
 assert.ok(html.includes('id="chat-filter-pinned"') && html.includes('data-filter="pinned"'), "Pinned chip present");
 assert.ok(css.includes('.sidebar[data-filter="pinned"] .chat-row:not(.chat-row-pinned)'), "Pinned filter hides non-pinned rows");
-assert.ok(ui.includes('pinned: "<strong>No pinned chats yet</strong>') && ui.includes('f === "pinned"'), "ui.js handles the Pinned filter");
+assert.ok(ui.includes('pinned: ["No pinned chats yet"') && ui.includes('f === "pinned"'), "ui.js handles the Pinned filter");
 
 // CSS gates
 assert.match(css, /\.chat-row-unread-badge \{/, "unread badge styled");

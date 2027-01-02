@@ -3352,7 +3352,24 @@ html[data-theme] .composer-emoji-picker {
   color: var(--t-text);
   box-shadow: var(--t-shadow);
 }
-html[data-theme] .composer-emoji-picker label { flex-shrink: 0; font-size: 13px; font-weight: 700; }
+html[data-theme] .composer-emoji-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+html[data-theme] .composer-emoji-picker label { font-size: 14px; font-weight: 700; }
+html[data-theme] .composer-emoji-header .icon-btn {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  color: var(--t-text-2);
+}
+html[data-theme] .composer-emoji-header .icon-btn svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+html[data-theme] .composer-emoji-header .icon-btn:hover { background: var(--t-surface-3); }
 html[data-theme] .composer .composer-emoji-picker .input {
   order: 0;
   flex-shrink: 0;
@@ -3367,6 +3384,11 @@ html[data-theme] .composer-emoji-results { min-height: 0; overflow-y: auto; over
 html[data-theme] .composer-emoji-results h3 { margin: 10px 0 6px; color: var(--t-text-2); font-size: 12px; font-weight: 700; }
 html[data-theme] .composer-emoji-results h3:first-child { margin-top: 0; }
 html[data-theme] .composer-emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+html[data-theme] .composer-emoji-grid.composer-emoji-recents {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--t-border);
+}
 html[data-theme] .composer-emoji-grid button {
   display: grid;
   place-items: center;
@@ -3411,8 +3433,12 @@ html[data-theme][data-skin="love"] .chat-filter-empty {
   color: var(--t-text-2);
 }
 html[data-theme][data-skin="love"] .chat-filter-empty strong { color: var(--t-text); }
+html[data-theme] .chat-filter-empty p { margin: 0; }
+html[data-theme] .chat-filter-empty .chat-filter-reset { display: flex; width: fit-content; min-height: 44px; margin: 12px auto 0; }
 
 @media (max-width: 720px) {
+  html[data-theme] .composer-emoji-picker { gap: 4px; padding: 6px 10px 10px; }
+  html[data-theme] .composer-emoji-header label { padding-inline-start: 2px; }
   html[data-theme] .composer .emoji-toggle { flex-basis: 44px; width: 44px; min-height: 44px; }
   html[data-theme] .composer textarea.input { font-size: 16px; }
   html[data-theme][data-skin="love"] .chat-row { min-height: 68px; }

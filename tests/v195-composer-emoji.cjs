@@ -35,6 +35,8 @@ assert.ok(start >= 0 && end > start);
         const chatView = el("chat-view");
         const draftInput = el("draft-input");
         let activeChatCode = "test-chat";
+        window.emojiAccount = "emoji-test";
+        const myKey = () => window.emojiAccount;
         window.inputs = 0;
         draftInput.addEventListener("input", () => window.inputs++);
         ${app.slice(start, end)}
@@ -51,9 +53,11 @@ assert.ok(start >= 0 && end > start);
       assert.equal(await toggle.getAttribute("aria-expanded"), "true");
       await search.fill("not an emoji");
       assert.match(await picker.getByRole("status").textContent(), /No matching emoji/);
-      await search.fill("sparkling heart");
+      await search.fill("heart sparkling");
       const choice = picker.getByRole("button", { name: "Sparkling heart" });
-      assert.equal(await picker.getByRole("button").count(), 1);
+      assert.equal(await picker.locator(".composer-emoji-grid button").count(), 1);
+      await page.keyboard.press("ArrowDown");
+      assert.equal(await choice.evaluate((el) => document.activeElement === el), true);
       const bounds = await picker.boundingBox();
       assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width);
       const searchBox = await search.boundingBox();
@@ -68,6 +72,16 @@ assert.ok(start >= 0 && end > start);
       await page.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
       assert.equal(await draft.inputValue(), "Hi there");
 
+      await toggle.click();
+      assert.equal(await picker.getByRole("heading").first().textContent(), "Recently used");
+      assert.equal(await picker.locator(".composer-emoji-grid button").first().getAttribute("aria-label"), "Sparkling heart");
+      await picker.getByRole("button", { name: "Close emoji picker" }).click();
+      assert.equal(await toggle.evaluate((el) => document.activeElement === el), true);
+      await page.evaluate(() => { window.emojiAccount = "other-account"; });
+      await toggle.click();
+      assert.equal(await picker.getByRole("heading", { name: "Recently used" }).count(), 0);
+      await picker.getByRole("button", { name: "Close emoji picker" }).click();
+
       await draft.fill("x".repeat(4000));
       await toggle.click();
       await picker.getByRole("button", { name: "Smiling face", exact: true }).click();
@@ -79,7 +93,44 @@ assert.ok(start >= 0 && end > start);
       assert.deepEqual(errors, []);
       await page.close();
     }
-    console.log("PASS: emoji search, no-results, caret insertion, max length, Escape, and touch targets at 320/390/1440px");
+    const listPage = await browser.newPage({ viewport: { width: 390, height: 820 }, reducedMotion: "reduce" });
+    await listPage.route("**/*", (route) => {
+      const request = route.request();
+      return request.url().startsWith("file:") && request.resourceType() !== "script" ? route.continue() : route.abort();
+    });
+    await listPage.goto(pathToFileURL(path.join(root, "index.html")).href);
+    await listPage.evaluate(() => {
+      Object.assign(document.documentElement.dataset, { theme: "light", skin: "love", style: "native" });
+      document.querySelectorAll("#screen-login, #screen-splash").forEach((el) => el.classList.add("hidden"));
+      document.getElementById("screen-app").classList.remove("hidden");
+      const row = document.createElement("div");
+      row.className = "chat-row";
+      row.dataset.kind = "dm";
+      row.textContent = "Test chat";
+      document.getElementById("chat-list").append(row);
+    });
+    await listPage.addScriptTag({ content: fs.readFileSync(path.join(root, "js/ui.js"), "utf8") });
+    await listPage.getByRole("tab", { name: "Groups" }).click();
+    const resetFilter = listPage.getByRole("button", { name: "Show all chats" });
+    const resetBounds = await resetFilter.boundingBox();
+    const navBounds = await listPage.locator("#bottom-nav").boundingBox();
+    assert.ok(resetBounds.height >= 44 && resetBounds.y + resetBounds.height < navBounds.y);
+    await resetFilter.focus();
+    await listPage.evaluate(() => {
+      document.querySelector("#chat-list .chat-row").textContent = "Updated chat";
+      const search = document.getElementById("chat-list-search");
+      search.value = "Alice";
+      search.addEventListener("input", () => { window.searchReset = search.value === ""; }, { once: true });
+    });
+    assert.equal(await resetFilter.evaluate((el) => document.activeElement === el), true);
+    await resetFilter.click();
+    assert.equal(await listPage.evaluate(() => window.searchReset), true);
+    const allChats = listPage.getByRole("tab", { name: "All", exact: true });
+    assert.equal(await allChats.getAttribute("aria-selected"), "true");
+    assert.equal(await allChats.evaluate((el) => document.activeElement === el), true);
+    assert.equal(await resetFilter.isVisible(), false);
+    await listPage.close();
+    console.log("PASS: emoji history, account isolation, search, editing, keyboard and touch targets; mobile empty-filter recovery");
   } finally {
     await browser.close();
   }

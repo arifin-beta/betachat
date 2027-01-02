@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "196.0.0";
-const BETACHAT_RELEASE = "v196";
+const BETACHAT_VERSION = "197.0.0";
+const BETACHAT_RELEASE = "v197";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -1094,33 +1094,61 @@ const emojiPicker = el("composer-emoji-picker");
 const emojiSearch = el("composer-emoji-search");
 const emojiResults = el("composer-emoji-results");
 const emojiStatus = el("composer-emoji-status");
+const emojiClose = el("composer-emoji-close");
 const COMPOSER_EMOJIS = [
   ["Smileys", [
     ["😊", "Smiling face"], ["😂", "Laughing tears of joy"], ["🥰", "Smiling face with hearts"],
     ["😍", "Heart eyes"], ["😉", "Wink"], ["😎", "Sunglasses"], ["🥺", "Pleading face"],
     ["😭", "Crying face"], ["🤔", "Thinking face"], ["😴", "Sleepy face"],
+    ["😅", "Grinning sweat relieved"], ["🙃", "Upside down face"], ["🤗", "Hugging face"], ["🤩", "Star struck"],
   ]],
   ["Hearts", [
     ["❤️", "Red heart"], ["🩷", "Pink heart"], ["💗", "Growing heart"], ["💖", "Sparkling heart"],
     ["💕", "Two hearts"], ["💞", "Revolving hearts"], ["🤍", "White heart"], ["💔", "Broken heart"],
+    ["💌", "Love letter"], ["😘", "Face blowing a kiss"], ["💝", "Heart with ribbon"],
   ]],
   ["Gestures and celebration", [
     ["👍", "Thumbs up"], ["👏", "Clapping hands"], ["🫶", "Heart hands"], ["🙏", "Folded hands thanks"],
     ["👋", "Waving hello"], ["🙌", "Raised hands"], ["🎉", "Party popper"], ["✨", "Sparkles"],
     ["🔥", "Fire"], ["🌹", "Rose flower"], ["🎂", "Birthday cake"], ["🎁", "Gift"],
+    ["💯", "Hundred points"], ["✅", "Check mark done"], ["👀", "Eyes look"], ["🤝", "Handshake"],
   ]],
 ];
+const composerEmojiNames = new Map(COMPOSER_EMOJIS.flatMap(([, choices]) => choices));
+const MAX_RECENT_EMOJIS = 8;
+
+function readRecentComposerEmojis(key) {
+  if (!key) return [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(key));
+    if (!Array.isArray(stored)) return [];
+    return [...new Set(stored.filter((emoji) => composerEmojiNames.has(emoji)))].slice(0, MAX_RECENT_EMOJIS);
+  } catch (_) { return []; }
+}
+
+function composerEmojiHistoryKey() {
+  const account = myKey();
+  return account ? `betachat-emoji-recent-${account}` : "";
+}
 
 function renderComposerEmojis() {
-  const query = emojiSearch.value.trim().toLowerCase();
+  const words = emojiSearch.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const recent = words.length ? [] : readRecentComposerEmojis(composerEmojiHistoryKey());
+  const groups = recent.length
+    ? [["Recently used", recent.map((emoji) => [emoji, composerEmojiNames.get(emoji)])], ...COMPOSER_EMOJIS]
+    : COMPOSER_EMOJIS;
   const sections = [];
-  for (const [category, emojis] of COMPOSER_EMOJIS) {
-    const matches = emojis.filter(([emoji, name]) => `${emoji} ${name} ${category}`.toLowerCase().includes(query));
+  for (const [category, emojis] of groups) {
+    const matches = emojis.filter(([emoji, name]) => {
+      const description = `${emoji} ${name} ${category}`.toLowerCase();
+      return words.every((word) => description.includes(word));
+    });
     if (!matches.length) continue;
     const heading = document.createElement("h3");
     heading.textContent = category;
     const grid = document.createElement("div");
     grid.className = "composer-emoji-grid";
+    if (category === "Recently used") grid.classList.add("composer-emoji-recents");
     for (const [emoji, name] of matches) {
       const button = document.createElement("button");
       button.type = "button";
@@ -1152,6 +1180,7 @@ function fitComposerEmojis() {
 }
 
 if (emojiToggle && emojiPicker && emojiSearch && emojiResults && emojiStatus) {
+  emojiClose?.addEventListener("click", () => closeComposerEmojis(true));
   emojiToggle.addEventListener("click", (event) => {
     if (!activeChatCode || draftInput.disabled || draftInput.readOnly) return;
     if (!emojiPicker.classList.contains("hidden")) { closeComposerEmojis(); return; }
@@ -1170,6 +1199,13 @@ if (emojiToggle && emojiPicker && emojiSearch && emojiResults && emojiStatus) {
     composerResize.observe(chatView);
   }
   emojiSearch.addEventListener("input", renderComposerEmojis);
+  emojiSearch.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" || event.isComposing) return;
+    const first = emojiResults.querySelector("button");
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+  });
   emojiResults.addEventListener("click", (event) => {
     const emoji = event.target.closest("button[data-emoji]")?.dataset.emoji;
     if (!emoji || !activeChatCode || draftInput.disabled || draftInput.readOnly) return;
@@ -1185,6 +1221,11 @@ if (emojiToggle && emojiPicker && emojiSearch && emojiResults && emojiStatus) {
     if (!document.execCommand?.("insertText", false, emoji)) {
       draftInput.setRangeText(emoji, selectionStart, selectionEnd, "end");
       draftInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    const key = composerEmojiHistoryKey();
+    if (key) {
+      const recent = readRecentComposerEmojis(key).filter((item) => item !== emoji);
+      try { localStorage.setItem(key, JSON.stringify([emoji, ...recent].slice(0, MAX_RECENT_EMOJIS))); } catch (_) {}
     }
   });
   document.addEventListener("click", (event) => {
@@ -3997,7 +4038,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v196 (" + (d.swNamespace || "betachat-shell-v196") + ")");
+    diagSet("owner-diag-version", "v197 (" + (d.swNamespace || "betachat-shell-v197") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
