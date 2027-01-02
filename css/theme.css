@@ -2848,3 +2848,12 @@ html[data-theme] .msg-bubble.has-jumbo-emoji .msg-text {
 @media (prefers-reduced-motion: reduce) {
   html[data-theme] .msg-bubble.has-jumbo-emoji .msg-text { animation: none; }
 }
+/* v190: chat list retry card (shown when the usergroups listener stalls/fails). */
+html[data-theme] .chat-list-retry {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  margin: 26px auto 18px; padding: 20px 18px; max-width: 300px; text-align: center;
+  border: 1px solid var(--t-border); border-radius: 18px; background: var(--t-surface-2);
+}
+html[data-theme] .chat-list-retry strong { color: var(--t-text); font-size: 14px; font-weight: 700; }
+html[data-theme] .chat-list-retry span { color: var(--t-text-2); font-size: 12.5px; line-height: 1.45; }
+html[data-theme] .chat-list-retry .button { margin-top: 4px; padding: 9px 20px; font-size: 13px; }

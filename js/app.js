@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "189.0.0";
-const BETACHAT_RELEASE = "v189";
+const BETACHAT_VERSION = "190.0.0";
+const BETACHAT_RELEASE = "v190";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -1509,6 +1509,12 @@ function init() {
       stopRolesListener();
       try { if (typeof stopPrefsSync === "function") stopPrefsSync(); } catch (_) {}
       if (chatListListener) { chatListListener.off(); chatListListener = null; }
+      clearTimeout(chatListWatchdog);
+      chatListWatchdog = null;
+      chatListSlow = false;
+      chatListLoadFailed = false;
+      chatListRetried = false;
+      chatsLoadedOnce = false;
       Object.values(groupListeners).forEach((off) => off());
       Object.values(readListeners).forEach((off) => off());
       Object.values(joinRequestListeners).forEach((off) => off());
@@ -3863,7 +3869,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v189 (" + (d.swNamespace || "betachat-shell-v189") + ")");
+    diagSet("owner-diag-version", "v190 (" + (d.swNamespace || "betachat-shell-v190") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -7078,14 +7084,32 @@ function handleProfileLink() {
 
 let chatsLoadedOnce = false;   // true once the first usergroups snapshot has arrived
 let deletingGroupCode = null;  // v95: set while WE delete a group, so the removal path doesn't toast as if we were kicked
+// v190: the chat list must never spin on a skeleton forever. These track a stalled or
+// failed usergroups listener so the list can auto-retry and then offer a Retry button.
+let chatListWatchdog = null;
+let chatListSlow = false;
+let chatListLoadFailed = false;
+let chatListRetried = false;
 function listenToMyChats() {
-  const ref = db.ref("usergroups/" + myKey());
+  const chatKey = myKey();
+  if (!chatKey) return;
+  const ref = db.ref("usergroups/" + chatKey);
   chatListListener = ref;
-  ref.on("value", (snap) => {
+  const onChatListError = (err) => {
+    console.warn("[betachat] chat list listener failed:", err && err.message ? err.message : err);
+    clearTimeout(chatListWatchdog);
+    if (chatsLoadedOnce) return;
+    chatListLoadFailed = true;
+    renderChatList();
+  };
+  const onChatListValue = (snap) => {
+    clearTimeout(chatListWatchdog);
+    chatListSlow = false;
+    chatListLoadFailed = false;
     chatsLoadedOnce = true;    // data is here — stop showing "Loading your chats…"
     const codes = snap.exists() ? Object.keys(snap.val()) : [];
-    handleInviteLink();
-    handleProfileLink();
+    try { handleInviteLink(); } catch (_) {}
+    try { handleProfileLink(); } catch (_) {}
     // clean up listeners for groups no longer in list
     let dropped = false;
     Object.keys(groupListeners).forEach((code) => {
@@ -7190,6 +7214,44 @@ function listenToMyChats() {
         readListeners[code] = () => rref.off("value", rcb);
       }
     });
+  };
+  ref.on("value", onChatListValue, onChatListError);
+  // v190 watchdog: one silent re-subscribe after 8s, then a Retry card instead of an
+  // endless skeleton (e.g. a blocked/stalled Realtime Database socket on this network).
+  clearTimeout(chatListWatchdog);
+  if (!chatsLoadedOnce) {
+    chatListWatchdog = setTimeout(() => {
+      if (chatsLoadedOnce || !myKey() || myKey() !== chatKey) return;
+      if (!chatListRetried) {
+        chatListRetried = true;
+        try { ref.off("value", onChatListValue); } catch (_) {}
+        ref.on("value", onChatListValue, onChatListError);
+        chatListWatchdog = setTimeout(() => {
+          if (!chatsLoadedOnce && myKey() === chatKey) { chatListSlow = true; renderChatList(); }
+        }, 8000);
+      } else {
+        chatListSlow = true;
+        renderChatList();
+      }
+    }, 8000);
+  }
+}
+function retryListenToChats() {
+  clearTimeout(chatListWatchdog);
+  chatListRetried = false;
+  chatListSlow = false;
+  chatListLoadFailed = false;
+  chatsLoadedOnce = false;
+  try { if (chatListListener) { chatListListener.off(); chatListListener = null; } } catch (_) {}
+  Object.keys(groupListeners || {}).forEach((code) => { try { groupListeners[code](); } catch (_) {} delete groupListeners[code]; });
+  currentGroupsCache = {};
+  renderChatList();
+  listenToMyChats();
+}
+if (typeof chatListEl !== "undefined" && chatListEl) {
+  chatListEl.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("[data-chat-list-retry]") : null;
+    if (btn) retryListenToChats();
   });
 }
 
@@ -7334,9 +7396,12 @@ function renderChatList() {
     let empty = chatListEl.querySelector(".empty-list-msg");
     const loadingChats = !chatQuery && !chatsLoadedOnce;
     const emptyClass = "empty-list-msg" + (chatQuery ? " search-empty-list no-results" : "") + (loadingChats ? " loading-list" : "");
+    const chatListRetryCard = loadingChats && (chatListLoadFailed || chatListSlow)
+      ? (typeof chatListRetryHtml === "function" ? chatListRetryHtml() : "Loading your chats…")
+      : null;
     const emptyHtml = chatQuery ? noResultsInnerHtml(chatQuery)
       : (loadingChats
-        ? (typeof chatListSkeletonHtml === "function" ? chatListSkeletonHtml() : "Loading your chats…")
+        ? (chatListRetryCard || (typeof chatListSkeletonHtml === "function" ? chatListSkeletonHtml() : "Loading your chats…"))
         : (typeof chatListEmptyHtml === "function" ? chatListEmptyHtml() : "No chats yet. Create one or join with an invite code."));
     const sig = emptyClass + "\u0001" + emptyHtml;
     if (!empty) {
@@ -14679,6 +14744,13 @@ if (typeof setInterval === "function") setInterval(() => {
 }, 15000);
 
 // 8) Loading skeletons + richer empty states.
+// v190: shown instead of the skeleton when the chat list listener stalls or fails.
+function chatListRetryHtml() {
+  const title = chatListLoadFailed ? "Couldn't load your chats." : "Still loading your chats…";
+  return '<div class="chat-list-retry" role="alert"><strong>' + title + '</strong>' +
+    '<span>Check your connection, then try again.</span>' +
+    '<button type="button" class="button small" data-chat-list-retry>Retry</button></div>';
+}
 function chatListSkeletonHtml() {
   let rows = "";
   for (let i = 0; i < 6; i++) {
