@@ -2862,3 +2862,564 @@ html[data-theme] .chat-list-retry-diag {
   font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;
   font-size: 10.5px; color: var(--t-text-2); opacity: .75; word-break: break-all;
 }
+
+/* =====================================================================
+   v194: 💗 Love theme polish — the romantic finish pass.
+   Everything here is scoped to the Love skin and built from its tokens
+   (--t-accent, --love-gold, --party-grad, --t-bubble-*) so light and dark
+   both stay readable. Nothing outside [data-skin="love"] changes.
+   ===================================================================== */
+html[data-theme="light"][data-skin="love"] {
+  --love-hairline: color-mix(in srgb, #a8762c 28%, #f5c8da);
+  --love-hairline-strong: color-mix(in srgb, #a8762c 48%, #f5c8da);
+  --love-gold-ink: #8a5d1f;
+  --love-backdrop: rgba(78, 22, 48, .38);
+  --love-surface-tint: linear-gradient(180deg, #fffbfd 0%, #fff4f9 100%);
+  --love-pop-bg: rgba(255, 251, 253, .98);
+  --love-composer-bg: #fffbfd;
+  --love-nav-bg: rgba(255, 247, 251, .93);
+  --love-primary: linear-gradient(135deg, #a82e61, #942756);
+  --love-shadow: 0 14px 36px rgba(150, 46, 92, .14);
+}
+html[data-theme="dark"][data-skin="love"] {
+  --love-hairline: color-mix(in srgb, #e8c088 24%, #5b3240);
+  --love-hairline-strong: color-mix(in srgb, #e8c088 48%, #5b3240);
+  --love-gold-ink: #e8c088;
+  --love-backdrop: rgba(16, 5, 10, .72);
+  --love-surface-tint: linear-gradient(180deg, #2e1a22 0%, #26161d 100%);
+  --love-pop-bg: rgba(45, 26, 34, .98);
+  --love-composer-bg: #2b1921;
+  --love-nav-bg: rgba(34, 20, 26, .94);
+  --love-primary: linear-gradient(135deg, #984264, #7b3252);
+  --love-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+}
+
+/* Sidebar: the rose-gold ribbon the neutral refresh had washed out, plus a
+   blush wash and a locket-style user chip. */
+html[data-theme][data-skin="love"] .sidebar {
+  background:
+    var(--party-stripe) top / 100% 4px no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--t-accent) 5%, var(--t-surface)) 0%, var(--t-surface) 190px);
+  border-right-color: var(--love-hairline);
+}
+html[data-theme][data-skin="love"] .sidebar-top {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--t-accent) 10%, var(--t-surface)), color-mix(in srgb, var(--t-surface) 88%, transparent) 82%);
+}
+html[data-theme][data-skin="love"] .sidebar-user {
+  border-color: var(--love-hairline);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--t-accent) 9%, var(--t-surface-2)), var(--t-surface-2));
+}
+html[data-theme][data-skin="love"] .sidebar-topbar .icon-btn:hover {
+  background: color-mix(in srgb, var(--t-accent) 12%, transparent);
+  color: var(--t-accent-strong);
+}
+html[data-theme][data-skin="love"] .sidebar-new .button {
+  background: var(--love-primary) !important;
+  box-shadow: 0 8px 22px var(--t-accent-glow), inset 0 1px 0 rgba(255, 255, 255, .26);
+}
+
+/* Chat list rows join the card rhythm the workspace refresh had reserved for the
+   other skins, finished with a gold edge and a rose wash. */
+html[data-theme][data-skin="love"] .chat-row {
+  gap: 12px;
+  min-height: 72px;
+  margin-bottom: 4px;
+  padding: 11px 12px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  transition: background-color 160ms ease, border-color 160ms ease,
+              box-shadow 160ms ease, transform 140ms var(--ui-ease, cubic-bezier(.23, 1, .32, 1));
+}
+html[data-theme][data-skin="love"] .chat-row:hover {
+  background: color-mix(in srgb, var(--t-accent) 7%, var(--t-surface-2));
+  border-color: color-mix(in srgb, var(--t-accent) 18%, transparent);
+}
+html[data-theme][data-skin="love"] .chat-row.active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--t-accent) 16%, var(--t-surface-2)), color-mix(in srgb, var(--love-gold) 7%, var(--t-surface)) 72%);
+  border-color: color-mix(in srgb, var(--love-gold) 38%, var(--t-border));
+  box-shadow: inset 3px 0 0 var(--love-gold), 0 6px 18px rgba(150, 46, 92, .08);
+}
+html[data-theme][data-skin="love"] .chat-row.chat-row-pinned:not(.active) {
+  background: color-mix(in srgb, var(--love-gold) 6%, var(--t-surface));
+  border-color: color-mix(in srgb, var(--love-gold) 22%, transparent);
+}
+html[data-theme][data-skin="love"] .chat-row .avatar.large { width: 50px; height: 50px; }
+html[data-theme][data-skin="love"] .chat-row-name { color: var(--t-text); font-weight: 650; }
+html[data-theme][data-skin="love"] .chat-row-meta { color: var(--t-text-2); }
+html[data-theme][data-skin="love"] .chat-row.active .chat-row-meta { color: var(--t-text-2); }
+html[data-theme][data-skin="love"] .chat-row-time { color: var(--t-text-3); }
+html[data-theme][data-skin="love"] .chat-row-unread-badge {
+  background: var(--love-primary);
+  color: #fff;
+  box-shadow: 0 2px 8px var(--t-accent-glow);
+}
+html[data-theme][data-skin="love"] .chat-row-quick-pin { color: var(--t-accent-strong); border-color: var(--love-hairline); }
+html[data-theme][data-skin="love"] .chat-list-heading { color: var(--t-text-2); }
+html[data-theme][data-skin="love"] .chat-list-heading span:last-child {
+  border-color: var(--love-hairline);
+  background: color-mix(in srgb, var(--t-accent) 6%, var(--t-surface));
+  color: var(--t-accent-strong);
+}
+
+html[data-theme][data-skin="love"] .chat-filters .chip.active {
+  background: var(--love-primary);
+  color: #fff;
+}
+html[data-theme][data-skin="love"] .chip.active .chip-count {
+  background: #fff;
+  color: #8d2f52;
+}
+html[data-theme][data-skin="love"] .jump-latest-count {
+  background: var(--love-primary);
+  color: #fff;
+}
+html[data-theme][data-skin="love"] .chat-row-time,
+html[data-theme][data-skin="love"] .chat-row-unread-badge,
+html[data-theme][data-skin="love"] .poll-option-pct,
+html[data-theme][data-skin="love"] .jump-latest-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stories strip: blush gradient with a gold hairline. */
+html[data-theme][data-skin="love"] .stories-bar {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--t-accent) 4%, var(--t-surface)), color-mix(in srgb, var(--love-gold) 5%, var(--t-surface)));
+  border-bottom-color: var(--love-hairline);
+}
+html[data-theme][data-skin="love"] .story-item-label { color: var(--t-text-2); }
+
+/* Chat header: warm halo and rose hover states for the actions. */
+html[data-theme][data-skin="love"] .chat-header {
+  box-shadow: 0 1px 0 var(--love-hairline), 0 8px 24px rgba(150, 46, 92, .05);
+}
+html[data-theme][data-skin="love"] .chat-header-actions .icon-btn:hover {
+  background: color-mix(in srgb, var(--t-accent) 12%, transparent);
+  color: var(--t-accent-strong);
+}
+html[data-theme][data-skin="love"] .chat-meta { color: var(--t-text-2); }
+
+/* Messages canvas: a slightly richer rose glow over the heart sprinkle. */
+html[data-theme][data-skin="love"] .messages,
+html[data-theme][data-skin="love"] #messages {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--t-bg) 58%, transparent), color-mix(in srgb, var(--t-bg) 58%, transparent)),
+    radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--t-accent) 9%, transparent), transparent 60%),
+    var(--party-confetti);
+  background-size: auto, auto, 180px 180px;
+}
+
+/* My bubbles: a lit baby-pink gradient with a fine rose ring and white inner
+   highlight (deleted bubbles keep their dashed outline). */
+html[data-theme][data-skin="love"] .msg-row.mine .msg-bubble:not(.deleted),
+html[data-theme][data-skin="love"] .msg-row.grouped .msg-bubble.mine:not(.deleted),
+html[data-theme][data-skin="love"] .msg-bubble.mine:not(.deleted) {
+  background: linear-gradient(158deg,
+    color-mix(in srgb, #fff 34%, var(--t-bubble-mine)) 0%,
+    var(--t-bubble-mine) 56%,
+    color-mix(in srgb, var(--t-accent) 16%, var(--t-bubble-mine)) 100%);
+  color: var(--t-bubble-mine-text);
+  box-shadow:
+    0 4px 14px rgba(150, 46, 92, .16),
+    inset 0 1px 0 rgba(255, 255, 255, .68),
+    inset 0 0 0 1px color-mix(in srgb, var(--t-accent) 18%, transparent) !important;
+}
+html[data-theme="dark"][data-skin="love"] .msg-row.mine .msg-bubble:not(.deleted),
+html[data-theme="dark"][data-skin="love"] .msg-row.grouped .msg-bubble.mine:not(.deleted),
+html[data-theme="dark"][data-skin="love"] .msg-bubble.mine:not(.deleted) {
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, .34),
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    inset 0 0 0 1px color-mix(in srgb, var(--t-accent) 22%, transparent) !important;
+}
+html[data-theme][data-skin="love"] .msg-bubble.mine .mention-token,
+html[data-theme][data-skin="love"] .msg-bubble.mine .msg-link { color: var(--t-bubble-mine-text); }
+html[data-theme][data-skin="love"] .msg-bubble.mine .mention-token { font-weight: 700; }
+
+/* Their bubbles: a blush-tinted paper card with a rose edge. */
+html[data-theme][data-skin="love"] .msg-row.theirs .msg-bubble:not(.deleted),
+html[data-theme][data-skin="love"] .msg-bubble.theirs:not(.deleted) {
+  background: linear-gradient(170deg, var(--t-bubble-theirs), color-mix(in srgb, var(--t-accent) 3%, var(--t-bubble-theirs)));
+  border-color: color-mix(in srgb, var(--t-accent) 24%, var(--t-border));
+  box-shadow: 0 3px 12px rgba(150, 46, 92, .07);
+}
+html[data-theme="dark"][data-skin="love"] .msg-row.theirs .msg-bubble:not(.deleted),
+html[data-theme="dark"][data-skin="love"] .msg-bubble.theirs:not(.deleted) {
+  box-shadow: 0 3px 14px rgba(0, 0, 0, .3);
+}
+
+/* Reply quotes, links and reactions pick up the rose + gold pair. */
+html[data-theme][data-skin="love"] .msg-bubble.mine .msg-quote {
+  background: rgba(255, 255, 255, .36);
+  border-left-color: var(--love-gold-ink);
+  color: var(--t-bubble-mine-text);
+}
+html[data-theme][data-skin="love"] .msg-bubble.theirs .msg-quote {
+  background: color-mix(in srgb, var(--t-accent) 7%, var(--t-surface-2));
+  border-left-color: var(--t-accent);
+}
+html[data-theme][data-skin="love"] .msg-bubble.theirs .msg-link { color: var(--t-accent); font-weight: 600; }
+html[data-theme][data-skin="love"] .reaction-pill {
+  background: var(--t-surface) !important;
+  border-color: color-mix(in srgb, var(--love-gold) 26%, var(--t-border)) !important;
+  color: var(--t-text) !important;
+}
+html[data-theme][data-skin="love"] .reaction-pill.mine {
+  background: color-mix(in srgb, var(--t-accent) 13%, var(--t-surface)) !important;
+  border-color: var(--t-accent) !important;
+}
+html[data-theme][data-skin="love"] .msg-actions {
+  background: var(--love-pop-bg) !important;
+  border-color: var(--love-hairline) !important;
+  box-shadow: 0 8px 22px rgba(150, 46, 92, .16) !important;
+}
+html[data-theme][data-skin="love"] .msg-action-btn { color: var(--t-text-2); }
+html[data-theme][data-skin="love"] .msg-action-btn:hover {
+  background: color-mix(in srgb, var(--t-accent) 12%, var(--t-surface-2));
+  color: var(--t-accent-strong);
+}
+
+/* Polls in Love: rose vote bars, gold ring on the chosen option. */
+html[data-theme][data-skin="love"] .poll-option {
+  background: color-mix(in srgb, var(--t-accent) 4%, var(--t-surface)) !important;
+  border-color: color-mix(in srgb, var(--t-accent) 20%, var(--t-border)) !important;
+  color: var(--t-text);
+}
+html[data-theme][data-skin="love"] .poll-option:hover { border-color: var(--t-accent) !important; }
+html[data-theme][data-skin="love"] .poll-option.voted {
+  border-color: var(--t-accent) !important;
+  box-shadow: 0 0 0 2px var(--t-accent-soft), inset 0 0 0 1px color-mix(in srgb, var(--love-gold) 45%, transparent);
+}
+html[data-theme][data-skin="love"] .poll-option-bar {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--t-accent) 26%, transparent), color-mix(in srgb, var(--love-gold) 24%, transparent));
+}
+html[data-theme][data-skin="love"] .poll-option-check { color: var(--t-accent-strong); }
+html[data-theme][data-skin="love"] .poll-option-pct { color: var(--t-text-2); }
+html[data-theme][data-skin="love"] .poll-meta { color: var(--t-text-3); }
+html[data-theme][data-skin="love"] .msg-bubble.mine .poll-meta { color: rgba(75, 26, 47, .72); }
+
+/* System pills, date dividers, empty-chat cards and the retry card. */
+html[data-theme][data-skin="love"] .date-divider {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--love-gold) 14%, transparent), 0 2px 8px rgba(150, 46, 92, .05);
+}
+html[data-theme][data-skin="love"] .system-msg-row {
+  background: color-mix(in srgb, var(--t-accent) 6%, var(--t-surface-2));
+  border: 1px solid var(--love-hairline);
+  color: var(--t-text-2);
+}
+html[data-theme][data-skin="love"] .empty-list-card,
+html[data-theme][data-skin="love"] .empty-chat-card,
+html[data-theme][data-skin="love"] .chat-list-retry {
+  border: 1px dashed var(--love-hairline-strong);
+  background:
+    radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--t-accent) 8%, transparent), transparent 70%),
+    var(--t-surface);
+}
+html[data-theme][data-skin="love"] .empty-list-card strong,
+html[data-theme][data-skin="love"] .empty-chat-card strong,
+html[data-theme][data-skin="love"] .chat-list-retry strong { color: var(--t-text); }
+html[data-theme][data-skin="love"] .search-no-results,
+html[data-theme][data-skin="love"] .empty-messages {
+  border: 1px dashed var(--love-hairline);
+  background: color-mix(in srgb, var(--t-accent) 4%, var(--t-surface-2));
+}
+
+/* Composer: blush pill, rose focus halo, and a ribbon-style attachment menu. */
+html[data-theme][data-skin="love"] .composer {
+  background: var(--love-composer-bg);
+  border-color: var(--love-hairline);
+  box-shadow: 0 8px 24px rgba(150, 46, 92, .09);
+}
+html[data-theme][data-skin="love"] .composer:focus-within {
+  border-color: var(--t-accent);
+  box-shadow: 0 0 0 3px var(--t-accent-soft), 0 12px 32px rgba(150, 46, 92, .14);
+}
+html[data-theme="dark"][data-skin="love"] .composer { box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
+html[data-theme="dark"][data-skin="love"] .composer:focus-within {
+  box-shadow: 0 0 0 3px var(--t-accent-soft), 0 12px 34px rgba(0, 0, 0, .48);
+}
+html[data-theme][data-skin="love"] .composer .attach-btn:hover,
+html[data-theme][data-skin="love"] .composer .icon-btn:hover {
+  background: color-mix(in srgb, var(--t-accent) 12%, transparent);
+  color: var(--t-accent-strong);
+}
+html[data-theme][data-skin="love"] #send-btn {
+  background: var(--love-primary) !important;
+  color: #fff;
+}
+html[data-theme][data-skin="love"] #send-btn:disabled {
+  background: var(--t-surface-3) !important;
+  color: var(--t-text-3);
+  box-shadow: none !important;
+}
+html[data-theme][data-skin="love"] .composer-attachment-options {
+  background: var(--love-pop-bg);
+  border-color: var(--love-hairline);
+  box-shadow: 0 16px 34px rgba(120, 34, 70, .2);
+}
+html[data-theme][data-skin="love"] .jump-latest-btn {
+  position: relative;
+  align-self: flex-end;
+  flex: 0 0 44px;
+  inset: -8px auto auto;
+  margin: -44px 12px 0 0;
+  background: color-mix(in srgb, var(--t-accent) 8%, var(--t-surface));
+  border-color: var(--love-hairline-strong);
+  color: var(--t-accent-strong);
+  box-shadow: 0 8px 20px rgba(150, 46, 92, .14);
+}
+html[data-theme][data-skin="love"] .search-bar {
+  background: color-mix(in srgb, var(--t-accent) 5%, var(--t-surface));
+  border-color: var(--love-hairline);
+}
+html[data-theme][data-skin="love"] .mention-picker {
+  background: var(--love-pop-bg);
+  border-color: var(--love-hairline);
+  box-shadow: var(--love-shadow);
+}
+html[data-theme][data-skin="love"] .mention-picker button:hover {
+  background: color-mix(in srgb, var(--t-accent) 10%, var(--t-surface-2));
+}
+
+@media (max-width: 720px) {
+  html[data-theme][data-skin="love"] .composer-attachment-options .attach-btn {
+    border-radius: 12px;
+    color: var(--t-text);
+  }
+  html[data-theme][data-skin="love"] .composer-attachment-options .attach-btn:hover,
+  html[data-theme][data-skin="love"] .composer-attachment-options .attach-btn:focus-visible {
+    background: color-mix(in srgb, var(--t-accent) 10%, var(--t-surface-2));
+    color: var(--t-accent-strong);
+  }
+  html[data-theme][data-skin="love"] .composer-attachment-toggle {
+    width: 44px;
+    height: 44px;
+    color: var(--t-accent-strong);
+  }
+  html[data-theme][data-skin="love"] .composer-attachment-toggle[aria-expanded="true"] {
+    background: var(--t-accent-soft);
+  }
+  html[data-theme][data-skin="love"] #format-toggle-btn::after { content: "Text formatting"; }
+  html[data-theme][data-skin="love"] #schedule-btn::after { content: "Schedule message"; }
+  html[data-theme][data-skin="love"] #format-toggle-btn b { flex: 0 0 20px; text-align: center; }
+  html[data-theme][data-skin="love"] .bottom-nav {
+    background: var(--love-nav-bg);
+    border-top-color: var(--love-hairline);
+    box-shadow: 0 -8px 26px rgba(150, 46, 92, .10);
+  }
+  html[data-theme="dark"][data-skin="love"] .bottom-nav { box-shadow: 0 -8px 26px rgba(0, 0, 0, .42); }
+  html[data-theme][data-skin="love"] .bottom-nav-btn { color: var(--t-text-3); }
+  html[data-theme][data-skin="love"] .bottom-nav-btn.active { color: var(--t-accent); }
+  html[data-theme][data-skin="love"] .fab {
+    background: var(--love-primary) !important;
+    box-shadow: 0 10px 26px var(--t-accent-glow), 0 0 0 4px color-mix(in srgb, var(--love-gold) 22%, transparent);
+  }
+  html[data-theme][data-skin="love"] .modal-backdrop > .modal::before {
+    background: linear-gradient(90deg, var(--t-accent), var(--love-gold));
+  }
+}
+
+/* Sheets and modals: blush paper, gold hairline, rose-tinted backdrop. */
+html[data-theme][data-skin="love"] .modal-backdrop {
+  background: var(--love-backdrop);
+  backdrop-filter: blur(6px) saturate(1.08);
+}
+html[data-theme][data-skin="love"] .modal,
+html[data-theme][data-skin="love"] .chat-settings-modal,
+html[data-theme][data-skin="love"] .confirm-modal {
+  background: var(--love-surface-tint);
+  border-color: var(--love-hairline);
+  box-shadow: var(--love-shadow);
+}
+html[data-theme][data-skin="love"] .modal-header,
+html[data-theme][data-skin="love"] .chat-settings-summary {
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--t-accent) 10%, var(--t-surface)),
+    color-mix(in srgb, var(--love-gold) 6%, var(--t-surface-2)));
+  border-bottom-color: var(--love-hairline);
+}
+html[data-theme][data-skin="love"] .chat-settings-row-arrow { color: var(--love-gold-ink); }
+html[data-theme][data-skin="love"] .chat-settings-row.danger .chat-settings-row-arrow { color: var(--t-danger); }
+html[data-theme][data-skin="love"] .profile-view-header {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--t-accent) 12%, var(--t-surface-2)), var(--t-surface));
+}
+html[data-theme][data-skin="love"] .profile-view-header .avatar {
+  box-shadow: 0 0 0 4px var(--t-surface), 0 0 0 6.5px color-mix(in srgb, var(--love-gold) 70%, transparent);
+}
+html[data-theme][data-skin="love"] .profile-view-username {
+  background: color-mix(in srgb, var(--t-accent) 12%, transparent);
+  color: var(--t-accent-strong);
+}
+html[data-theme][data-skin="love"] .forward-chat-option.selected {
+  background: color-mix(in srgb, var(--t-accent) 10%, var(--t-surface));
+  border-color: var(--t-accent);
+  box-shadow: 0 0 0 2px var(--t-accent-soft);
+}
+
+/* Buttons: gradient primaries with a soft glow, rose-washed secondaries. */
+html[data-theme][data-skin="love"] .button:not(.secondary):not(.ghost):not(.danger) {
+  background: var(--love-primary) !important;
+  color: #fff !important;
+  box-shadow: 0 8px 20px var(--t-accent-glow), inset 0 1px 0 rgba(255, 255, 255, .24);
+}
+html[data-theme][data-skin="love"] .button.ghost,
+html[data-theme][data-skin="love"] .button.secondary {
+  border-color: var(--love-hairline);
+  color: var(--t-text);
+}
+html[data-theme][data-skin="love"] .button.ghost:hover,
+html[data-theme][data-skin="love"] .button.secondary:hover {
+  background: color-mix(in srgb, var(--t-accent) 8%, var(--t-surface-2));
+  border-color: color-mix(in srgb, var(--t-accent) 40%, var(--t-border));
+}
+
+/* Toasts: rose note card instead of a neutral slab. Errors keep the danger hue. */
+html[data-theme][data-skin="love"] .app-toast {
+  background: var(--love-pop-bg);
+  border-color: var(--love-hairline);
+  box-shadow: var(--love-shadow);
+  color: var(--t-text);
+}
+html[data-theme][data-skin="love"] .app-toast.error { border-color: color-mix(in srgb, var(--t-danger) 45%, var(--t-border)); }
+html[data-theme][data-skin="love"] .toast-mark { background: var(--t-accent-soft); color: var(--t-accent-strong); }
+
+/* Sign-in: a locket on a blush card, with soft rose and gold orbs behind it. */
+html[data-theme][data-skin="love"] #screen-login .login-box {
+  background:
+    radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--t-accent) 8%, transparent), transparent 60%),
+    var(--t-surface);
+  border-color: var(--love-hairline-strong);
+  box-shadow: 0 26px 68px rgba(140, 42, 84, .18), 0 0 0 1px color-mix(in srgb, var(--love-gold) 18%, transparent);
+}
+html[data-theme="dark"][data-skin="love"] #screen-login .login-box {
+  box-shadow: 0 26px 68px rgba(0, 0, 0, .55), 0 0 0 1px color-mix(in srgb, var(--love-gold) 18%, transparent);
+}
+html[data-theme][data-skin="love"] .logo-hero {
+  box-shadow: 0 20px 50px rgba(140, 42, 84, .28), 0 0 0 1px var(--love-gold-soft), 0 0 0 7px color-mix(in srgb, var(--love-gold) 16%, transparent);
+}
+html[data-theme][data-skin="love"] .auth-orb-one {
+  background: radial-gradient(circle, color-mix(in srgb, var(--t-accent) 34%, transparent), transparent 70%);
+}
+html[data-theme][data-skin="love"] .auth-orb-two {
+  background: radial-gradient(circle, color-mix(in srgb, var(--love-gold) 26%, transparent), transparent 70%);
+}
+
+/* Loading skeleton picks up the blush shimmer too. */
+html[data-theme][data-skin="love"] .sk {
+  background-image: linear-gradient(90deg,
+    color-mix(in srgb, var(--t-accent) 8%, var(--t-surface-2)) 25%,
+    color-mix(in srgb, var(--love-gold) 10%, var(--t-surface-2)) 37%,
+    color-mix(in srgb, var(--t-accent) 8%, var(--t-surface-2)) 63%);
+  background-size: 400% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme][data-skin="love"] .chat-row,
+  html[data-theme][data-skin="love"] .msg-action-btn,
+  html[data-theme][data-skin="love"] .composer .icon-btn { transition: none; }
+}
+
+/* Emoji tools share the composer palette and stay above the keyboard. */
+html[data-theme] .composer { position: relative; }
+html[data-theme] .composer .emoji-toggle {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  color: var(--t-text-2);
+}
+html[data-theme] .emoji-toggle svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+html[data-theme] .emoji-toggle[aria-expanded="true"] { background: var(--t-accent-soft); color: var(--t-accent-strong); }
+html[data-theme] .emoji-toggle:disabled { opacity: .5; }
+html[data-theme] .composer.recording .emoji-toggle,
+html[data-theme] .composer.recording .composer-emoji-picker { display: none; }
+html[data-theme] .composer-emoji-picker {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: calc(100% + 8px);
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(370px, 100%);
+  max-height: min(388px, var(--emoji-picker-space, 0px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid var(--t-border);
+  border-radius: 20px;
+  background: var(--t-surface);
+  color: var(--t-text);
+  box-shadow: var(--t-shadow);
+}
+html[data-theme] .composer-emoji-picker label { flex-shrink: 0; font-size: 13px; font-weight: 700; }
+html[data-theme] .composer .composer-emoji-picker .input {
+  order: 0;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--t-border);
+  border-radius: 12px;
+  background: var(--t-surface-2);
+  font-size: 16px;
+}
+html[data-theme] .composer-emoji-results { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+html[data-theme] .composer-emoji-results h3 { margin: 10px 0 6px; color: var(--t-text-2); font-size: 12px; font-weight: 700; }
+html[data-theme] .composer-emoji-results h3:first-child { margin-top: 0; }
+html[data-theme] .composer-emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+html[data-theme] .composer-emoji-grid button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--t-surface-2);
+  color: var(--t-text);
+  cursor: pointer;
+  font: 24px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+html[data-theme] .composer-emoji-grid button:hover,
+html[data-theme] .composer-emoji-grid button:focus-visible { background: var(--t-accent-soft); }
+html[data-theme] .composer-emoji-status { margin: 0; color: var(--t-text-2); font-size: 13px; line-height: 1.5; }
+html[data-theme] .composer-emoji-status:empty { display: none; }
+
+html[data-theme] .reaction-picker {
+  gap: 3px;
+  padding: 5px;
+  max-width: calc(100vw - 16px);
+  flex-wrap: wrap;
+}
+html[data-theme] .reaction-picker button {
+  width: 44px;
+  height: 44px;
+  font: 24px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+html[data-theme] .reaction-picker button:hover { transform: none; }
+html[data-theme][data-skin="love"] .composer-emoji-picker,
+html[data-theme][data-skin="love"] .reaction-picker { border-color: var(--love-hairline); box-shadow: var(--love-shadow); }
+html[data-theme][data-skin="love"] .composer-emoji-grid button { background: color-mix(in srgb, var(--t-accent) 6%, var(--t-surface-2)); }
+html[data-theme][data-skin="love"] .composer-emoji-grid button:hover,
+html[data-theme][data-skin="love"] .composer-emoji-grid button:focus-visible { background: var(--t-accent-soft); }
+html[data-theme][data-skin="love"] #messages { background-size: auto, auto, 240px 240px; }
+html[data-theme][data-skin="love"] .chat-filter-empty {
+  margin: 12px;
+  padding: 24px 16px;
+  border: 1px solid var(--love-hairline);
+  border-radius: 18px;
+  background: var(--t-surface-2);
+  color: var(--t-text-2);
+}
+html[data-theme][data-skin="love"] .chat-filter-empty strong { color: var(--t-text); }
+
+@media (max-width: 720px) {
+  html[data-theme] .composer .emoji-toggle { flex-basis: 44px; width: 44px; min-height: 44px; }
+  html[data-theme] .composer textarea.input { font-size: 16px; }
+  html[data-theme][data-skin="love"] .chat-row { min-height: 68px; }
+  html[data-theme][data-skin="love"] .chat-row .avatar.large { width: 44px; height: 44px; }
+  html[data-theme][data-skin="love"] .chat-header .icon-btn { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .reaction-picker { animation: none; }
+  html[data-theme] .reaction-picker button { transition: none; }
+}

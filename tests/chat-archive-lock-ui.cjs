@@ -75,6 +75,7 @@ window.renderBirthdayBanner = () => {};
 window.renderAnniversaryBanner = () => {};
 window.renderBirthdayWeek = () => {};
 window.renderInstallBanner = () => {};
+window.closeComposerEmojis = () => {};
 window.username = "Me";
 window.myReadsCache = {};
 window.joinRequestCounts = {};

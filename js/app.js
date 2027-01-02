@@ -6,8 +6,8 @@ function safeStorageGet(key) {
 // QR generator, owner dashboard presenter/CSS and admin dashboard are only needed
 // by a small slice of sessions, so they are fetched the first time they are used
 // instead of blocking the first paint for everyone.
-const BETACHAT_VERSION = "193.0.0";
-const BETACHAT_RELEASE = "v193";
+const BETACHAT_VERSION = "196.0.0";
+const BETACHAT_RELEASE = "v196";
 const lazyAssetCache = new Map();
 function loadScriptOnce(src, testReady) {
   if (testReady && testReady()) return Promise.resolve(true);
@@ -1081,7 +1081,7 @@ function setupComposerAttachmentMenu(menu, documentRef, windowRef) {
     if (toggle.getAttribute("aria-expanded") === "true" && !menu.contains(event.target)) setOpen(false);
   });
   documentRef.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || toggle.getAttribute("aria-expanded") !== "true") return;
+    if (event.key !== "Escape" || event.defaultPrevented || toggle.getAttribute("aria-expanded") !== "true") return;
     setOpen(false);
     toggle.focus();
   });
@@ -1089,6 +1089,113 @@ function setupComposerAttachmentMenu(menu, documentRef, windowRef) {
   phone.addEventListener?.("change", () => { if (!phone.matches) setOpen(false); });
 }
 setupComposerAttachmentMenu(composerAttachmentMenu, document, window);
+const emojiToggle = el("emoji-toggle");
+const emojiPicker = el("composer-emoji-picker");
+const emojiSearch = el("composer-emoji-search");
+const emojiResults = el("composer-emoji-results");
+const emojiStatus = el("composer-emoji-status");
+const COMPOSER_EMOJIS = [
+  ["Smileys", [
+    ["😊", "Smiling face"], ["😂", "Laughing tears of joy"], ["🥰", "Smiling face with hearts"],
+    ["😍", "Heart eyes"], ["😉", "Wink"], ["😎", "Sunglasses"], ["🥺", "Pleading face"],
+    ["😭", "Crying face"], ["🤔", "Thinking face"], ["😴", "Sleepy face"],
+  ]],
+  ["Hearts", [
+    ["❤️", "Red heart"], ["🩷", "Pink heart"], ["💗", "Growing heart"], ["💖", "Sparkling heart"],
+    ["💕", "Two hearts"], ["💞", "Revolving hearts"], ["🤍", "White heart"], ["💔", "Broken heart"],
+  ]],
+  ["Gestures and celebration", [
+    ["👍", "Thumbs up"], ["👏", "Clapping hands"], ["🫶", "Heart hands"], ["🙏", "Folded hands thanks"],
+    ["👋", "Waving hello"], ["🙌", "Raised hands"], ["🎉", "Party popper"], ["✨", "Sparkles"],
+    ["🔥", "Fire"], ["🌹", "Rose flower"], ["🎂", "Birthday cake"], ["🎁", "Gift"],
+  ]],
+];
+
+function renderComposerEmojis() {
+  const query = emojiSearch.value.trim().toLowerCase();
+  const sections = [];
+  for (const [category, emojis] of COMPOSER_EMOJIS) {
+    const matches = emojis.filter(([emoji, name]) => `${emoji} ${name} ${category}`.toLowerCase().includes(query));
+    if (!matches.length) continue;
+    const heading = document.createElement("h3");
+    heading.textContent = category;
+    const grid = document.createElement("div");
+    grid.className = "composer-emoji-grid";
+    for (const [emoji, name] of matches) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = emoji;
+      button.dataset.emoji = emoji;
+      button.title = name;
+      button.setAttribute("aria-label", name);
+      grid.append(button);
+    }
+    sections.push(heading, grid);
+  }
+  emojiResults.replaceChildren(...sections);
+  emojiResults.scrollTop = 0;
+  emojiStatus.textContent = sections.length ? "" : "No matching emoji. Try ‘heart’ or ‘smile’.";
+}
+
+function closeComposerEmojis(restoreFocus = false) {
+  if (!emojiPicker || emojiPicker.classList.contains("hidden")) return;
+  emojiPicker.classList.add("hidden");
+  emojiToggle.setAttribute("aria-expanded", "false");
+  if (restoreFocus) emojiToggle.focus({ preventScroll: true });
+}
+
+function fitComposerEmojis() {
+  if (emojiPicker.classList.contains("hidden")) return;
+  const top = emojiToggle.parentElement.getBoundingClientRect().top;
+  const viewportTop = window.visualViewport?.offsetTop || 0;
+  emojiPicker.style.setProperty("--emoji-picker-space", `${Math.max(0, top - viewportTop - 16)}px`);
+}
+
+if (emojiToggle && emojiPicker && emojiSearch && emojiResults && emojiStatus) {
+  emojiToggle.addEventListener("click", (event) => {
+    if (!activeChatCode || draftInput.disabled || draftInput.readOnly) return;
+    if (!emojiPicker.classList.contains("hidden")) { closeComposerEmojis(); return; }
+    emojiSearch.value = "";
+    renderComposerEmojis();
+    emojiPicker.classList.remove("hidden");
+    emojiToggle.setAttribute("aria-expanded", "true");
+    fitComposerEmojis();
+    if (event.detail === 0) emojiSearch.focus({ preventScroll: true });
+  });
+  window.addEventListener("resize", fitComposerEmojis);
+  window.visualViewport?.addEventListener("resize", fitComposerEmojis);
+  if (typeof ResizeObserver === "function") {
+    const composerResize = new ResizeObserver(fitComposerEmojis);
+    composerResize.observe(emojiToggle.parentElement);
+    composerResize.observe(chatView);
+  }
+  emojiSearch.addEventListener("input", renderComposerEmojis);
+  emojiResults.addEventListener("click", (event) => {
+    const emoji = event.target.closest("button[data-emoji]")?.dataset.emoji;
+    if (!emoji || !activeChatCode || draftInput.disabled || draftInput.readOnly) return;
+    const { selectionStart, selectionEnd, value, maxLength } = draftInput;
+    if (maxLength >= 0 && value.length - (selectionEnd - selectionStart) + emoji.length > maxLength) {
+      emojiStatus.textContent = "Message is full. Remove some text to add an emoji.";
+      return;
+    }
+    closeComposerEmojis();
+    draftInput.focus({ preventScroll: true });
+    draftInput.setSelectionRange(selectionStart, selectionEnd);
+    // The browser's editing command keeps the insertion in native undo history.
+    if (!document.execCommand?.("insertText", false, emoji)) {
+      draftInput.setRangeText(emoji, selectionStart, selectionEnd, "end");
+      draftInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (!emojiToggle.contains(event.target) && !emojiPicker.contains(event.target)) closeComposerEmojis();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || emojiPicker.classList.contains("hidden")) return;
+    event.preventDefault();
+    closeComposerEmojis(emojiPicker.contains(document.activeElement));
+  });
+}
 const pollModalBackdrop = el("modal-poll-backdrop");
 const pollCloseBtn = el("poll-close-btn");
 const pollQuestionInput = el("poll-question-input");
@@ -3890,7 +3997,7 @@ function loadOwnerDiagnostics() {
   DIAG_VALUE_IDS.forEach((id) => { const n = el(id); if (n) n.classList.add("is-pending"); });
   if (ownerDiagStatus) { ownerDiagStatus.hidden = false; ownerDiagStatus.textContent = "Checking live usage…"; }
   ownerTools("diagnostics-summary").then((d) => {
-    diagSet("owner-diag-version", "v193 (" + (d.swNamespace || "betachat-shell-v193") + ")");
+    diagSet("owner-diag-version", "v196 (" + (d.swNamespace || "betachat-shell-v196") + ")");
     diagSet("owner-diag-rules", d.rulesShaExpected ? d.rulesShaExpected.slice(0, 12) + "…" : "—");
     diagSet("owner-diag-backend", d.bundle || "—");
     const c = d.counts || {};
@@ -4906,7 +5013,13 @@ function drainOutgoingQueue() {
   if (!navigator.onLine || outgoingMessage || !outgoingQueue.length) return false;
   // v153: a locked chat holds its queued messages until it is unlocked, but other
   // chats' waiting messages still go out.
-  const idx = outgoingQueue.findIndex((item) => !item || !item.code || !(typeof isChatLockGateActive === "function" && isChatLockGateActive(item.code)));
+  const chatsWaitingForPoll = new Set();
+  const idx = outgoingQueue.findIndex((item) => {
+    if (item.msg?.poll && !currentGroupsCache[item.code]) chatsWaitingForPoll.add(item.code);
+    // Let other chats send while this chat reloads, preserving order within it.
+    if (chatsWaitingForPoll.has(item.code)) return false;
+    return !(typeof isChatLockGateActive === "function" && isChatLockGateActive(item.code));
+  });
   if (idx < 0) return false;
   const next = outgoingQueue.splice(idx, 1)[0];
   pushMessage(undefined, next.code, next);     // .finally() calls back here for the next one
@@ -7214,6 +7327,9 @@ function listenToMyChats() {
               BetaNotify.chime("send");
             }
             updateJoinRequestListenerFor(code, currentGroupsCache[code]);
+            if (isFirstSnapshot && outgoingQueue.some((item) => item.code === code && item.msg?.poll)) {
+              drainOutgoingQueue();
+            }
           } else {
             delete currentGroupsCache[code];
           }
@@ -10059,6 +10175,7 @@ function messageRowMotion(id, arrivingMessageIds) {
 }
 
 function openChat(code) {
+  closeComposerEmojis();
   // v191: the restored-chat retry no longer needs to fire once the chat is actually open.
   if (typeof pendingRestoredChatCode !== "undefined" && pendingRestoredChatCode === code) pendingRestoredChatCode = null;
   setSendStatus("", ""); // v99: a refused send in chat A must not reappear as chat B's banner
@@ -10163,6 +10280,7 @@ function resetChatChrome(code) {
 }
 
 function closeActiveChat() {
+  closeComposerEmojis();
   clearTyping(activeChatCode);
   if (typeof exitSelectionMode === "function") exitSelectionMode();
   activeChatCode = null;
@@ -10404,6 +10522,8 @@ function refreshComposerBlockedState() {
   const disabled = blocked || suspended;
   if (draftInput.disabled !== disabled) draftInput.disabled = disabled;
   if (sendBtn.disabled !== disabled) sendBtn.disabled = disabled;
+  if (emojiToggle) emojiToggle.disabled = disabled;
+  if (disabled) closeComposerEmojis();
   let placeholder;
   if (blocked) {
     placeholder = "You've been blocked" + (reason ? ": " + reason : " from sending messages") + " — contact Admin: betachat@agentmail.to";
@@ -10417,6 +10537,7 @@ function refreshComposerBlockedState() {
 
 function refreshChatHeader() {
   const g = currentGroupsCache[activeChatCode];
+  syncPollButton(g);
   if (!g) {
     // The chat's record has not arrived yet (a just-created DM, a freshly opened
     // chat). Clear what is on screen instead of keeping the previous person.
@@ -11279,6 +11400,7 @@ const composerShell = document.querySelector(".composer");
 const broadcastNoteEl = el("broadcast-readonly-note");
 function applyBroadcastComposeState(g) {
   const readOnly = isBroadcastGroup(g) && !canPostInCurrentGroup(g);
+  if (readOnly) closeComposerEmojis();
   if (composerShell) composerShell.classList.toggle("hidden", readOnly);
   if (broadcastNoteEl) broadcastNoteEl.classList.toggle("hidden", !readOnly);
 }
@@ -11451,6 +11573,9 @@ function listenToMessages(code) {
   lastPresenceForChat = null;
   let receivedMessages = false;
   const g = currentGroupsCache[code];
+  // v194: polls belong to group chats only; hide the control in direct/bot chats
+  // (and before the group record has loaded) instead of offering a dead button.
+  syncPollButton(g);
   let headerBase = "";
   if (g) {
     refreshChatHeader();
@@ -12839,7 +12964,10 @@ function openReactionPicker(anchorBtn, msgId) {
   closeReactionPicker();
   const picker = document.createElement("div");
   picker.className = "reaction-picker";
-  picker.innerHTML = REACTION_EMOJIS.map((e) => `<button data-emoji="${e}">${e}</button>`).join("");
+  picker.setAttribute("role", "group");
+  picker.setAttribute("aria-label", "Message reactions");
+  const reactionNames = ["Heart", "Laugh", "Thumbs up", "Surprised", "Sad", "Thanks"];
+  picker.innerHTML = REACTION_EMOJIS.map((emoji, index) => `<button type="button" data-emoji="${emoji}" aria-label="${reactionNames[index]}" title="${reactionNames[index]}">${emoji}</button>`).join("");
   document.body.appendChild(picker);
   const rect = anchorBtn.getBoundingClientRect();
   const margin = 8;
@@ -15163,14 +15291,30 @@ function updatePollRemoveButtons() {
   pollOptionsList.querySelectorAll(".poll-option-remove").forEach((b) => b.classList.toggle("hidden", !showRemove));
   pollAddOptionBtn.classList.toggle("hidden", pollOptionsList.children.length >= MAX_POLL_OPTIONS);
 }
+// v194: keep the Poll control in the composer only where it can actually work.
+// Polls are group-only; in a personal/bot chat the button used to stay visible and
+// answer with an error toast. `.hidden` is `display:none !important`, which beats
+// the mobile attachment-menu flex rule that an inline display would lose to.
+function syncPollButton(g) {
+  if (!pollBtn) return;
+  pollBtn.classList.toggle("hidden", !(g && !g.isDirect));
+}
+let pollDraftChatCode = "";
+let pollDraftOwner = "";
 function openPollModal() {
   const g = currentGroupsCache[activeChatCode];
   if (!g || g.isDirect) { showToast("Polls are only available in groups."); return; }
   resetPollModal();
+  pollDraftChatCode = activeChatCode;
+  pollDraftOwner = myKey();
   pollModalBackdrop.classList.remove("hidden");
   pollQuestionInput.focus();
 }
-function closePollModal() { pollModalBackdrop.classList.add("hidden"); }
+function closePollModal() {
+  pollDraftChatCode = "";
+  pollDraftOwner = "";
+  pollModalBackdrop.classList.add("hidden");
+}
 pollBtn.addEventListener("click", openPollModal);
 pollCloseBtn.addEventListener("click", closePollModal);
 pollModalBackdrop.addEventListener("click", (e) => { if (e.target === pollModalBackdrop) closePollModal(); });
@@ -15181,13 +15325,17 @@ pollCreateBtn.addEventListener("click", () => {
   const options = optionInputs.map((i) => i.value.trim()).filter(Boolean);
   const dedup = new Set(options.map((o) => o.toLowerCase()));
   let error = "";
-  if (!question) error = "Add a question for your poll.";
+  if (!pollDraftChatCode || pollDraftOwner !== myKey()) error = "Close and reopen this poll to start again.";
+  else if (activeChatCode !== pollDraftChatCode) error = "Return to the original group to post this poll.";
+  else if (!currentGroupsCache[pollDraftChatCode]) error = "This group is loading. Try again in a moment.";
+  else if (currentGroupsCache[pollDraftChatCode].isDirect) error = "Polls are only available in groups.";
+  else if (!question) error = "Add a question for your poll.";
   else if (options.length < 2) error = "Add at least 2 options.";
   else if (dedup.size !== options.length) error = "Options must be different from each other.";
   if (error) { pollErrorEl.textContent = error; pollErrorEl.classList.remove("hidden"); return; }
   const poll = { question, options: Object.assign({}, options), multi: !!pollMultiCheckbox.checked };
   pollCreateBtn.disabled = true;
-  pushMessage({ text: "", poll }).finally(() => { pollCreateBtn.disabled = false; });
+  pushMessage({ text: "", poll }, pollDraftChatCode).finally(() => { pollCreateBtn.disabled = false; });
   closePollModal();
 });
 
@@ -16203,6 +16351,18 @@ function pushMessage(extra, targetCode, queued, draftSnapshotArg) {
     return Promise.resolve();
   }
   if (alertIfBlocked() || alertIfSuspended()) { if (queued) outgoingQueue.unshift(queued); return Promise.resolve(); }
+  if ((queued ? queued.msg : extra)?.poll) {
+    const pollGroup = currentGroupsCache[code];
+    if (!pollGroup || pollGroup.isDirect) {
+      if (queued && !pollGroup) outgoingQueue.unshift(queued);
+      else if (queued) {
+        updateConnectionUi();
+        queueMicrotask(drainOutgoingQueue);
+      }
+      if (code === activeChatCode) showToast(pollGroup ? "Polls are only available in groups." : "This group is loading. Try again in a moment.");
+      return Promise.resolve();
+    }
+  }
   let draftSnapshot = (queued && queued.draftSnapshot) || draftSnapshotArg || captureDraftSnapshot(code);
   const msg = queued ? queued.msg : prepareMessage(code, extra);
   // A queued message belongs to the account that wrote it. If the session changed while it
